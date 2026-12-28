@@ -1,0 +1,1207 @@
+diff --git a/.gitignore b/.gitignore
+index 57354b2..20247f1 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -11,3 +11,4 @@ __pycache__/
+ !/tools/build_icons.py
+ !/tools/build_station_logo.py
+ !/tools/pages/
++tests/build/
+diff --git a/MaliceLoader/Makefile b/MaliceLoader/Makefile
+index ee7ba84..bbd9e68 100644
+--- a/MaliceLoader/Makefile
++++ b/MaliceLoader/Makefile
+@@ -42,7 +42,11 @@ MaliceLoader.elf: source/main.c source/radio.c source/radio.h source/menu_blob.S
+ MaliceAutoLoader.elf: source/main.c source/radio.c source/radio.h source/menu_blob.S source/plugins.inc source/memory.inc source/memory_stub.S build/menu_syms.h $(MENU_ELF) $(PLUGINS_ELF)
+ 	$(CC) $(CFLAGS) -DAUTO_START -DMENU_ELF='"$(abspath $(MENU_ELF))"' -o $@ source/main.c source/radio.c source/menu_blob.S source/memory_stub.S -lkernel_sys
+ 
++# For a game that Leonida Enhanced Edition changes as well: see source/beside.inc.
++MaliceBeside.elf: source/main.c source/beside.inc source/radio.c source/radio.h source/menu_blob.S source/plugins.inc source/memory.inc source/memory_stub.S build/menu_syms.h $(MENU_ELF) $(PLUGINS_ELF)
++	$(CC) $(CFLAGS) -DBESIDE -DMENU_ELF='"$(abspath $(MENU_ELF))"' -o $@ source/main.c source/radio.c source/menu_blob.S source/memory_stub.S -lkernel_sys
++
+ clean:
+-	rm -rf build MaliceLoader.elf MaliceAutoLoader.elf
++	rm -rf build MaliceBeside.elf MaliceLoader.elf MaliceAutoLoader.elf
+ 
+ .PHONY: all clean
+diff --git a/MaliceLoader/source/beside.inc b/MaliceLoader/source/beside.inc
+new file mode 100644
+index 0000000..aab91c9
+--- /dev/null
++++ b/MaliceLoader/source/beside.inc
+@@ -0,0 +1,60 @@
++/*
++ * BESIDE: a build for a console where Leonida Enhanced Edition changes the game's code (and Mission Replay or a menu
++ * made with OpenLeonidaMenu may be in the game as well).
++ *
++ * Over half of the places in visual_sites.h are changed by Leonida too.  So this build never writes game code: it always
++ * loads the way the menu does for a copy from the store, through data alone, and the options that need code are grey.
++ * Two of the pointers it takes may be taken by the others already.  Then what they hold is called afterwards.
++ */
++#define BESIDE_CODE_START 0x06b98eb0ul /* PLAYER_PED_ID: others change a call inside it, not its start */
++#define BESIDE_LEAVE_SLOT 0x0a2ad0b0ul /* a pointer in the game's data; Leonida's Custom radio has it lead to its own block */
++#define BESIDE_LEAVE_FN 0x0189ca20ul
++#define BESIDE_LEONIDA 0x0e800000ul    /* where Leonida's own block starts */
++#define BESIDE_OTHERS 0x0e880000ul     /* the game and Leonida's own block end before this */
++#define BESIDE_REPLAY_HOOK 0x08ecb880ul /* Mission Replay's place in the game, and what its mailbox starts with */
++#define BESIDE_REPLAY_MAIL 0x0e6e2b00ul
++#define BESIDE_REPLAY_MAGIC 0x3159414c5045524dul /* "MREPLAY1" */
++
++/* What a slot holds: the game's own function, or that of another menu outside the game that calls it in turn. */
++static bool beside_function(uint64_t held, uint64_t own)
++{
++	uint8_t code[8];
++	if (held == GAME(own)) return true;
++	if (held >= g_game_base && held < GAME(BESIDE_OTHERS)) return false;
++	return held >= 0x10000 && held < 0x800000000000ull && peek(held, code, sizeof(code));
++}
++
++static bool beside_script(uint64_t held)
++{
++	uint64_t mail[2] = {0};
++	if (held == GAME(GAME_SCRIPT_ORIG)) return true;
++	/* struct mailbox: magic, original */
++	return held == GAME(BESIDE_REPLAY_HOOK) && peek(GAME(BESIDE_REPLAY_MAIL), mail, sizeof(mail)) &&
++	       mail[0] == BESIDE_REPLAY_MAGIC && mail[1] == GAME(GAME_SCRIPT_ORIG);
++}
++
++/* The version, and whether the pointers can be shared.  Only reads. */
++static bool beside_known(void)
++{
++	static const uint8_t start[8] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56};
++	uint8_t code[8] = {0};
++	static const uint8_t zero[8];
++	uint64_t acquire = 0, script = 0, leave = 0;
++	return peek(GAME(GAME_ONACQUIRE_SLOT), &acquire, 8) && beside_function(acquire, GAME_ONACQUIRE_ORIG) &&
++	       peek(GAME(GAME_SCRIPT_SLOT), &script, 8) && beside_script(script) &&
++	       peek(GAME(BESIDE_LEAVE_SLOT), &leave, 8) &&
++	       (leave == GAME(BESIDE_LEAVE_FN) || (leave >= GAME(BESIDE_LEONIDA) && leave < GAME(BESIDE_OTHERS))) &&
++	       /* a copy that hides its code reads as nothing, or not at all */
++	       (!peek(GAME(BESIDE_CODE_START), code, 8) || !memcmp(code, zero, 8) || !memcmp(code, start, 8));
++}
++
++static void beside_tell(void)
++{
++	char msg[200];
++	uint64_t acquire = rd64(GAME(GAME_ONACQUIRE_SLOT)), script = rd64(GAME(GAME_SCRIPT_SLOT)), leave = rd64(GAME(BESIDE_LEAVE_SLOT));
++	snprintf(msg, sizeof(msg), "slots: pad 0x%lx, screen 0x%lx, scripts 0x%lx, leave 0x%lx", rd64(GAME(GAME_PAD_CALLBACK_SLOT)), acquire,
++	         script, leave);
++	LOG(msg);
++	if (acquire != GAME(GAME_ONACQUIRE_ORIG)) LOG("another menu draws on the screen too, it stays in use");
++	if (script == GAME(BESIDE_REPLAY_HOOK)) LOG("Mission Replay is in the game too, it stays in use");
++}
+diff --git a/MaliceLoader/source/main.c b/MaliceLoader/source/main.c
+index d1d16fc..559692a 100644
+--- a/MaliceLoader/source/main.c
++++ b/MaliceLoader/source/main.c
+@@ -120,6 +120,9 @@ static int64_t now_ms(void)
+ static int64_t g_started; /* auto loader: when the game was seen; the log then says how long ago that was */
+ 
+ // 0x9370
++#ifdef BESIDE
++static void notify(const char *text);
++#endif
+ static char g_last[0x100]; /* the last line of the log */
+ static void LOG(const char *msg)
+ {
+@@ -307,6 +310,10 @@ static bool is_gta(int pid)
+ 	if (pid <= 0 || sceKernelGetAppInfo(pid, info) != 0) return false;
+ 	for (int i = 0; i < 0x80; ++i)
+ 		if (!memcmp(info + i, TITLE_ID, 9)) return true;
++#ifdef BESIDE
++	for (int i = 0; i < 0x80; ++i)
++		if (!memcmp(info + i, "PPSA38500", 9)) return true; /* the AU/NZ copy: the same code */
++#endif
+ 	return false;
+ }
+ 
+@@ -335,6 +342,9 @@ static int find_eboot_pid(void)
+ 		if (off + sizeof(struct kinfo_proc) > len) break;
+ 	}
+ 	free(buf);
++#ifdef BESIDE
++	if (!is_gta(pid)) return -1; /* never another program */
++#endif
+ 	return pid;
+ }
+ 
+@@ -944,6 +954,7 @@ static uint64_t find_trampoline(void)
+  * two slots, used in turn by successive menus - and believe no answer before it has been tried.
+  */
+ #define GAME_CLOCK_SECOND 0x0dc08a38ul
++#define BESIDE_CLOCK_MS 0x0e6b5d30ul
+ static bool usable(uint64_t at, uint64_t size)
+ {
+ 	if (!at || (at & 0x3fff) || at >= 0x800000000000ull) return false;
+@@ -959,12 +970,21 @@ static bool usable(uint64_t at, uint64_t size)
+ /* Does the game's clock move?  It stands still in the pause menu too. */
+ static bool game_moves(void)
+ {
++#ifdef BESIDE
++	/* The time of day may be held (a mission, another menu): the game's own milliseconds count as well. */
++	uint32_t ms = 0, ms_now = 0;
++	dbg_read(PID, GAME(BESIDE_CLOCK_MS), &ms, sizeof(ms));
++#endif
+ 	uint32_t first = 0, now = 0;
+ 	dbg_read(PID, GAME(GAME_CLOCK_SECOND), &first, sizeof(first));
+ 	for (int i = 0; i < 20; ++i) {
+ 		usleep(100000);
+ 		dbg_read(PID, GAME(GAME_CLOCK_SECOND), &now, sizeof(now));
+ 		if (now != first) return true;
++#ifdef BESIDE
++		dbg_read(PID, GAME(BESIDE_CLOCK_MS), &ms_now, sizeof(ms_now));
++		if (ms_now != ms) return true;
++#endif
+ 	}
+ 	return false;
+ }
+@@ -1028,6 +1048,10 @@ __attribute__((unused)) static uint64_t kernel_image_base(int pid)
+ #define LOCKED_TEST "/data/malice/locked_test"
+ static bool code_locked(void)
+ {
++#ifdef BESIDE
++	LOG("the game's code is left alone (the build that runs beside Leonida)");
++	return true;
++#endif
+ 	static const uint32_t place[3] = {GAME_PLAYER_PED_ID, GAME_NATIVE_LOCK, GAME_SCRIPT_ORIG};
+ 	if (access(LOCKED_TEST, F_OK) == 0) {
+ 		LOG("the game's code is left alone (test)");
+@@ -1043,9 +1067,16 @@ static bool code_locked(void)
+ 	return true;
+ }
+ 
++#ifdef BESIDE
++#include "beside.inc"
++#endif
++
+ /* The pointers of 01.003.001, found in its data.  Good for every copy; in place soon after the start. */
+ static bool data_known(void)
+ {
++#ifdef BESIDE
++	return beside_known();
++#endif
+ 	uint64_t acquire = 0, script = 0;
+ 	return peek(GAME(GAME_ONACQUIRE_SLOT), &acquire, 8) && acquire == GAME(GAME_ONACQUIRE_ORIG) &&
+ 	       peek(GAME(GAME_SCRIPT_SLOT), &script, 8) && script == GAME(GAME_SCRIPT_ORIG);
+@@ -1058,7 +1089,12 @@ static bool right_game(void)
+ 	unsigned same = 0, all = 0;
+ 	if (g_locked) {
+ 		if (data_known()) return true;
++#ifdef BESIDE
++		beside_tell();
++		LOG("stopped: not GTA VI 01.003.001, or an unknown mod is in it, nothing was changed");
++#else
+ 		LOG("stopped: not GTA VI 01.003.001 (its data is different), nothing was changed");
++#endif
+ 		return false;
+ 	}
+ 	for (uint32_t i = 0; i < VISUAL_SITE_COUNT; ++i) {
+@@ -1128,6 +1164,23 @@ static int inject_menu(void)
+ 	}
+ 
+ 	if (!old_image && !right_game()) return 10;
++	uint64_t next_acquire = GAME(GAME_ONACQUIRE_ORIG), next_script = GAME(GAME_SCRIPT_ORIG);
++#ifdef BESIDE
++	if (!old_image) {
++		beside_tell();
++		if (!find_hud()) {
++			LOG("stopped: you are not in the world yet, nothing was changed");
++			return 6;
++		}
++		next_acquire = rd64(GAME(GAME_ONACQUIRE_SLOT));
++		next_script = rd64(GAME(GAME_SCRIPT_SLOT));
++		if (!beside_function(next_acquire, GAME_ONACQUIRE_ORIG) || !beside_script(next_script)) {
++			LOG("stopped: another mod is just loading, nothing was changed");
++			return 10;
++		}
++	} else
++		next_acquire = rd64(CTRL_ADDR + 0x38); /* what the menu that runs calls */
++#endif
+ 
+ 	intptr_t fn_usleep = resolve("1jfXLRVzisc");          /* sceKernelUsleep */
+ 	intptr_t fn_gettimeofday = resolve("ejekcaNQNq0");    /* sceKernelGettimeofday */
+@@ -1307,7 +1360,7 @@ static int inject_menu(void)
+ 	cb.image = image;
+ 	cb.image_size = image_size;
+ 	cb.orig_pad_cb = orig_pad;
+-	cb.orig_acquire = GAME(GAME_ONACQUIRE_ORIG);
++	cb.orig_acquire = next_acquire;
+ 	cb.hud = hud;
+ 	cb.reserve = reserve;
+ 	cb.reserve_size = reserve_size;
+@@ -1339,20 +1392,20 @@ static int inject_menu(void)
+ 		if (missing) LOG(found ? "own sound: some functions are missing" : "own sound: the game's sound library was not found");
+ 	}
+ 	put64(image + MENU_SYM_g_fnUtcToLocal, fn_utc_to_local);
+-	put64(image + MENU_SYM_g_acq_orig, GAME(GAME_ONACQUIRE_ORIG));
++	put64(image + MENU_SYM_g_acq_orig, next_acquire);
+ 
+ 	/* Hook 1: pad callback. */
+ 	put64(GAME(GAME_PAD_CALLBACK_SLOT), image + MENU_SYM_pad_hook);
+ 
+ 	/* Hook 2: OnAcquire. */
+-	if (!old_image && rd64(GAME(GAME_ONACQUIRE_SLOT)) != GAME(GAME_ONACQUIRE_ORIG)) LOG("warn: OnAcquire slot mismatch");
++	if (!old_image && rd64(GAME(GAME_ONACQUIRE_SLOT)) != next_acquire) LOG("warn: OnAcquire slot mismatch");
+ 	put64(GAME(GAME_ONACQUIRE_SLOT), image + MENU_SYM_acq_hook);
+ 
+ 	/* Hook 3: the script threads' own function.  The slot is only turned once all behind it is there for certain. */
+ 	if (old_image) {
+ 		put64(tramp + 0x40, image + MENU_SYM_script_hook); /* the game already goes there */
+ 	} else {
+-		uint64_t target[2] = {image + MENU_SYM_script_hook, GAME(GAME_SCRIPT_ORIG)};
++		uint64_t target[2] = {image + MENU_SYM_script_hook, next_script};
+ 		if (rd64(GAME(GAME_SCRIPT_SLOT)) != target[1])
+ 			LOG("warn: the script slot is not as expected, most options will do nothing");
+ 		else if (!sure_write("script hook", tramp + 0x40, target, sizeof(target)) ||
+@@ -1364,6 +1417,9 @@ static int inject_menu(void)
+ 	g_image = image;
+ 	g_ring = reserve_size == 2 * slot ? (image == reserve ? reserve + slot : reserve) : 0;
+ 	g_ring_rest = old_image ? 60 : 0;
++#ifdef BESIDE
++	notify("Malice Menu is ready.\nPress L3 + Square.");
++#endif
+ 	close(g_sock);
+ 	signal(SIGPIPE, SIG_IGN);
+ 	signal(SIGHUP, SIG_IGN);
+@@ -1382,21 +1438,7 @@ static int inject(void)
+ 	return result;
+ }
+ 
+-#ifndef AUTO_START
+-int main(void)
+-{
+-	return inject();
+-}
+-#else
+-/*
+- * MaliceAutoLoader: sent once, before the game is started.  Every time GTA VI starts it
+- * waits until the player really is in the world, and then does what MaliceLoader does.
+- */
+-#define WORLD_STEADY 32 /* quarter seconds the world has to run on: the game still cleans up after loading, and one start
+-                           * in 11 crashed in that very job seconds after the menu went in (2026-12-27) */
+-#define LOCK_PORT 7447
+-#define GAME_LOCAL_PED 0x0dbf8000ul /* the menu's GAME_LOCAL_PED_POINTER */
+-
++#if defined(AUTO_START) || defined(BESIDE)
+ typedef struct {
+ 	char useless[45];
+ 	char message[3075];
+@@ -1410,6 +1452,56 @@ static void notify(const char *text)
+ 	snprintf(request.message, sizeof(request.message), "%s", text);
+ 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
+ }
++#endif
++
++#ifdef BESIDE
++#ifndef BESIDE_WAIT_MS /* the test is in more of a hurry */
++#define BESIDE_WAIT_MS 120000
++#define BESIDE_SETTLE_MS 7000
++#endif
++#endif
++
++#ifndef AUTO_START
++int main(void)
++{
++#ifdef BESIDE
++	/* It may be sent from a screen of the PS5 that covers the game, which stands still then.  Up to two minutes for
++	 * the player to go back to it; nothing has been changed by a try that ends with one of these three. */
++	notify("Malice Menu is loading.\nGo back to the game and stay in the world, not paused.");
++	int64_t begin = now_ms();
++	int result;
++	for (int last = 0;; last = result) {
++		if (last == 1 || last == 6) usleep(BESIDE_SETTLE_MS * 1000); /* the game still cleans up after loading */
++		result = inject(); /* stays as the settings helper until the game closes */
++		if ((result != 1 && result != 6 && result != 9) || now_ms() - begin > BESIDE_WAIT_MS) break;
++		if (g_sock >= 0) close(g_sock);
++		g_sock = -1;
++		if (result == 9 && last != 9) notify("Malice Menu is waiting.\nThe game is covered or paused: go back to it.");
++		if (result == 6 && last != 6) notify("Malice Menu is waiting.\nGo into the world with your save.");
++		if (result == 1 && last != 1) notify("Malice Menu is waiting.\nGTA VI was not found.");
++		usleep(1000000);
++	}
++#else
++	int result = inject(); /* stays as the settings helper until the game closes */
++#endif
++#ifdef BESIDE
++	if (result) {
++		char text[0x180];
++		snprintf(text, sizeof(text), "Malice Menu could not be loaded.\n%s", g_last);
++		notify(text);
++	}
++#endif
++	return result;
++}
++#else
++/*
++ * MaliceAutoLoader: sent once, before the game is started.  Every time GTA VI starts it
++ * waits until the player really is in the world, and then does what MaliceLoader does.
++ */
++#define WORLD_STEADY 32 /* quarter seconds the world has to run on: the game still cleans up after loading, and one start
++                           * in 11 crashed in that very job seconds after the menu went in (2026-12-27) */
++#define LOCK_PORT 7447
++#define GAME_LOCAL_PED 0x0dbf8000ul /* the menu's GAME_LOCAL_PED_POINTER */
+ 
+ static int gta_pid(void)
+ {
+@@ -1444,6 +1536,9 @@ static bool skip_logos(void)
+ 	                                 0xcc, 0xcc};
+ 	uint8_t now[13], now2[16];
+ 	int locked = 0;
++#ifdef BESIDE
++	return false;
++#endif
+ 	if (access(LOCKED_TEST, F_OK) == 0) return false;
+ 	for (int i = 0; i < 400 && gta_pid() == PID; ++i, nap(50)) {
+ 		g_game_base = kernel_image_base(PID);
+diff --git a/MaliceLoader/source/memory.inc b/MaliceLoader/source/memory.inc
+index 652ef1c..a9601f6 100644
+--- a/MaliceLoader/source/memory.inc
++++ b/MaliceLoader/source/memory.inc
+@@ -16,8 +16,14 @@ extern const uint8_t memory_stub[], memory_stub_mail[], memory_stub_end[];
+ 
+ /* The rest of the last page of the game's data (that ends at 0xe6e1da8): nobody's, all zero.  Not behind the code any
+  * more, where nothing can be written in a copy from the store. */
++#ifdef BESIDE /* not nobody's then: Leonida's caves.map has 0xe6e2000..0xe6e2b00, 0xe6e2cc0..0xe6e2f60 and most of
++               * 0xe6e3010..0xe6e3f90, Mission Replay 0xe6e2b00..0xe6e2cc0.  This gap is free. */
++#define MEMORY_ROOM 0x100
++static const uint32_t memory_rooms[] = {0xe6e3bf0};
++#else
+ #define MEMORY_ROOM 0x200
+ static const uint32_t memory_rooms[] = {0xe6e2000, 0xe6e2800, 0xe6e3000};
++#endif
+ 
+ /*
+  * A write into the game's code that has to arrive.  ps5debug's own way can lose one without a word: the page was open,
+@@ -51,7 +57,7 @@ static int ask_memory(struct memory_mail *mail)
+ 	uint32_t size = (uint32_t)(memory_stub_end - memory_stub), at_mail = (uint32_t)(memory_stub_mail - memory_stub);
+ 	uint64_t slot = GAME(GAME_PAD_CALLBACK_SLOT), room = 0;
+ 	if (size > sizeof(code) || memory_stub_end - memory_stub_mail != sizeof(*mail)) return 3;
+-	for (int i = 0; i < 3 && !room; ++i)
++	for (unsigned i = 0; i < sizeof(memory_rooms) / sizeof(memory_rooms[0]) && !room; ++i)
+ 		if (peek(GAME(memory_rooms[i]), now, sizeof(now)) && !memcmp(now, zero, sizeof(now))) room = GAME(memory_rooms[i]);
+ 	mail->state = 0;
+ 	mail->mmap = (uint64_t)resolve("BPE9s9vQQXo");
+diff --git a/MaliceMenu/Makefile b/MaliceMenu/Makefile
+index 4339a00..5b9954f 100644
+--- a/MaliceMenu/Makefile
++++ b/MaliceMenu/Makefile
+@@ -20,6 +20,9 @@ LDFLAGS := -shared -Bsymbolic --pack-dyn-relocs=relr --no-undefined -z max-page-
+ SOURCES := $(wildcard src/*.c src/tables/*.c)
+ OBJECTS := $(patsubst src/%.c,build/%.o,$(SOURCES))
+ 
++# make EXTRA=-DBESIDE: for MaliceLoader's MaliceBeside.elf.  The list of missions only fits without the station's logo.
++CFLAGS += $(EXTRA)
++
+ .PHONY: all clean
+ all: MaliceMenu.elf
+ MaliceMenu.elf: $(OBJECTS) menu.ld Makefile
+diff --git a/MaliceMenu/src/finder.h b/MaliceMenu/src/finder.h
+index 778eae1..6217a15 100644
+--- a/MaliceMenu/src/finder.h
++++ b/MaliceMenu/src/finder.h
+@@ -5,7 +5,7 @@
+ #include <stdint.h>
+ #include "types.h"
+ 
+-#define PAGES 83
++#define PAGES 84
+ #define PAGE_SEARCH 71
+ #define PAGE_FAVORITES 72
+ #define FAVORITES 48
+diff --git a/MaliceMenu/src/items.c b/MaliceMenu/src/items.c
+index 084d754..213a12d 100644
+--- a/MaliceMenu/src/items.c
++++ b/MaliceMenu/src/items.c
+@@ -432,7 +432,7 @@ bool value_off(const int32_t* value)
+ 
+ bool row_off(const MenuItem* item)
+ {
+-	if (item->type == 0 && (item->action == 48 || item->action == 49)) return copy_locked(); /* radio, mission replay */
++	if (item->type == 0 && item->action == 48) return copy_locked(); /* radio */
+ 	return value_off(item->value);
+ }
+ 
+diff --git a/MaliceMenu/src/mission.c b/MaliceMenu/src/mission.c
+index cc8bd58..e6a9326 100644
+--- a/MaliceMenu/src/mission.c
++++ b/MaliceMenu/src/mission.c
+@@ -589,12 +589,37 @@ void mission_unload(void)
+ 	if (s_phase < APPLY || s_phase == BACK || s_phase == WATCH) phase(OFF);
+ }
+ 
++/* Mission Replay, a payload of its own, has its mailbox here while it is in the game.  It changes the same marks. */
++#define OTHER_REPLAY GAME(0xE6E2B00)
++#define OTHER_REPLAY_MAGIC UINT64_C(0x3159414C5045524D)
++
++/* The same as X on a tile of the Story Recap (mission_pad), from the menu's list. */
++static void pick(int32_t mission)
++{
++	if ((unsigned)mission >= MISSIONS) return;
++	if (AT(OTHER_REPLAY, 0, uint64_t) == OTHER_REPLAY_MAGIC)
++		say("Mission Replay is in this game already. Use that one, or restart the game without it.", 0, 0);
++	else if (s_phase != OFF || g_replay.active || s_picked >= 0)
++		say("A replay is on, or still being put back. Try again in a moment.", 0, 0);
++	else if (!g_replay.loaded)
++		say("Not ready yet. Try again in a moment.", 0, 0);
++	else {
++		s_picked = mission;
++		g_rpLog[1] = mission;
++		g_rpLog[2] = g_rpLog[3] = g_rpLog[4] = g_rpLog[5] = 0;
++		phase(LEAVE);
++	}
++}
++
+ void mission_tick(void)
+ {
+ 	int32_t age = g_frame - s_at;
+ 	g_rpLog[7] = age;
+-	if (g_rpReq) {
+-		g_rpReq = 0;
++	int32_t request = g_rpReq;
++	if (request) g_rpReq = 0;
++	if (request > 1)
++		pick(request - 2);
++	else if (request) {
+ 		if (s_phase == PLAY)
+ 			say("Finish or quit the mission first.", 0, 0);
+ 		else if (s_phase >= APPLY && s_phase < OVER)
+diff --git a/MaliceMenu/src/mission.h b/MaliceMenu/src/mission.h
+index c88fb12..3b50f9a 100644
+--- a/MaliceMenu/src/mission.h
++++ b/MaliceMenu/src/mission.h
+@@ -42,7 +42,7 @@ extern ReplayMail g_replay;
+ extern int32_t g_rpOn;    /* X on a tile of the Story Recap replays the mission */
+ extern int32_t g_rpLog[8]; /* phase, mission, result, steps done, steps refused, marker, times X was seen there, wait */
+ extern char g_rpText[64];
+-extern volatile int32_t g_rpReq; /* the menu's row: 1 = stop */
++extern volatile int32_t g_rpReq; /* the menu's rows: 1 = stop, from 2 on the place in kMissions + 2 */
+ 
+ /* The texts the game looked up last while the pause menu is open (code_stubs.c, stub_text). */
+ extern int32_t g_txOn;
+diff --git a/MaliceMenu/src/pad.c b/MaliceMenu/src/pad.c
+index 1e43856..9d8b2bb 100644
+--- a/MaliceMenu/src/pad.c
++++ b/MaliceMenu/src/pad.c
+@@ -118,7 +118,7 @@ static uint32_t s_introAt; /* when the opening was asked for */
+ static bool refused(const MenuItem* item)
+ {
+ 	if (!row_off(item)) return false;
+-	finder_say("Not available on store copies");
++	finder_say("Not available in this game");
+ 	sound_hash(0xc9206cac);
+ 	return true;
+ }
+@@ -207,7 +207,13 @@ void run_action(const MenuItem* item)
+ 		return;
+ 	case 45: g_csReq = item->arg; return;
+ 	case 48: g_rdReq = item->arg; return;
+-	case 49: g_rpReq = item->arg; return;
++	case 49:
++		g_rpReq = item->arg;
++		if (item->arg > 1) { /* the questions are asked, and answered, with the menu closed */
++			g_open = 0;
++			++g_rev;
++		}
++		return;
+ 	case 50: g_drReq = item->arg; return;
+ 	case 51: g_plReq = item->arg; return;
+ 	case 52: g_wearReq = item->arg; return;
+diff --git a/MaliceMenu/src/radio.c b/MaliceMenu/src/radio.c
+index 71f70b2..ba2af96 100644
+--- a/MaliceMenu/src/radio.c
++++ b/MaliceMenu/src/radio.c
+@@ -458,7 +458,11 @@ void logo_make(void)
+ 	if (!pixels || pitch < LOGO * 4 || pitch > 0x2000 || AT(plane, 0x10, uint64_t) < pitch * LOGO) return;
+ 	for (int y = 0; y < LOGO; ++y)
+ 		for (int x = 0; x < LOGO; ++x) {
++#ifdef BESIDE /* the radio is off there, and the list of missions needs the logo's room */
++			const uint8_t* color = kLogoColor[0];
++#else
+ 			const uint8_t* color = kLogoColor[kLogoPixel[y * LOGO + x]];
++#endif
+ 			uint8_t* to = pixels + (uint64_t)y * pitch + x * 4;
+ 			to[0] = color[0], to[1] = color[1], to[2] = color[2], to[3] = 255;
+ 		}
+diff --git a/MaliceMenu/src/tables.h b/MaliceMenu/src/tables.h
+index 4b03d63..8b6bd6a 100644
+--- a/MaliceMenu/src/tables.h
++++ b/MaliceMenu/src/tables.h
+@@ -102,9 +102,9 @@ extern const ItemNamedHash kVehGroup[7];
+ extern const char *const kItemShades[4];
+ extern const char *const esp_skel_of_kSkip[11];
+ extern const EffectList kFxLists[3];
+-extern const MenuPage kPages[83];
+-extern const uint8_t kFindPages[33];
+-extern const char* const kPageTitle[83];
++extern const MenuPage kPages[84];
++extern const uint8_t kFindPages[34];
++extern const char* const kPageTitle[84];
+ extern const MenuItem kMain[20];
+ extern const MenuItem kDebug[11];
+ extern const MenuItem kPreview[14];
+@@ -143,7 +143,9 @@ extern const MenuItem kSpawnOpt[9];
+ extern const MenuItem kNitrous[3];
+ extern const MenuItem kCredits[11];
+ extern const MenuItem kRadio[15];
+-extern const MenuItem kQol[9];
++extern const MenuItem kQol[10];
++#define REPLAY_ROWS 113
++extern const MenuItem kReplayList[REPLAY_ROWS];
+ extern const MenuItem kFun[29];
+ typedef struct WeaponRow {
+ 	uint32_t hash, ammo, group;
+diff --git a/MaliceMenu/src/tables/menu_pages.c b/MaliceMenu/src/tables/menu_pages.c
+index 04a7fe4..c77fa89 100644
+--- a/MaliceMenu/src/tables/menu_pages.c
++++ b/MaliceMenu/src/tables/menu_pages.c
+@@ -673,12 +673,13 @@ const MenuItem kRadio[15] = { /* page 76 */
+     {5, 0, 0, 0, 0, "Songs", 0, 0, 0, 0, 0, 0, g_rdSongs},
+ };
+ 
+-const MenuItem kQol[9] = { /* page 77 */
++const MenuItem kQol[10] = { /* page 77 */
+     {6, 0, 0, 0, 0, "Touchpad", 0, 0, 0, 0, 0, 0, 0},
+     {2, 0, 0, 0, 0, "Hold touchpad for the map", &g_tpMap, 0, 0, 0, 0, 0, 0},
+     {2, 0, 0, 0, 0, "First person with touchpad", &g_fpCycle, 0, 0, 0, 0, 0, 0},
+     {6, 0, 0, 0, 0, "Mission replay", 0, 0, 0, 0, 0, 0, 0},
+     {2, 0, 0, 0, 0, "X in the Story Recap replays a mission", &g_rpOn, 0, 0, 0, 0, 0, 0},
++    {1, 83, 0, 0, 0, "Pick a mission to replay", 0, 0, 0, 0, 0, 0, 0},
+     {5, 0, 0, 0, 0, "Replay now", 0, 0, 0, 0, 0, 0, g_rpText},
+     {0, 0, 49, 0, 1, "Stop the replay", 0, 0, 0, 0, 0, 0, 0},
+     {6, 0, 0, 0, 0, "Weapons", 0, 0, 0, 0, 0, 0, 0},
+@@ -717,7 +718,7 @@ const MenuItem kFun[29] = { /* page 78 */
+     {3, 0, 0, 0, 0, "Ejector speed", &g_fnEjectSpeed, 10, 100, 5, 0, 0, 0},
+ };
+ 
+-const MenuPage kPages[83] = {
++const MenuPage kPages[84] = {
+     { kMain, 20u }, /* 0 */
+     { kDebug, 11u }, /* 1 */
+     { 0, 31u }, /* 2 */
+@@ -795,17 +796,18 @@ const MenuPage kPages[83] = {
+     { kNitrous, 3u }, /* 74 */
+     { kCredits, 11u }, /* 75 */
+     { kRadio, 15u }, /* 76 */
+-    { kQol, 9u }, /* 77 */
++    { kQol, 10u }, /* 77 */
+     { kFun, 29u }, /* 78 */
+     { 0, 0u }, /* 79 */
+     { 0, 0u }, /* 80 */
+     { 0, 0u }, /* 81 */
+     { 0, 0u }, /* 82 */
++    { kReplayList, REPLAY_ROWS }, /* 83 */
+ };
+ 
+ /* Pages of fixed rows the search goes through, and the title of every page that has one of its own. */
+-const uint8_t kFindPages[33] = {1, 11, 19, 28, 29, 30, 32, 34, 36, 37, 42, 45, 46, 47, 52, 53, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 69, 70, 73, 74, 76, 77, 78};
+-const char* const kPageTitle[83] = {
++const uint8_t kFindPages[34] = {1, 11, 19, 28, 29, 30, 32, 34, 36, 37, 42, 45, 46, 47, 52, 53, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 69, 70, 73, 74, 76, 77, 78, 83};
++const char* const kPageTitle[84] = {
+     [0] = "Main Menu",
+     [1] = "Debug",
+     [3] = "Sounds",
+@@ -869,4 +871,5 @@ const char* const kPageTitle[83] = {
+     [79] = "Plugins",
+     [81] = "Saved Appearances",
+     [82] = "Saved Appearance",
++    [83] = "Replay a mission",
+ };
+diff --git a/MaliceMenu/src/tables/replay_list.c b/MaliceMenu/src/tables/replay_list.c
+new file mode 100644
+index 0000000..b65cb0c
+--- /dev/null
++++ b/MaliceMenu/src/tables/replay_list.c
+@@ -0,0 +1,119 @@
++/* Generated by tools/build_replay_list.py; do not edit. */
++#include "../tables.h"
++
++/* page 83; the number behind the action is the mission's place in kMissions + 2 */
++const MenuItem kReplayList[REPLAY_ROWS] = {
++    {6, 0, 0, 0, 0, "Chapter 1", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 4, "Gear Up", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 5, "Just a Scratch", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 6, "Lab Fees", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 7, "Unwanted Attention", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 8, "Hey Arnold!", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 9, "Pipework", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 10, "Feng Shui", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 11, "Coming Home", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 12, "Buck Me", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 13, "No name known (063d968f)", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 14, "Down to Earth", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 15, "Clear Skies", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 16, "Day Release", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 17, "Swamped", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 18, "Don Gone", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 19, "Recalibration", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 20, "Tourist Trap", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 21, "Home Sweet Home", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 22, "Discharge Time", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 101, "Island Dreams", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 106, "Building a Life", 0, 0, 0, 0, 0, 0, 0},
++    {6, 0, 0, 0, 0, "Chapter 2", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 23, "What's in the Bag?", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 25, "Just Moved In", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 26, "Girls' Trip", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 27, "Moses", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 28, "Daily Driver", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 29, "Slam Dunk", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 30, "Breakfast Run", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 31, "Coffee Break", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 32, "Afternoon Delight", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 33, "Thrillbillies", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 34, "Twist Wrist, Smash, Grab", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 35, "Checking Out", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 36, "Welcome to Vice City", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 102, "Play Nurse", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 108, "Overnight Charges", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 111, "Behind on Payments", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 113, "No name known (43449fd5)", 0, 0, 0, 0, 0, 0, 0},
++    {6, 0, 0, 0, 0, "Chapter 3", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 24, "Car Service", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 37, "Dealer's Choice", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 38, "Meet the Heders", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 39, "Dubious Provenance", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 40, "Dubious Provenance", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 41, "Mami Knows Best", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 43, "Tyrone", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 44, "Here, Kitty Kitty", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 45, "Take Out Kitty Litter", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 47, "Top Billing", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 48, "Boobie Time", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 49, "First Impressions", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 50, "Caught Slipping", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 51, "Crosstown Traffic", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 52, "Credit Check", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 53, "Clonin' Keys, Makin' Gs", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 54, "Randy's Wish List", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 56, "Sinfrontera National Bank", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 57, "Security Expert", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 58, "Ride or Die", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 59, "Company Property", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 60, "The Missing Link", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 61, "Safe Word", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 62, "Cooties", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 63, "Bricked Up", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 64, "Hidden Charges", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 65, "The Cartel Heist", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 98, "Dubious Provenance", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 99, "Dubious Provenance", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 110, "No name known (490f4e0d)", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 112, "Hidden Charges", 0, 0, 0, 0, 0, 0, 0},
++    {6, 0, 0, 0, 0, "Chapter 4", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 66, "Ocean Beach", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 68, "Company Cars", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 69, "Lawyer Up", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 70, "Party Hard", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 71, "Heavy Lifting", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 72, "Photo/Shoot", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 73, "Making Gainz", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 74, "Watch It", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 75, "Cash Injections", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 76, "Amateur Hour", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 77, "Dirty Work", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 78, "Too Much Baggage", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 79, "Adventures in Babysitting", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 80, "Fresh Evidence", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 81, "Power Play", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 82, "Child's Play", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 83, "Headliners", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 84, "Close Surveillance", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 85, "Delivery Method", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 86, "Team Building", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 87, "Fully Catered", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 88, "VCIA Takedown", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 107, "Blood Sweat and Gear", 0, 0, 0, 0, 0, 0, 0},
++    {6, 0, 0, 0, 0, "Chapter 5", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 67, "Another Life", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 89, "Sunset", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 90, "Starting From Zero", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 91, "Bird in the Hand", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 92, "Taking Liberties", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 93, "VC Baby", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 94, "Doggie Bag", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 95, "Operation Savage Glory", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 96, "Protective Custody", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 97, "The End of the Road", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 100, "Honest Abe", 0, 0, 0, 0, 0, 0, 0},
++    {6, 0, 0, 0, 0, "Others", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 42, "South Leonida Real Estate", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 46, "Spin on This", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 55, "Delivery Day", 0, 0, 0, 0, 0, 0, 0},
++    {0, 0, 49, 0, 103, "Donnie's Drop", 0, 0, 0, 0, 0, 0, 0},
++};
+diff --git a/MaliceMenu/src/tables/station_logo.c b/MaliceMenu/src/tables/station_logo.c
+index 7a9d904..7617f60 100644
+--- a/MaliceMenu/src/tables/station_logo.c
++++ b/MaliceMenu/src/tables/station_logo.c
+@@ -36,6 +36,7 @@ const uint8_t kLogoColor[256][3] = {
+     {5, 2, 6}, {3, 1, 4}, {12, 0, 1}, {9, 0, 1}, {7, 0, 0}, {3, 0, 0}, {0, 0, 0}, {0, 0, 0},
+ };
+ 
++#ifndef BESIDE
+ const uint8_t kLogoPixel[128 * 128] = {
+     230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230,
+     230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230,
+@@ -550,3 +551,4 @@ const uint8_t kLogoPixel[128 * 128] = {
+     147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147,
+     147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147, 147,
+ };
++#endif
+diff --git a/tests/fake_menu.c b/tests/fake_menu.c
+new file mode 100644
+index 0000000..041c08a
+--- /dev/null
++++ b/tests/fake_menu.c
+@@ -0,0 +1,11 @@
++/* Stands in for the menu in test_beside: only the three hooks, each calls on like the real ones. */
++#include <stdint.h>
++#define KEEP __attribute__((used, visibility("default")))
++KEEP uint64_t g_orig, g_args, g_game_base, g_fnGettimeofday, g_fnUtcToLocal, g_acq_orig, g_fnSound[8];
++KEEP uint8_t g_cfg[0x20000], g_cars[0x20000], g_marks[0x20000], g_wear[0x20000], g_own[0x20000], g_radio[0x10000], g_replay[0x10000], g_plugins[0x10000];
++KEEP int32_t g_introOn, g_skipLogos;
++KEEP uint64_t g_count[3];
++KEEP int pad_hook(int h, void *p) { g_count[0]++; return ((int (*)(int, void *))g_orig)(h, p); }
++KEEP void acq_hook(void *o) { ((void (*)(void *))g_acq_orig)(o); g_count[1]++; }
++KEEP void script_hook(void) { g_count[2]++; }
++KEEP void menu_entry(void) {}
+diff --git a/tests/host/ps5/kernel.h b/tests/host/ps5/kernel.h
+new file mode 100644
+index 0000000..9b07de1
+--- /dev/null
++++ b/tests/host/ps5/kernel.h
+@@ -0,0 +1,6 @@
++#pragma once
++#include <stdint.h>
++#include <sys/types.h>
++intptr_t kernel_dynlib_resolve(pid_t, uint32_t, const char *);
++int kernel_dynlib_handle(pid_t, const char *, uint32_t *);
++intptr_t kernel_dynlib_mapbase_addr(pid_t, uint32_t);
+diff --git a/tests/host/ps5/mdbg.h b/tests/host/ps5/mdbg.h
+new file mode 100644
+index 0000000..e933345
+--- /dev/null
++++ b/tests/host/ps5/mdbg.h
+@@ -0,0 +1,5 @@
++#pragma once
++#include <stdint.h>
++#include <sys/types.h>
++int mdbg_copyout(pid_t, intptr_t, void *, size_t);
++int mdbg_copyin(pid_t, const void *, intptr_t, size_t);
+diff --git a/tests/host/sys/sysctl.h b/tests/host/sys/sysctl.h
+new file mode 100644
+index 0000000..6ff6bd1
+--- /dev/null
++++ b/tests/host/sys/sysctl.h
+@@ -0,0 +1,7 @@
++#pragma once
++#include <stddef.h>
++#define CTL_KERN 1
++#define KERN_PROC 14
++#define KERN_PROC_PROC 8
++int fake_sysctl(void *, size_t *);
++#define sysctl(mib, n, out, len, a, b) fake_sysctl(out, len)
+diff --git a/tests/host/sys/user.h b/tests/host/sys/user.h
+new file mode 100644
+index 0000000..1732a94
+--- /dev/null
++++ b/tests/host/sys/user.h
+@@ -0,0 +1,2 @@
++#pragma once
++struct kinfo_proc { int ki_structsize, ki_pid; char ki_comm[20]; };
+diff --git a/tests/run.sh b/tests/run.sh
+new file mode 100755
+index 0000000..8a90095
+--- /dev/null
++++ b/tests/run.sh
+@@ -0,0 +1,16 @@
++#!/bin/sh
++# Tests the build that runs beside Leonida on a Linux computer (as root: ps5debug's port is 744).
++set -e
++cd "$(dirname "$0")"
++mkdir -p build
++clang-18 -target x86_64-pc-freebsd12-elf -ffreestanding -nostdlib -fPIC -O1 -c fake_menu.c -o build/fake_menu.o
++ld.lld-18 -shared -Bsymbolic --pack-dyn-relocs=relr -z max-page-size=0x4000 --build-id=none -e menu_entry -o build/fake_menu.elf build/fake_menu.o
++syms="g_orig g_args g_game_base g_fnGettimeofday g_fnUtcToLocal g_acq_orig pad_hook acq_hook script_hook g_cfg g_cars g_introOn g_skipLogos g_fnSound g_marks g_wear g_own g_radio g_replay g_plugins g_count"
++for s in $syms; do echo "#define MENU_SYM_$s 0x$(llvm-nm-18 build/fake_menu.elf | awk -v s=$s '$3 == s { print $1 }')ul"; done > build/menu_syms.h
++clang-18 -std=gnu17 -g -O1 -Wall -Wno-unused-function -Ihost -Ibuild -I../MaliceMenu/src -I../MalicePlugins/src -DBESIDE -DBESIDE_WAIT_MS=6000 -DBESIDE_SETTLE_MS=500 \
++	-DMENU_ELF='"build/fake_menu.elf"' -DPLUGINS_ELF='"../MalicePlugins/plugins.elf"' \
++	test_beside.c ../MaliceLoader/source/radio.c ../MaliceLoader/source/menu_blob.S ../MaliceLoader/source/memory_stub.S -lpthread -lm -o build/test_beside
++clang-18 -std=gnu17 -g -O1 -Wall -I../MaliceMenu/src test_replay_list.c ../MaliceMenu/src/mission.c ../MaliceMenu/src/tables/missions.c \
++	../MaliceMenu/src/tables/replay_list.c -o build/test_replay_list
++./build/test_replay_list
++exec ./build/test_beside
+diff --git a/tests/test_beside.c b/tests/test_beside.c
+new file mode 100644
+index 0000000..79eb391
+--- /dev/null
++++ b/tests/test_beside.c
+@@ -0,0 +1,248 @@
++/*
++ * Runs the loader as it is (main.c is included) against a made-up GTA VI in this same process: its memory is one big
++ * block, a thread plays the game and goes through the three pointers all the time, another answers like ps5debug.
++ * Shows where the loader writes, that whoever was in a pointer first is still called, and that it stays out otherwise.
++ */
++#define _GNU_SOURCE
++#include <assert.h>
++#include <pthread.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/wait.h>
++#define main loader_main
++#include "../MaliceLoader/source/main.c"
++#undef main
++
++#define SIZE 0x0f000000ul
++static uint8_t *B;
++static volatile int g_closed, g_paused, g_held;
++static const char *g_title = "PPSA38500";
++static volatile uint64_t c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay;
++static char g_told[4096];
++static uint8_t *g_before;
++
++static int real_pad(int h, void *p) { (void)h, (void)p; c_pad++; return 0; }
++static void real_acquire(void *o) { (void)o; c_acquire++; }
++static void real_script(void *t, int f) { assert(t == (void *)0x1234 && f == 7); c_script++; }
++static int (*g_pad_next)(int, void *);
++static int leonida_pad(int h, void *p) { c_leonida_pad++; return g_pad_next(h, p); }
++static void olm_acquire(void *o) { real_acquire(o); c_olm++; }
++static void replay_script(void *t, int f) { c_replay++; real_script(t, f); }
++
++static void jump(uint32_t at, void *to) { uint8_t c[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0}; memcpy(c + 2, &to, 8); memcpy(B + at, c, 12); }
++static void slot(uint32_t at, uint64_t v) { __atomic_store_n((uint64_t *)(B + at), v, __ATOMIC_SEQ_CST); }
++static uint64_t in(uint32_t at) { return __atomic_load_n((uint64_t *)(B + at), __ATOMIC_SEQ_CST); }
++
++/* ---- the console ---- */
++int sceKernelGetAppInfo(pid_t pid, void *info) { if (pid != getpid() || g_closed) return -1; memcpy((char *)info + 0x10, g_title, 9); return 0; }
++int sceKernelSendNotificationRequest(int a, notify_request_t *r, size_t n, int b) { (void)a, (void)n, (void)b; strncat(g_told, r->message, 1000); return 0; }
++int fake_sysctl(void *out, size_t *len)
++{
++	if (out) { struct kinfo_proc k = {.ki_structsize = sizeof(k), .ki_pid = getpid()}; strcpy(k.ki_comm, "eboot.bin"); memcpy(out, &k, sizeof(k)); }
++	*len = sizeof(struct kinfo_proc);
++	return 0;
++}
++static bool there(uint64_t at, size_t n)
++{
++	int p[2]; static __thread uint8_t sink[0x200000];
++	assert(pipe(p) == 0);
++	bool ok = true;
++	for (size_t i = 0; i < n && ok; i += 4096) ok = write(p[1], (void *)(at + i), 1) == 1 && read(p[0], sink, 1) == 1;
++	if (n) ok = ok && write(p[1], (void *)(at + n - 1), 1) == 1;
++	close(p[0]), close(p[1]);
++	return ok;
++}
++int mdbg_copyout(pid_t pid, intptr_t at, void *out, size_t n) { (void)pid; if (!there((uint64_t)at, n)) return -1; memcpy(out, (void *)at, n); return 0; }
++int mdbg_copyin(pid_t pid, const void *from, intptr_t at, size_t n) { (void)pid; if (!there((uint64_t)at, n)) return -1; memcpy((void *)at, from, n); return 0; }
++static void *game_mmap(void *hint, size_t n, int prot, int flags, int fd, long off) { (void)flags, (void)fd, (void)off; return mmap(hint, n, prot, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); }
++static int game_mlock(const void *a, size_t n) { (void)a, (void)n; return 0; }
++intptr_t kernel_dynlib_resolve(pid_t pid, uint32_t h, const char *nid) { (void)pid, (void)h; return !strcmp(nid, "BPE9s9vQQXo") ? (intptr_t)game_mmap : !strcmp(nid, "mTBZfEal2Bw") ? (intptr_t)game_mlock : 0x1000; }
++int kernel_dynlib_handle(pid_t pid, const char *n, uint32_t *h) { (void)pid, (void)n; *h = 3; return 0; }
++intptr_t kernel_dynlib_mapbase_addr(pid_t pid, uint32_t h) { (void)pid, (void)h; return (intptr_t)B; }
++int radio_stub;
++
++static bool take(int s, void *p, size_t n) { for (uint8_t *q = p; n;) { ssize_t k = read(s, q, n); if (k <= 0) return false; q += k; n -= (size_t)k; } return true; }
++static void *serve(void *arg)
++{
++	int s = (int)(intptr_t)arg;
++	struct cmd_packet h;
++	while (take(s, &h, sizeof(h))) {
++		uint32_t ok = CMD_SUCCESS, bad = 0xf0000001;
++		if (h.cmd == CMD_PROC_MAPS) {
++			uint32_t pid, one = 1;
++			struct cmd_proc_maps_entry e = {.name = "executable", .start = (uint64_t)B, .end = (uint64_t)B + 0x8ecc000, .prot = 5};
++			take(s, &pid, 4); assert(write(s, &ok, 4) == 4 && write(s, &one, 4) == 4 && write(s, &e, sizeof(e)) == sizeof(e));
++		} else if (h.cmd == CMD_PROC_WRITE) {
++			struct cmd_proc_rw_packet r; take(s, &r, sizeof(r));
++			assert(there(r.address, r.length)); /* a write to nowhere would end the game */
++			assert(write(s, &ok, 4) == 4);
++			uint8_t *d = malloc(r.length); take(s, d, r.length);
++			if (r.length == 8) __atomic_store_n((uint64_t *)r.address, *(uint64_t *)d, __ATOMIC_SEQ_CST); else memcpy((void *)r.address, d, r.length);
++			free(d); assert(write(s, &ok, 4) == 4);
++		} else if (h.cmd == CMD_PROC_PROTECT) {
++			struct cmd_proc_protect_packet r; take(s, &r, sizeof(r));
++			assert(!(r.address >= (uint64_t)B && r.address < (uint64_t)B + 0x9000000)); /* no page with the game's code */
++			bool good = mprotect((void *)r.address, (r.length + 4095) & ~4095u, 7) == 0;
++			assert(write(s, good ? &ok : &bad, 4) == 4);
++		} else if (h.cmd == CMD_PROC_READ) { /* only after the kernel's own way failed: nothing is there */
++			struct cmd_proc_rw_packet r; take(s, &r, sizeof(r));
++			assert(!there(r.address, r.length) && write(s, &bad, 4) == 4);
++		} else assert(!"a command nobody expects");
++	}
++	close(s);
++	return 0;
++}
++static void *debugger(void *arg)
++{
++	for (int l = (int)(intptr_t)arg;;) { int s = accept(l, 0, 0); pthread_t t; if (s >= 0) pthread_create(&t, 0, serve, (void *)(intptr_t)s); }
++}
++static void *play(void *arg)
++{
++	(void)arg;
++	for (;;) {
++		uint8_t pad[64] = {0};
++		if (!g_paused) {
++			if (!g_held) ++*(volatile uint32_t *)(B + GAME_CLOCK_SECOND);
++			++*(volatile uint32_t *)(B + BESIDE_CLOCK_MS);
++			((int (*)(int, void *))in(GAME_PAD_CALLBACK_SLOT))(1, pad);
++			((void (*)(void *))in(GAME_ONACQUIRE_SLOT))(0);
++			((void (*)(void *, int))in(GAME_SCRIPT_SLOT))((void *)0x1234, 7);
++		}
++		usleep(2000);
++	}
++}
++
++/* ---- the made-up game ---- */
++static void build(void)
++{
++	B = mmap((void *)0x800000000, SIZE, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0);
++	assert(B != MAP_FAILED);
++	static const uint8_t start[8] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56};
++	memcpy(B + GAME_PLAYER_PED_ID, start, 8);
++	jump(GAME_ONACQUIRE_ORIG, real_acquire);
++	jump(GAME_SCRIPT_ORIG, real_script);
++	slot(GAME_PAD_CALLBACK_SLOT, (uint64_t)real_pad);
++	slot(GAME_ONACQUIRE_SLOT, (uint64_t)B + GAME_ONACQUIRE_ORIG);
++	slot(GAME_SCRIPT_SLOT, (uint64_t)B + GAME_SCRIPT_ORIG);
++	slot(0xa2ad0b0, (uint64_t)B + 0x189ca20);
++	/* the screen find_hud looks for */
++	uint64_t *h = calloc(1, 0x10000), p = (uint64_t)h;
++#define H(off) (*(uint64_t *)(p + (off)))
++	slot(GAME_HUD_LIST, p); *(uint32_t *)(p + 0x1c) = 1; H(0x20) = p + 0x100; H(0x100) = p + 0x200;
++	H(0x200 + 0x1348) = p + 0x2000; H(0x2000 + 0xc0) = p + 0x3000; H(0x3000 + 0x48) = p + 0x3100; H(0x3100 + 0x68) = p + 0x3200;
++	strcpy((char *)p + 0x3200, "1,824569,2"); H(0x3000 + 0x58) = p + 0x3300; H(0x3300 + 0xd8) = p + 0x3400; H(0x3400) = p + 0x3500; H(0x3500 + 0xe0) = 50;
++}
++static void leonida(void)
++{
++	/* every byte caves.map gives it, and sites in the code it shares with Malice, as something else than the game's */
++	static const uint32_t own[][2] = {{0xE6E1E00, 0xE6E1E18}, {0xE6E1F00, 0xE6E1FD0}, {0xE6E2000, 0xE6E2B00}, {0xE6E2CC0, 0xE6E2F60}, {0xE6E3010, 0xE6E3014},
++		{0xE6E3020, 0xE6E30F0}, {0xE6E3180, 0xE6E32C0}, {0xE6E3380, 0xE6E3450}, {0xE6E3500, 0xE6E3BE8}, {0xE6E3D00, 0xE6E3EC0}, {0xE6E3F20, 0xE6E3F30},
++		{0xE6E3F80, 0xE6E3F90}, {0xE800000, 0xE840000}};
++	for (unsigned i = 0; i < sizeof(own) / sizeof(own[0]); ++i) memset(B + own[i][0], 0xa5, own[i][1] - own[i][0]);
++	for (unsigned i = 0; i < VISUAL_SITE_COUNT; ++i) memset(B + visual_sites[i].offset, 0xa5, visual_sites[i].size);
++	g_pad_next = (int (*)(int, void *))in(GAME_PAD_CALLBACK_SLOT);
++	jump(0xE803900, leonida_pad);
++	slot(GAME_PAD_CALLBACK_SLOT, (uint64_t)B + 0xE803900);
++	slot(0xa2ad0b0, (uint64_t)B + 0xE802480);
++}
++static void mission_replay(void)
++{
++	slot(0xe6e2b00, 0x3159414c5045524dull); slot(0xe6e2b08, (uint64_t)B + GAME_SCRIPT_ORIG); memset(B + 0xe6e2b10, 0x5a, 0x1b0);
++	jump(0x8ecb880, replay_script); slot(GAME_SCRIPT_SLOT, (uint64_t)B + 0x8ecb880);
++}
++static void other_menu(void)
++{
++	uint8_t *m = mmap(B + 0xf400000, 0x4000, 7, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++	uint8_t c[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0}; void *f = olm_acquire; memcpy(c + 2, &f, 8); memcpy(m, c, 12);
++	slot(GAME_ONACQUIRE_SLOT, (uint64_t)m);
++}
++
++static void *closes(void *a) { (void)a; for (int i = 0; i < 400 && !strstr(g_told, "is ready"); ++i) usleep(50000); usleep(1500000); g_closed = 1; return 0; }
++enum { LEONIDA = 1, REPLAY = 2, MENU = 4, OTHER_GAME = 8, UNKNOWN_SCRIPT = 16, OTHER_VERSION = 32, NO_WORLD = 64, PAUSED = 128, TAKEN = 256, TITLE_EU = 512, COVERED = 1024, HELD_TIME = 2048, LATE = 4096 };
++static uint64_t g_hud_was;
++static void *comes_back(void *a) { (void)a; usleep(3500000); if (g_hud_was) slot(GAME_HUD_LIST, g_hud_was); g_paused = 0; return 0; }
++static int g_listen;
++
++static int one(int with, int want)
++{
++	pthread_t t;
++	build();
++	if (with & LEONIDA) leonida();
++	if (with & REPLAY) mission_replay();
++	if (with & MENU) other_menu();
++	if (with & OTHER_GAME) g_title = "PPSA99999";
++	if (with & TITLE_EU) g_title = "PPSA01547";
++	if (with & UNKNOWN_SCRIPT) { jump(0x8eca000, real_script); slot(GAME_SCRIPT_SLOT, (uint64_t)B + 0x8eca000); }
++	if (with & OTHER_VERSION) slot(0xa2ad0b0, (uint64_t)B + 0x189ca30);
++	if (with & NO_WORLD) slot(GAME_HUD_LIST, 0);
++	if (with & TAKEN) B[0xe6e3c00] = 1;
++	g_paused = !!(with & (PAUSED | COVERED));
++	g_held = !!(with & HELD_TIME);
++	if (with & LATE) { g_hud_was = in(GAME_HUD_LIST); slot(GAME_HUD_LIST, 0); }
++	g_before = malloc(SIZE - 0x9000000);
++	uint8_t *code = malloc(0x9000000);
++	memcpy(code, B, 0x9000000);
++	memcpy(g_before, B + 0x9000000, SIZE - 0x9000000);
++	pthread_create(&t, 0, debugger, (void *)(intptr_t)g_listen);
++	pthread_create(&t, 0, play, 0);
++	pthread_create(&t, 0, closes, 0);
++	if (with & (COVERED | LATE)) pthread_create(&t, 0, comes_back, 0);
++	int result = loader_main();
++	assert(result == want);
++	/* the game's code is as it was, to the byte */
++	assert(!memcmp(code, B, 0x9000000));
++	int changed = 0;
++	for (uint32_t i = 0x9000000; i < SIZE; i += 8) {
++		if (!memcmp(B + i, g_before + i - 0x9000000, 8)) continue;
++		if (i == (GAME_CLOCK_SECOND & ~7u) || i == (BESIDE_CLOCK_MS & ~7u) || (with & LATE && i == GAME_HUD_LIST)) continue;
++		assert(want == 0 && (i == GAME_PAD_CALLBACK_SLOT || i == GAME_ONACQUIRE_SLOT || i == GAME_SCRIPT_SLOT));
++		++changed;
++	}
++	assert(changed == (want ? 0 : 3));
++	uint64_t was[6] = {c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay};
++	usleep(200000);
++	if (!(with & PAUSED)) {
++		assert(c_pad > was[0] && c_acquire > was[1] && c_script > was[2]);
++		assert(!(with & LEONIDA) || c_leonida_pad > was[3]);
++		assert(!(with & MENU) || c_olm > was[4]);
++		assert(!(with & REPLAY) || c_replay > was[5]);
++	}
++	if (!want) {
++		uint64_t *n = (uint64_t *)(g_image + MENU_SYM_g_count), a[3] = {n[0], n[1], n[2]};
++		assert(strstr(g_told, "is ready"));
++		usleep(200000);
++		assert(n[0] > a[0] && n[1] > a[1] && n[2] > a[2]);
++		assert(*(uint32_t *)(CTRL_ADDR + 0x10c) == MALICE_VISUAL_LOCKED);
++	} else
++		assert(strstr(g_told, "could not be loaded"));
++	return 0;
++}
++
++int main(void)
++{
++	static const struct { const char *what; int with, want; } all[] = {
++	    {"the game alone", 0, 0}, {"PPSA01547", TITLE_EU, 0}, {"Leonida", LEONIDA, 0}, {"Leonida and Mission Replay", LEONIDA | REPLAY, 0},
++	    {"Leonida, Mission Replay and its menu", LEONIDA | REPLAY | MENU, 0},
++	    {"another game", OTHER_GAME, 1}, {"an unknown mod on the scripts", LEONIDA | UNKNOWN_SCRIPT, 10}, {"another version", OTHER_VERSION, 10},
++	    {"not in the world", LEONIDA | NO_WORLD, 6}, {"covered at first", LEONIDA | COVERED, 0}, {"the time of day is held", LEONIDA | HELD_TIME, 0}, {"in the world later", LEONIDA | LATE, 0},
++	    {"paused all the time", LEONIDA | PAUSED, 9}, {"its place is taken", LEONIDA | TAKEN, 3}};
++	int yes = 1, bad = 0;
++	struct sockaddr_in sa = {.sin_family = AF_INET, .sin_port = htons(PS5DEBUG_PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
++	g_listen = socket(AF_INET, SOCK_STREAM, 0);
++	setsockopt(g_listen, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
++	assert(bind(g_listen, (struct sockaddr *)&sa, sizeof(sa)) == 0 && listen(g_listen, 16) == 0);
++	for (unsigned i = 0; i < sizeof(all) / sizeof(all[0]); ++i) {
++		int st;
++		fflush(stdout);
++		pid_t p = fork();
++		if (!p) _exit(one(all[i].with, all[i].want));
++		waitpid(p, &st, 0);
++		printf("%-40s %s\n", all[i].what, st ? "FAILED" : "ok");
++		bad += st != 0;
++	}
++	return bad != 0;
++}
+diff --git a/tests/test_replay_list.c b/tests/test_replay_list.c
+new file mode 100644
+index 0000000..ea6baa0
+--- /dev/null
++++ b/tests/test_replay_list.c
+@@ -0,0 +1,114 @@
++/* The list "Replay a mission": the real mission.c against a made-up story, from the row that is pressed to the marks being back. */
++#define _GNU_SOURCE
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/mman.h>
++#include "globals.h"
++#include "mission.h"
++#include "natives.h"
++#include "offsets.h"
++#include "tables.h"
++#include "teleport.h"
++#include "runtime.h"
++#include "types.h"
++
++static uint8_t* B;
++static ControlBlock s_control;
++ControlBlock* g_args = &s_control;
++uintptr_t g_game_base;
++int32_t g_frame, g_open, g_rev, g_tmReq, g_ui_active;
++__typeof__(g_tp) g_tp;
++static char s_said[320];
++static int s_moved, s_doors_shut;
++void help_text(const char* text) { snprintf(s_said, sizeof s_said, "%s", text); }
++const char* lbl_text(uint32_t hash) { return hash == 0x2d7d2164 ? "Lab Fees" : 0; }
++void doors_open(bool quiet) { (void)quiet; }
++void doors_hold(void) {}
++bool doors_back(void) { ++s_doors_shut; return true; }
++void tp_start_exact(float x, float y, float z) { (void)x, (void)y, (void)z; ++s_moved; }
++void tp_start_street(float x, float y) { (void)x, (void)y; ++s_moved; }
++int wear_lead(int who) { (void)who; return 1; }
++
++#define ID 0x2d7d2164u
++static uint32_t* s_flags;
++static uint64_t arg(void* c, int i) { return (*(uint64_t**)((char*)c + 0))[i]; }
++static void open_it(void* c) { if ((uint32_t)arg(c, 0) == ID) *s_flags = arg(c, 1) ? *s_flags | 1 : *s_flags & ~1u; }
++static void mark(void* c) { if ((uint32_t)arg(c, 0) == ID) *s_flags |= 1u << arg(c, 1); }
++static void unmark(void* c) { if ((uint32_t)arg(c, 0) == ID) *s_flags &= ~(1u << arg(c, 1)); }
++static void ped(void* c) { (*(uint64_t**)((char*)c + 8))[0] = 77; }
++static void nothing(void* c) { (void)c; }
++static void jump(uint32_t at, void* to) { uint8_t c[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0}; memcpy(c + 2, &to, 8); memcpy(B + at, c, 12); }
++
++static void frames(int n) { while (n--) { ++g_frame; uint32_t pad = 0; mission_pad(&pad); mission_tick(); } }
++static void press(uint32_t button) { uint32_t pad = button; ++g_frame; mission_pad(&pad); assert(!pad); mission_tick(); frames(1); }
++static const MenuItem* row(const char* name)
++{
++	for (int i = 0; i < REPLAY_ROWS; ++i) if (!strcmp(kReplayList[i].label, name)) return &kReplayList[i];
++	assert(!"no such row"); return 0;
++}
++
++int main(void)
++{
++	B = mmap((void*)0x800000000, 0xf000000, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0);
++	g_game_base = s_control.game_base = (uintptr_t)B;
++	jump(0x6a55d70, open_it); jump(0x6a56150, mark); jump(0x6a56ba0, unmark);
++	jump((uint32_t)(NATIVE_PLAYER_PED_ID - g_game_base), ped); jump((uint32_t)(NATIVE_GET_ENTITY_COORDS - g_game_base), nothing);
++	jump(0x6b99230, nothing); jump(0x6b995b0, nothing); jump(0x6ce9260, nothing);
++	/* the game's table of the missions: one group of 16, one mission in it, done; the others are empty */
++	uint8_t* t = B + 0xd000000;
++	memset(t, 0x80, 16);
++	t[0] = ID & 0x7f;
++	*(uint32_t*)(t + 16) = ID; s_flags = (uint32_t*)(t + 16 + 0x18); *s_flags = 0x480;
++	*(uint32_t*)(B + 0xC2BCCB8) = 1; *(uint64_t*)(B + 0xC2BCCB8 + 8) = (uint64_t)t;
++	/* its icon on the map */
++	uint8_t *m = B + 0xd010000, *pool = B + 0xd020000, *blip = B + 0xd030000;
++	*(uint64_t*)(t + 16 + 0x58) = (uint64_t)m; *(uint32_t*)(m + 0x38) = ID; *(uint32_t*)(m + 0x2c) = 0x101;
++	*(uint64_t*)(uintptr_t)GAME_BLIP_POOL = (uint64_t)pool; *(uint64_t*)pool = (uint64_t)blip; *(uint32_t*)(pool + 8) = 0x200; *(uint32_t*)(pool + 12) = 4;
++	*(uint32_t*)(blip + 0x200 + 0x140) = 0x101; *(float*)(blip + 0x200 + 0xd0) = 5; *(float*)(blip + 0x200 + 0xd8) = 3;
++
++	/* the list itself */
++	int missions = 0;
++	bool there[MISSIONS] = {0};
++	for (int i = 0; i < REPLAY_ROWS; ++i) {
++		const MenuItem* r = &kReplayList[i];
++		if (r->type == 6) continue;
++		assert(r->action == 49 && r->arg >= 2 && r->arg < MISSIONS + 2 && !there[r->arg - 2] && !kMissions[r->arg - 2].setup && r->label[0]);
++		there[r->arg - 2] = true;
++		++missions;
++	}
++	for (int i = 0; i < MISSIONS; ++i) assert(there[i] == !kMissions[i].setup);
++
++	frames(5);
++	g_rpReq = row("Lab Fees")->arg; frames(3);
++	assert(strstr(s_said, "Not ready yet") && !mission_replaying());
++	g_replay.loaded = 1;
++	*(uint64_t*)(B + 0xE6E2B00) = 0x3159414C5045524D;
++	g_rpReq = row("Lab Fees")->arg; frames(3);
++	assert(strstr(s_said, "Mission Replay is in this game") && !mission_replaying());
++	*(uint64_t*)(B + 0xE6E2B00) = 0;
++	g_rpReq = row("Unwanted Attention")->arg; frames(60);
++	assert(strstr(s_said, "not done in this story yet") && !mission_replaying() && *s_flags == 0x480);
++
++	g_rpReq = row("Lab Fees")->arg; frames(100);
++	assert(strstr(s_said, "Replay ~b~Lab Fees"));
++	press(0x2000); /* circle: no */
++	assert(!mission_replaying() && *s_flags == 0x480);
++
++	g_rpReq = row("Lab Fees")->arg; frames(100);
++	press(0x4000);
++	frames(400);
++	assert(*s_flags == 1 && g_replay.active && s_moved == 1);   /* open, no longer done; at the marker */
++	g_rpReq = row("Lab Fees")->arg; frames(3);
++	assert(strstr(s_said, "A replay is on"));
++	*s_flags |= 0x80; /* played and passed */
++	frames(600);
++	assert(*s_flags == 0x480 && !g_replay.active && s_moved == 2 && !mission_replaying());
++
++	g_rpReq = row("Lab Fees")->arg; frames(100); press(0x4000); frames(400);
++	assert(*s_flags == 1);
++	g_rpReq = 1; frames(700); /* stop */
++	assert(*s_flags == 0x480 && !g_replay.active && !mission_replaying());
++	printf("replay list: %d missions, all ok\n", missions);
++	return 0;
++}
