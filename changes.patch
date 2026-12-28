@@ -26,10 +26,10 @@ index ee7ba84..bbd9e68 100644
  .PHONY: all clean
 diff --git a/MaliceLoader/source/beside.inc b/MaliceLoader/source/beside.inc
 new file mode 100644
-index 0000000..aab91c9
+index 0000000..48b0e7d
 --- /dev/null
 +++ b/MaliceLoader/source/beside.inc
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,128 @@
 +/*
 + * BESIDE: a build for a console where Leonida Enhanced Edition changes the game's code (and Mission Replay or a menu
 + * made with OpenLeonidaMenu may be in the game as well).
@@ -38,6 +38,9 @@ index 0000000..aab91c9
 + * loads the way the menu does for a copy from the store, through data alone, and the options that need code are grey.
 + * Two of the pointers it takes may be taken by the others already.  Then what they hold is called afterwards.
 + */
++#include <errno.h>
++#include <sys/time.h>
++
 +#define BESIDE_CODE_START 0x06b98eb0ul /* PLAYER_PED_ID: others change a call inside it, not its start */
 +#define BESIDE_LEAVE_SLOT 0x0a2ad0b0ul /* a pointer in the game's data; Leonida's Custom radio has it lead to its own block */
 +#define BESIDE_LEAVE_FN 0x0189ca20ul
@@ -90,21 +93,87 @@ index 0000000..aab91c9
 +	if (acquire != GAME(GAME_ONACQUIRE_ORIG)) LOG("another menu draws on the screen too, it stays in use");
 +	if (script == GAME(BESIDE_REPLAY_HOOK)) LOG("Mission Replay is in the game too, it stays in use");
 +}
++
++/*
++ * Mission Replay stays on the console when the game closes and comes back in the next game.  It changes the same marks
++ * of the story as the menu's own list of missions, so it is asked to stop, the way its own newer copies ask it: then it
++ * takes its hook out.  False: it has a replay open and stays.
++ */
++#define BESIDE_REPLAY_PORT 9896
++static int beside_replay_socket(void)
++{
++	struct sockaddr_in at = {0};
++	struct timeval limit = {5, 0};
++	at.sin_family = AF_INET;
++	at.sin_port = htons(BESIDE_REPLAY_PORT);
++	at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++	int s = socket(AF_INET, SOCK_STREAM, 0);
++	if (s < 0) return -1;
++	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
++	if (connect(s, (struct sockaddr *)&at, sizeof(at)) == 0) return s;
++	int why = errno;
++	close(s);
++	errno = why;
++	return -1;
++}
++
++static bool beside_replay_stop(void)
++{
++	static const char ask[] = "POST /stop HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Mission-Replay: 1\r\n\r\n";
++	char said[1024] = "";
++	size_t have = 0;
++	int s = beside_replay_socket();
++	if (s < 0) { /* not running; when it was ended by force, its hook is still in the game */
++		g_replay_stopped = errno == ECONNREFUSED;
++		return true;
++	}
++	if (write(s, ask, sizeof(ask) - 1) == (ssize_t)sizeof(ask) - 1)
++		for (ssize_t n; have + 1 < sizeof(said) && (n = read(s, said + have, sizeof(said) - 1 - have)) > 0;) said[have += (size_t)n] = 0;
++	close(s);
++	if (strstr(said, "\"ok\":false")) {
++		LOG("stopped: Mission Replay has a replay open");
++		return false;
++	}
++	if (!strstr(said, "Mission Replay has stopped")) {
++		LOG("something that is not Mission Replay answers on its port");
++		return true;
++	}
++	usleep(3000000); /* it takes its hook out now, and waits for threads on their way through */
++	g_replay_stopped = true;
++	LOG("Mission Replay was asked to stop, and has");
++	return true;
++}
++
++/* It leaves its hook in when a menu hooked in after it, or when it was ended by force.  The hook only passes on to the
++ * game's own function then: it is taken out if it is still in use, and its name plate goes, as the list of missions looks
++ * there.  Its code stays, a thread may be on its way through. */
++static void beside_replay_left(void)
++{
++	uint64_t mail[2] = {0};
++	if (!g_replay_stopped || !peek(GAME(BESIDE_REPLAY_MAIL), mail, sizeof(mail)) || mail[0] != BESIDE_REPLAY_MAGIC) return;
++	if (rd64(GAME(GAME_SCRIPT_SLOT)) == GAME(BESIDE_REPLAY_HOOK)) {
++		if (mail[1] != GAME(GAME_SCRIPT_ORIG)) return;
++		put64(GAME(GAME_SCRIPT_SLOT), mail[1]);
++	}
++	put64(GAME(BESIDE_REPLAY_MAIL), 0);
++	LOG("the hook that Mission Replay left behind does nothing now");
++}
 diff --git a/MaliceLoader/source/main.c b/MaliceLoader/source/main.c
-index d1d16fc..559692a 100644
+index d1d16fc..6f7cd3a 100644
 --- a/MaliceLoader/source/main.c
 +++ b/MaliceLoader/source/main.c
-@@ -120,6 +120,9 @@ static int64_t now_ms(void)
+@@ -120,6 +120,10 @@ static int64_t now_ms(void)
  static int64_t g_started; /* auto loader: when the game was seen; the log then says how long ago that was */
  
  // 0x9370
 +#ifdef BESIDE
 +static void notify(const char *text);
++static bool g_replay_stopped; /* Mission Replay was in the game, and has stopped */
 +#endif
  static char g_last[0x100]; /* the last line of the log */
  static void LOG(const char *msg)
  {
-@@ -307,6 +310,10 @@ static bool is_gta(int pid)
+@@ -307,6 +311,10 @@ static bool is_gta(int pid)
  	if (pid <= 0 || sceKernelGetAppInfo(pid, info) != 0) return false;
  	for (int i = 0; i < 0x80; ++i)
  		if (!memcmp(info + i, TITLE_ID, 9)) return true;
@@ -115,7 +184,7 @@ index d1d16fc..559692a 100644
  	return false;
  }
  
-@@ -335,6 +342,9 @@ static int find_eboot_pid(void)
+@@ -335,6 +343,9 @@ static int find_eboot_pid(void)
  		if (off + sizeof(struct kinfo_proc) > len) break;
  	}
  	free(buf);
@@ -125,7 +194,7 @@ index d1d16fc..559692a 100644
  	return pid;
  }
  
-@@ -944,6 +954,7 @@ static uint64_t find_trampoline(void)
+@@ -944,6 +955,7 @@ static uint64_t find_trampoline(void)
   * two slots, used in turn by successive menus - and believe no answer before it has been tried.
   */
  #define GAME_CLOCK_SECOND 0x0dc08a38ul
@@ -133,7 +202,7 @@ index d1d16fc..559692a 100644
  static bool usable(uint64_t at, uint64_t size)
  {
  	if (!at || (at & 0x3fff) || at >= 0x800000000000ull) return false;
-@@ -959,12 +970,21 @@ static bool usable(uint64_t at, uint64_t size)
+@@ -959,12 +971,21 @@ static bool usable(uint64_t at, uint64_t size)
  /* Does the game's clock move?  It stands still in the pause menu too. */
  static bool game_moves(void)
  {
@@ -155,7 +224,7 @@ index d1d16fc..559692a 100644
  	}
  	return false;
  }
-@@ -1028,6 +1048,10 @@ __attribute__((unused)) static uint64_t kernel_image_base(int pid)
+@@ -1028,6 +1049,10 @@ __attribute__((unused)) static uint64_t kernel_image_base(int pid)
  #define LOCKED_TEST "/data/malice/locked_test"
  static bool code_locked(void)
  {
@@ -166,7 +235,7 @@ index d1d16fc..559692a 100644
  	static const uint32_t place[3] = {GAME_PLAYER_PED_ID, GAME_NATIVE_LOCK, GAME_SCRIPT_ORIG};
  	if (access(LOCKED_TEST, F_OK) == 0) {
  		LOG("the game's code is left alone (test)");
-@@ -1043,9 +1067,16 @@ static bool code_locked(void)
+@@ -1043,9 +1068,16 @@ static bool code_locked(void)
  	return true;
  }
  
@@ -183,7 +252,7 @@ index d1d16fc..559692a 100644
  	uint64_t acquire = 0, script = 0;
  	return peek(GAME(GAME_ONACQUIRE_SLOT), &acquire, 8) && acquire == GAME(GAME_ONACQUIRE_ORIG) &&
  	       peek(GAME(GAME_SCRIPT_SLOT), &script, 8) && script == GAME(GAME_SCRIPT_ORIG);
-@@ -1058,7 +1089,12 @@ static bool right_game(void)
+@@ -1058,7 +1090,12 @@ static bool right_game(void)
  	unsigned same = 0, all = 0;
  	if (g_locked) {
  		if (data_known()) return true;
@@ -196,12 +265,13 @@ index d1d16fc..559692a 100644
  		return false;
  	}
  	for (uint32_t i = 0; i < VISUAL_SITE_COUNT; ++i) {
-@@ -1128,6 +1164,23 @@ static int inject_menu(void)
+@@ -1128,6 +1165,24 @@ static int inject_menu(void)
  	}
  
  	if (!old_image && !right_game()) return 10;
 +	uint64_t next_acquire = GAME(GAME_ONACQUIRE_ORIG), next_script = GAME(GAME_SCRIPT_ORIG);
 +#ifdef BESIDE
++	beside_replay_left();
 +	if (!old_image) {
 +		beside_tell();
 +		if (!find_hud()) {
@@ -220,7 +290,7 @@ index d1d16fc..559692a 100644
  
  	intptr_t fn_usleep = resolve("1jfXLRVzisc");          /* sceKernelUsleep */
  	intptr_t fn_gettimeofday = resolve("ejekcaNQNq0");    /* sceKernelGettimeofday */
-@@ -1307,7 +1360,7 @@ static int inject_menu(void)
+@@ -1307,7 +1362,7 @@ static int inject_menu(void)
  	cb.image = image;
  	cb.image_size = image_size;
  	cb.orig_pad_cb = orig_pad;
@@ -229,7 +299,7 @@ index d1d16fc..559692a 100644
  	cb.hud = hud;
  	cb.reserve = reserve;
  	cb.reserve_size = reserve_size;
-@@ -1339,20 +1392,20 @@ static int inject_menu(void)
+@@ -1339,20 +1394,20 @@ static int inject_menu(void)
  		if (missing) LOG(found ? "own sound: some functions are missing" : "own sound: the game's sound library was not found");
  	}
  	put64(image + MENU_SYM_g_fnUtcToLocal, fn_utc_to_local);
@@ -253,7 +323,7 @@ index d1d16fc..559692a 100644
  		if (rd64(GAME(GAME_SCRIPT_SLOT)) != target[1])
  			LOG("warn: the script slot is not as expected, most options will do nothing");
  		else if (!sure_write("script hook", tramp + 0x40, target, sizeof(target)) ||
-@@ -1364,6 +1417,9 @@ static int inject_menu(void)
+@@ -1364,6 +1419,9 @@ static int inject_menu(void)
  	g_image = image;
  	g_ring = reserve_size == 2 * slot ? (image == reserve ? reserve + slot : reserve) : 0;
  	g_ring_rest = old_image ? 60 : 0;
@@ -263,7 +333,7 @@ index d1d16fc..559692a 100644
  	close(g_sock);
  	signal(SIGPIPE, SIG_IGN);
  	signal(SIGHUP, SIG_IGN);
-@@ -1382,21 +1438,7 @@ static int inject(void)
+@@ -1382,21 +1440,7 @@ static int inject(void)
  	return result;
  }
  
@@ -286,7 +356,7 @@ index d1d16fc..559692a 100644
  typedef struct {
  	char useless[45];
  	char message[3075];
-@@ -1410,6 +1452,56 @@ static void notify(const char *text)
+@@ -1410,6 +1454,60 @@ static void notify(const char *text)
  	snprintf(request.message, sizeof(request.message), "%s", text);
  	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
  }
@@ -306,6 +376,10 @@ index d1d16fc..559692a 100644
 +	/* It may be sent from a screen of the PS5 that covers the game, which stands still then.  Up to two minutes for
 +	 * the player to go back to it; nothing has been changed by a try that ends with one of these three. */
 +	notify("Malice Menu is loading.\nGo back to the game and stay in the world, not paused.");
++	if (!beside_replay_stop()) {
++		notify("Malice Menu was not loaded.\nMission Replay has a replay open. Finish or cancel it first.");
++		return 11;
++	}
 +	int64_t begin = now_ms();
 +	int result;
 +	for (int last = 0;; last = result) {
@@ -343,7 +417,7 @@ index d1d16fc..559692a 100644
  
  static int gta_pid(void)
  {
-@@ -1444,6 +1536,9 @@ static bool skip_logos(void)
+@@ -1444,6 +1542,9 @@ static bool skip_logos(void)
  	                                 0xcc, 0xcc};
  	uint8_t now[13], now2[16];
  	int locked = 0;
@@ -422,7 +496,7 @@ index 084d754..213a12d 100644
  }
  
 diff --git a/MaliceMenu/src/mission.c b/MaliceMenu/src/mission.c
-index cc8bd58..e6a9326 100644
+index cc8bd58..d5ef034 100644
 --- a/MaliceMenu/src/mission.c
 +++ b/MaliceMenu/src/mission.c
 @@ -589,12 +589,37 @@ void mission_unload(void)
@@ -438,7 +512,7 @@ index cc8bd58..e6a9326 100644
 +{
 +	if ((unsigned)mission >= MISSIONS) return;
 +	if (AT(OTHER_REPLAY, 0, uint64_t) == OTHER_REPLAY_MAGIC)
-+		say("Mission Replay is in this game already. Use that one, or restart the game without it.", 0, 0);
++		say("Mission Replay is still in this game. Send the Malice file again: it switches Mission Replay off.", 0, 0);
 +	else if (s_phase != OFF || g_replay.active || s_picked >= 0)
 +		say("A replay is on, or still being put back. Try again in a moment.", 0, 0);
 +	else if (!g_replay.loaded)
@@ -833,10 +907,10 @@ index 0000000..8a90095
 +exec ./build/test_beside
 diff --git a/tests/test_beside.c b/tests/test_beside.c
 new file mode 100644
-index 0000000..79eb391
+index 0000000..56fc6ec
 --- /dev/null
 +++ b/tests/test_beside.c
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,282 @@
 +/*
 + * Runs the loader as it is (main.c is included) against a made-up GTA VI in this same process: its memory is one big
 + * block, a thread plays the game and goes through the three pointers all the time, another answers like ps5debug.
@@ -993,6 +1067,31 @@ index 0000000..79eb391
 +	slot(0xe6e2b00, 0x3159414c5045524dull); slot(0xe6e2b08, (uint64_t)B + GAME_SCRIPT_ORIG); memset(B + 0xe6e2b10, 0x5a, 0x1b0);
 +	jump(0x8ecb880, replay_script); slot(GAME_SCRIPT_SLOT, (uint64_t)B + 0x8ecb880);
 +}
++static volatile int g_replay_busy, g_replay_odd;
++/* The part of Mission Replay that is asked to stop: takes its hook out when it can, as stub_remove() does. */
++static void *replay_page(void *arg)
++{
++	int l = (int)(intptr_t)arg, s = accept(l, 0, 0);
++	char ask[512] = "";
++	assert(read(s, ask, sizeof(ask) - 1) > 0 && strstr(ask, "POST /stop ") && strstr(ask, "X-Mission-Replay: 1"));
++	const char *say = g_replay_odd ? "HTTP/1.1 404 Not Found\r\n\r\n" : g_replay_busy ? "HTTP/1.1 200 OK\r\n\r\n{\"ok\":false,\"text\":\"A replay is on.\"}" : "HTTP/1.1 200 OK\r\n\r\n{\"ok\":true,\"text\":\"Mission Replay has stopped.\"}";
++	assert(write(s, say, strlen(say)) > 0);
++	close(s), close(l);
++	if (g_replay_busy || g_replay_odd) return 0;
++	slot(GAME_SCRIPT_SLOT, (uint64_t)B + GAME_SCRIPT_ORIG);
++	usleep(500000);
++	memset(B + 0x8ecb880, 0, 0x5c0), memset(B + 0xe6e2b00, 0, 0x1c0);
++	return 0;
++}
++static void replay_runs(void)
++{
++	int yes = 1, l = socket(AF_INET, SOCK_STREAM, 0);
++	struct sockaddr_in sa = {.sin_family = AF_INET, .sin_port = htons(9896), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
++	pthread_t t;
++	setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
++	assert(bind(l, (struct sockaddr *)&sa, sizeof(sa)) == 0 && listen(l, 4) == 0);
++	pthread_create(&t, 0, replay_page, (void *)(intptr_t)l);
++}
 +static void other_menu(void)
 +{
 +	uint8_t *m = mmap(B + 0xf400000, 0x4000, 7, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -1001,7 +1100,7 @@ index 0000000..79eb391
 +}
 +
 +static void *closes(void *a) { (void)a; for (int i = 0; i < 400 && !strstr(g_told, "is ready"); ++i) usleep(50000); usleep(1500000); g_closed = 1; return 0; }
-+enum { LEONIDA = 1, REPLAY = 2, MENU = 4, OTHER_GAME = 8, UNKNOWN_SCRIPT = 16, OTHER_VERSION = 32, NO_WORLD = 64, PAUSED = 128, TAKEN = 256, TITLE_EU = 512, COVERED = 1024, HELD_TIME = 2048, LATE = 4096 };
++enum { LEONIDA = 1, REPLAY = 2, MENU = 4, OTHER_GAME = 8, UNKNOWN_SCRIPT = 16, OTHER_VERSION = 32, NO_WORLD = 64, PAUSED = 128, TAKEN = 256, TITLE_EU = 512, COVERED = 1024, HELD_TIME = 2048, LATE = 4096, STOPS = 8192, BUSY = 16384, ODD = 32768, LEFT = 65536 };
 +static uint64_t g_hud_was;
 +static void *comes_back(void *a) { (void)a; usleep(3500000); if (g_hud_was) slot(GAME_HUD_LIST, g_hud_was); g_paused = 0; return 0; }
 +static int g_listen;
@@ -1012,6 +1111,7 @@ index 0000000..79eb391
 +	build();
 +	if (with & LEONIDA) leonida();
 +	if (with & REPLAY) mission_replay();
++	if (with & LEFT) slot(GAME_SCRIPT_SLOT, (uint64_t)B + GAME_SCRIPT_ORIG);
 +	if (with & MENU) other_menu();
 +	if (with & OTHER_GAME) g_title = "PPSA99999";
 +	if (with & TITLE_EU) g_title = "PPSA01547";
@@ -1026,6 +1126,9 @@ index 0000000..79eb391
 +	uint8_t *code = malloc(0x9000000);
 +	memcpy(code, B, 0x9000000);
 +	memcpy(g_before, B + 0x9000000, SIZE - 0x9000000);
++	g_replay_busy = !!(with & BUSY);
++	g_replay_odd = !!(with & ODD);
++	if (with & (STOPS | BUSY | ODD)) replay_runs();
 +	pthread_create(&t, 0, debugger, (void *)(intptr_t)g_listen);
 +	pthread_create(&t, 0, play, 0);
 +	pthread_create(&t, 0, closes, 0);
@@ -1033,10 +1136,13 @@ index 0000000..79eb391
 +	int result = loader_main();
 +	assert(result == want);
 +	/* the game's code is as it was, to the byte */
++	if (with & STOPS) memset(code + 0x8ecb880, 0, 0x5c0); /* taken out by Mission Replay itself */
 +	assert(!memcmp(code, B, 0x9000000));
 +	int changed = 0;
 +	for (uint32_t i = 0x9000000; i < SIZE; i += 8) {
 +		if (!memcmp(B + i, g_before + i - 0x9000000, 8)) continue;
++		if (with & STOPS && i >= 0xe6e2b00 && i < 0xe6e2cc0) { assert(!B[i]); continue; }
++		if (with & REPLAY && !(with & (STOPS | BUSY | ODD)) && i == 0xe6e2b00) { assert(!in(i)); continue; }
 +		if (i == (GAME_CLOCK_SECOND & ~7u) || i == (BESIDE_CLOCK_MS & ~7u) || (with & LATE && i == GAME_HUD_LIST)) continue;
 +		assert(want == 0 && (i == GAME_PAD_CALLBACK_SLOT || i == GAME_ONACQUIRE_SLOT || i == GAME_SCRIPT_SLOT));
 +		++changed;
@@ -1048,7 +1154,7 @@ index 0000000..79eb391
 +		assert(c_pad > was[0] && c_acquire > was[1] && c_script > was[2]);
 +		assert(!(with & LEONIDA) || c_leonida_pad > was[3]);
 +		assert(!(with & MENU) || c_olm > was[4]);
-+		assert(!(with & REPLAY) || c_replay > was[5]);
++		assert(!(with & REPLAY) || (with & (ODD | BUSY) ? c_replay > was[5] && in(0xe6e2b00) : c_replay == was[5] && !in(0xe6e2b00)));
 +	}
 +	if (!want) {
 +		uint64_t *n = (uint64_t *)(g_image + MENU_SYM_g_count), a[3] = {n[0], n[1], n[2]};
@@ -1057,15 +1163,17 @@ index 0000000..79eb391
 +		assert(n[0] > a[0] && n[1] > a[1] && n[2] > a[2]);
 +		assert(*(uint32_t *)(CTRL_ADDR + 0x10c) == MALICE_VISUAL_LOCKED);
 +	} else
-+		assert(strstr(g_told, "could not be loaded"));
++		assert(strstr(g_told, with & BUSY ? "has a replay open" : "could not be loaded"));
 +	return 0;
 +}
 +
 +int main(void)
 +{
 +	static const struct { const char *what; int with, want; } all[] = {
-+	    {"the game alone", 0, 0}, {"PPSA01547", TITLE_EU, 0}, {"Leonida", LEONIDA, 0}, {"Leonida and Mission Replay", LEONIDA | REPLAY, 0},
-+	    {"Leonida, Mission Replay and its menu", LEONIDA | REPLAY | MENU, 0},
++	    {"the game alone", 0, 0}, {"PPSA01547", TITLE_EU, 0}, {"Leonida", LEONIDA, 0}, {"Mission Replay was ended by force", LEONIDA | REPLAY, 0},
++	    {"the same, with its menu", LEONIDA | REPLAY | MENU, 0}, {"Mission Replay left its hook behind", LEONIDA | REPLAY | LEFT, 0},
++	    {"something else is on its port", LEONIDA | REPLAY | ODD, 0},
++	    {"Mission Replay runs and is stopped", LEONIDA | REPLAY | MENU | STOPS, 0}, {"Mission Replay has a replay open", LEONIDA | REPLAY | BUSY, 11},
 +	    {"another game", OTHER_GAME, 1}, {"an unknown mod on the scripts", LEONIDA | UNKNOWN_SCRIPT, 10}, {"another version", OTHER_VERSION, 10},
 +	    {"not in the world", LEONIDA | NO_WORLD, 6}, {"covered at first", LEONIDA | COVERED, 0}, {"the time of day is held", LEONIDA | HELD_TIME, 0}, {"in the world later", LEONIDA | LATE, 0},
 +	    {"paused all the time", LEONIDA | PAUSED, 9}, {"its place is taken", LEONIDA | TAKEN, 3}};
@@ -1087,7 +1195,7 @@ index 0000000..79eb391
 +}
 diff --git a/tests/test_replay_list.c b/tests/test_replay_list.c
 new file mode 100644
-index 0000000..ea6baa0
+index 0000000..9546c48
 --- /dev/null
 +++ b/tests/test_replay_list.c
 @@ -0,0 +1,114 @@
@@ -1178,7 +1286,7 @@ index 0000000..ea6baa0
 +	g_replay.loaded = 1;
 +	*(uint64_t*)(B + 0xE6E2B00) = 0x3159414C5045524D;
 +	g_rpReq = row("Lab Fees")->arg; frames(3);
-+	assert(strstr(s_said, "Mission Replay is in this game") && !mission_replaying());
++	assert(strstr(s_said, "Mission Replay is still in this game") && !mission_replaying());
 +	*(uint64_t*)(B + 0xE6E2B00) = 0;
 +	g_rpReq = row("Unwanted Attention")->arg; frames(60);
 +	assert(strstr(s_said, "not done in this story yet") && !mission_replaying() && *s_flags == 0x480);

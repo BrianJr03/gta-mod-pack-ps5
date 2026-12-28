@@ -4,16 +4,16 @@
 
 For PPSA38500 01.003.001 (PPSA01547 works too). Made from Malice Menu d82dfd8 by Bryce4643 (2026-12-27).
 
-Version 2 ran on a real PS5; the mission list in version 3 has not yet. Malice Menu has no licence, so this build is for your own use: please don't share it.
+Version 2 ran on a real PS5. Version 3 started there too, but refused a replay while Mission Replay was still running. Version 4, which fixes that, has not been on a PS5 yet. Malice Menu has no licence, so this build is for your own use: please don't share it.
 
 ## Order
 
 1. Save the game by hand, then close GTA VI.
 2. Load Leonida Enhanced as always (before the game starts).
 3. Start GTA VI and go into the world with your save.
-4. Don't start mission-replay.elf if you want Malice's own replay: the two change the same story marks, so Malice refuses while it is in the game.
+4. Leave mission-replay.elf out, also in Autoload: the two change the same story marks. If it is running, Malice switches it off when it loads (version 4). If it has a replay open, finish or cancel that first.
 5. Send ps5debug-NG 1.3.5 or newer: https://github.com/Pharaoh2k/ps5debug-NG/releases
-6. Send malice-beside-3.elf and go back to the game, not paused. It waits up to two minutes for you, then says "Malice Menu is ready".
+6. Send malice-beside-4.elf and go back to the game, not paused. It waits up to two minutes for you, then says "Malice Menu is ready".
 7. L3 + Square opens Malice.
 
 ## Replaying a mission
@@ -47,6 +47,6 @@ Build the menu with `make EXTRA=-DBESIDE`, then `make MaliceBeside.elf` in Malic
 
 ## Files
 
-- `malice-beside-3.elf`, SHA-256 `1bacf0fe46067b1ae9b93aafcc5f3bef636cc6f43fc08f5bba45bd1efee88eda`
+- `malice-beside-4.elf`, SHA-256 `010e0ef502ded3067235713166d9e82ed41fb6464a804fcb3775c8a4588c7bab`
 - `changes.patch`: goes on top of Malice Menu commit d82dfd8
 - `docs/gta6-ps5-notes.md`: what we learned about the game on this console
