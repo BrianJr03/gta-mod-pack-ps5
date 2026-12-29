@@ -19,7 +19,9 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-The first single file (commit 0b07fcd, without GTA Shortcuts) worked on a PS5 on 2026-12-28. This one has the same VIModLoader and Malice, byte for byte, GTA Replay 15, which only differs from Mission Replay 14 in its name, and GTA Shortcuts 1.1.1 as the last to go in. **GTA Shortcuts and this file have not been on a PS5 yet.**
+**Tested: all five ran together on a PS5 from this file on 2026-12-28**, with Kerosene as the VIModLoader mod. Other VIModLoader mods have not been tried in the pack yet.
+
+Versions: VIModLoader beta 0.35, GTA Replay 15, Malice on commit d82dfd8, GTA Shortcuts 1.1.1.
 
 GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
 
