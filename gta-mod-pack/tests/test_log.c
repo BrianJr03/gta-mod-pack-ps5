@@ -1,4 +1,4 @@
-/* main.c's malice_ready() on a made-up log of Malice. */
+/* main.c's malice_state() on a made-up log of Malice. */
 #define MALICE_LOG "/tmp/gta-mod-pack-test.log"
 #define main console_main
 #include "../src/main.c"
@@ -13,20 +13,31 @@ static void add(const char *how, const char *text) { FILE *f = fopen(MALICE_LOG,
 int main(void)
 {
 	remove(MALICE_LOG);
-	assert(!malice_ready());
+	assert(malice_state() != MALICE_READY);
 	add("w", "now: everything, it draws now, 0.0 s in\n"); /* of the time before */
 	assert(!stat(MALICE_LOG, &g_malice_log));
-	assert(!malice_ready());
-	add("a", "now: controller and screen, nothing drawn yet\nstopped: you are not in the world yet\n");
-	assert(!malice_ready());
+	assert(malice_state() != MALICE_READY);
+	add("a", "now: controller and screen, nothing drawn yet\n");
+	assert(malice_state() == MALICE_WAITS);
+	add("a", "stopped: you are not in the world yet, nothing was changed\n");
+	assert(malice_state() == MALICE_AGAIN);
+	add("a", "pid 357, ps5debug ok\n");
+	assert(malice_state() == MALICE_WAITS);
+	add("a", "game not running\n");
+	assert(malice_state() == MALICE_AGAIN);
+	add("a", "stopped: not GTA VI 01.003.001, or an unknown mod is in it, nothing was changed\n");
+	assert(malice_state() == MALICE_FAILED);
+	add("a", "stopped: the game's heap gave nothing, menu not connected - restart the game\n");
+	assert(malice_state() == MALICE_FAILED);
+	assert(malice_state() != MALICE_READY);
 	add("a", "now: everything, it draws now, 0.0 s in\n");
-	assert(malice_ready());
+	assert(malice_state() == MALICE_READY);
 	assert(!rename(MALICE_LOG, MALICE_LOG ".old"));
-	assert(!malice_ready());
+	assert(malice_state() != MALICE_READY);
 	add("w", "pid 1\n"); /* it began a new one */
-	assert(!malice_ready());
+	assert(malice_state() != MALICE_READY);
 	add("a", "now: everything, it draws now, 0.0 s in\n");
-	assert(malice_ready());
+	assert(malice_state() == MALICE_READY);
 	remove(MALICE_LOG);
 	remove(MALICE_LOG ".old");
 	puts("log: all ok");

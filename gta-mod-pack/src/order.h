@@ -9,7 +9,9 @@ const char *web(int port, int post, const char *path);
 int port_open(int port);
 int start_elf(int which); /* 0: handed to the ELF loader */
 int game_open(void);
-int malice_ready(void); /* since start_elf(ELF_MALICE): its log says that everything is in */
+/* By its log since start_elf(ELF_MALICE).  AGAIN: it could not begin yet and changed nothing. */
+enum { MALICE_WAITS, MALICE_READY, MALICE_AGAIN, MALICE_FAILED };
+int malice_state(void);
 int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
 void nap(int seconds);
 void tell(const char *text); /* the PS5's notification, and the log */

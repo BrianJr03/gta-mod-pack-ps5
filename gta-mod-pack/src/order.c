@@ -131,8 +131,8 @@ static int start_ours(int which, const char *name)
 {
 	char line[128];
 	int bad = start_elf(which);
-	snprintf(line, sizeof(line), bad ? "Stopped: %s could not be started. Restart the PS5 before you try again." : "started %s", name);
-	(bad ? tell : note)(line);
+	snprintf(line, sizeof(line), bad ? "%s could not be started" : "started %s", name);
+	note(line);
 	return bad;
 }
 
@@ -158,17 +158,26 @@ static int in_the_way(void)
 	return 0;
 }
 
-/* Until GTA Replay is in the game: the save is loaded then too. */
-static int wait_for_world(void)
+/* What a mod that does not go in is called at the end.  It never stops the ones after it. */
+static char g_missing[128];
+static void missing(const char *name, const char *why)
+{
+	char line[256];
+	size_t n = strlen(g_missing);
+	snprintf(line, sizeof(line), "%s: %s", name, why);
+	note(line);
+	snprintf(g_missing + n, sizeof(g_missing) - n, "%s%s", n ? ", " : "", name);
+}
+
+/* Until GTA Replay is in the game: the save is loaded then too.  0; 1 when it gave up, which it does in the world only;
+ * -1 when it ended, or never answered. */
+static int wait_for_replay(void)
 {
 	char last[256] = "", text[256];
 	for (int quiet = 0;;) {
 		const char *state = web(REPLAY, 0, "/state");
 		if (!state) {
-			if (++quiet > 20) {
-				tell("Stopped: GTA Replay ended, so Malice was not started. Restart the PS5 before you try again.");
-				return 1;
-			}
+			if (++quiet > 20) return -1;
 			nap(3);
 			continue;
 		}
@@ -177,28 +186,48 @@ static int wait_for_world(void)
 		const char *said = json_value(state, "text");
 		if (said && *said == '"' && json_string(said, text, sizeof(text)) && strcmp(text, last)) {
 			snprintf(last, sizeof(last), "%s", text);
-			note(text);
+			(has(text, "vimodloader is done") ? tell : note)(text);
 		}
-		if (!strncmp(last, "Stopped:", 8)) {
-			tell("Stopped: GTA Replay did not go in, so Malice was not started. Restart the PS5 before you try again.");
-			return 1;
-		}
+		if (!strncmp(last, "Stopped:", 8)) return 1;
 		nap(3);
 	}
 }
 
-/* GTA Shortcuts goes in once nothing has changed in the game for 45 seconds, but Malice may need longer than that to begin. */
-static int wait_for_malice(void)
+/* Without GTA Replay there is nobody to say when the save is loaded.  Malice looks for that itself, for two minutes. */
+static void wait_for_game(void)
 {
-	for (int waited = 0; waited < 360; waited += 3) {
-		if (malice_ready()) return 0;
-		if (!game_open()) {
-			tell("Stopped: GTA VI closed. Restart the PS5 before you try again.");
-			return 1;
-		}
-		nap(3);
+	while (!game_open()) nap(3);
+	nap(60);
+}
+
+static int start_debugger(const char *slot, const char *name)
+{
+	if (port_open(DEBUGGER)) return 0;
+	if (start_listed(slot, name)) return -1;
+	for (int i = 0; i < 15; ++i) {
+		nap(2);
+		if (port_open(DEBUGGER)) return 0;
 	}
-	tell("Malice did not get ready, so GTA Shortcuts was not started. The other mods keep running.");
+	return -1;
+}
+
+/* Malice gives up after two minutes when the save is not loaded or the game stands still.  Nothing was changed then, so
+ * it gets another go.  After any other refusal it does not.  0: it is in.  1: it is not.  -1: the game closed. */
+static int run_malice(void)
+{
+	for (int go = 0; go < 4; ++go) {
+		if (start_ours(ELF_MALICE, "Malice")) return 1;
+		int state = MALICE_WAITS;
+		for (int waited = 0; waited < 360; waited += 3) {
+			state = malice_state();
+			if (state == MALICE_READY) return 0;
+			if (!game_open()) return -1;
+			if (state == MALICE_FAILED || (state == MALICE_AGAIN && waited >= 150)) break;
+			nap(3);
+		}
+		if (state != MALICE_AGAIN) return 1;
+		note("Malice gave up waiting: once more");
+	}
 	return 1;
 }
 
@@ -246,38 +275,34 @@ int run_order(void)
 		if (start_listed(leonida, leonida_name)) return 1;
 		nap(8);
 	}
-	if (start_ours(ELF_VIMOD, "VIModLoader")) return 1;
+	g_missing[0] = 0;
+	if (start_ours(ELF_VIMOD, "VIModLoader")) missing("VIModLoader", "could not be started");
 	nap(8);
-	if (start_ours(ELF_REPLAY, "GTA Replay")) return 1;
-	int answers = 0;
-	for (int i = 0; i < 15 && !answers; ++i) {
-		nap(2);
-		answers = web(REPLAY, 0, "/state") != NULL;
-	}
-	if (!answers) {
-		tell("Stopped: GTA Replay ended right after its start. Restart the PS5 before you try again.");
+	int replay = -1;
+	if (!start_ours(ELF_REPLAY, "GTA Replay"))
+		for (int i = 0; i < 15 && replay; ++i) {
+			nap(2);
+			replay = web(REPLAY, 0, "/state") ? 0 : -1;
+		}
+	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
+	if (!replay) replay = wait_for_replay();
+	if (replay) missing("GTA Replay", replay > 0 ? "did not go in" : "ended");
+	else note("GTA Replay is in the game");
+	if (replay < 0) wait_for_game();
+	nap(10);
+	int malice = start_debugger(debug, debug_name) ? 1 : run_malice();
+	if (malice < 0) {
+		tell("Stopped: GTA VI closed. Restart the PS5 before you try again.");
 		return 1;
 	}
-	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
-	if (wait_for_world()) return 1;
-	note("GTA Replay is in the game");
-	nap(10);
-	if (!port_open(DEBUGGER)) {
-		if (start_listed(debug, debug_name)) return 1;
-		int open = 0;
-		for (int i = 0; i < 15 && !open; ++i) {
-			nap(2);
-			open = port_open(DEBUGGER);
-		}
-		if (!open) {
-			tell("ps5debug-NG does not answer, so Malice was not started. The other mods keep running.");
-			return 1;
-		}
+	if (malice) missing("Malice", "did not get ready");
+	else note("Malice is ready");
+	if (start_ours(ELF_SHORTCUTS, "GTA Shortcuts")) missing("GTA Shortcuts", "could not be started");
+	if (g_missing[0]) {
+		snprintf(line, sizeof(line), "Not loaded this time: %s.\nThe other mods keep running.", g_missing);
+		tell(line);
+		return 1;
 	}
-	if (start_ours(ELF_MALICE, "Malice")) return 1;
-	if (wait_for_malice()) return 1;
-	note("Malice is ready");
-	if (start_ours(ELF_SHORTCUTS, "GTA Shortcuts")) return 1;
 	note("done: GTA Shortcuts tells the rest itself");
 	return 0;
 }

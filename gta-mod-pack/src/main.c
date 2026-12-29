@@ -22,7 +22,6 @@
 #ifndef MALICE_LOG
 #define MALICE_LOG "/data/malice_loader.log"
 #endif
-#define MALICE_READY "everything, it draws now"
 #define ELF_LOADER 9021
 #define LOCK 17446
 
@@ -136,18 +135,25 @@ int start_elf(int which)
 	return bad;
 }
 
-int malice_ready(void)
+int malice_state(void)
 {
 	static char text[0x10000];
 	FILE *f = fopen(MALICE_LOG, "rb");
 	struct stat log;
-	if (!f) return 0;
+	if (!f) return MALICE_WAITS;
 	/* Malice begins a new file when the old one is long */
 	int same = !fstat(fileno(f), &log) && log.st_ino == g_malice_log.st_ino && log.st_size >= g_malice_log.st_size;
 	fseek(f, same ? (long)g_malice_log.st_size : 0, SEEK_SET);
-	text[fread(text, 1, sizeof(text) - 1, f)] = 0;
+	size_t n = fread(text, 1, sizeof(text) - 1, f);
 	fclose(f);
-	return strstr(text, MALICE_READY) != NULL;
+	text[n] = 0;
+	if (strstr(text, "everything, it draws now")) return MALICE_READY;
+	while (n && text[n - 1] == '\n') text[--n] = 0;
+	const char *last = strrchr(text, '\n');
+	last = last ? last + 1 : text;
+	if (strstr(last, "not GTA VI 01.003.001") || strstr(last, "too big for the memory")) return MALICE_FAILED;
+	if (strstr(last, "nothing was changed") || strstr(last, "game not running")) return MALICE_AGAIN;
+	return !strncmp(last, "stopped:", 8) || strstr(last, "restart the game") ? MALICE_FAILED : MALICE_WAITS;
 }
 
 static int is_gta(pid_t pid)
@@ -208,7 +214,7 @@ int main(void)
 		return 1;
 	}
 	unlink(LOG_PATH);
-	note("GTA Mod Pack 2");
+	note("GTA Mod Pack 3");
 	int result = run_order();
 	close(lock);
 	return result;

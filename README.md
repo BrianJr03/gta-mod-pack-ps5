@@ -19,7 +19,9 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Tested: all five ran together on a PS5 from this file on 2026-12-28**, and these VIModLoader mods worked in it at the same time:
+**Pack 3 has not been on a PS5 yet.** Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Pack 3 waits for VIModLoader, and no longer lets one mod hold back the next.
+
+In pack 2 these VIModLoader mods worked in it at the same time:
 
 | VIModLoader mod | Open it with | In the pack |
 |---|---|---|
@@ -29,7 +31,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 | **Homestead** | hold touchpad + Options | Works |
 | Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
 
-Versions: VIModLoader beta 0.35, GTA Replay 15, Malice on commit d82dfd8, GTA Shortcuts 1.1.1.
+Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.2.1.
 
 GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
 
@@ -45,7 +47,7 @@ GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts.
 1. Save by hand and close GTA VI. Restart the PS5 and jailbreak it, if any of the mods ran since the last restart.
 2. Start `gta-mod-pack.elf` in Payload Manager.
 3. Wait for "Open GTA VI now and load your save".
-4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds. You can play from then on.
+4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
 5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
 
 ## Add or update VIModLoader's mods
@@ -81,7 +83,9 @@ The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing
 
 `python3 tools/together.py --log` fetches all of these and VIModLoader's.
 
-GTA Shortcuts goes in after everything else, so when it fails the others keep running. It is not started when Malice did not get ready within six minutes.
+A mod that does not go in never holds back the ones after it. At the end a message says which ones are missing: "Not loaded this time: ...". Malice gets up to four goes when the save is not loaded yet or the game is paused, and GTA Shortcuts always goes in last.
+
+GTA Replay waits for VIModLoader up to three minutes, and up to one minute when VIModLoader does nothing, for example with all its mods off.
 
 ## Good to know
 
@@ -98,7 +102,7 @@ GTA Shortcuts goes in after everything else, so when it fails the others keep ru
 | Folder | Content |
 |---|---|
 | `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the four builds in it |
-| `source/` | how they differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. GTA Replay: `mission-replay-15.patch` on version 12 of Mission Replay. GTA Shortcuts (GPL-3.0): its whole source. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
+| `source/` | how they differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. GTA Replay: `mission-replay-16.patch` on version 12 of Mission Replay. GTA Shortcuts (GPL-3.0): its whole source. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `docs/` | what we learned about the game on this console |
 
