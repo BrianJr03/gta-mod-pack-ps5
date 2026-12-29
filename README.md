@@ -11,7 +11,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 | **VIModLoader** | Loads mods such as **Kerosene**, **SuperGTA**, **VI Emotes** and **Homestead** | see [Status](#status) | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
 | **GTA Replay** | Plays finished story missions again | **L1 + R3** | BrianJr03, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
-| **GTA Shortcuts** | Shows every mod's buttons on the weapon wheel | hold **L1** | BrianJr03, with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **GTA Shortcuts** | Shows every mod's buttons on the weapon wheel, and draws the menu of GTA Sliders (a separate file) | hold **L1**; GTA Sliders: **R1 + D-pad down** | BrianJr03, with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 
 \* The pack starts Leonida Enhanced and ps5debug-NG from Payload Manager's list, so both have to be there. The other four are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
 
@@ -19,7 +19,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Pack 3 has not been on a PS5 yet.** Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Pack 3 waits for VIModLoader, and no longer lets one mod hold back the next.
+**Pack 3.1 has not been on a PS5 yet.** It is pack 3 with GTA Shortcuts 1.2.2, whose list follows GTA Sliders live. Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no longer lets one mod hold back the next.
 
 In pack 2 these VIModLoader mods worked in it at the same time:
 
@@ -31,7 +31,7 @@ In pack 2 these VIModLoader mods worked in it at the same time:
 | **Homestead** | hold touchpad + Options | Works |
 | Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
 
-Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.2.1.
+Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.2.2.
 
 GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
 
