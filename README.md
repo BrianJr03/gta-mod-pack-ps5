@@ -1,4 +1,4 @@
-# GTA Mod Pack
+# GTA Mod Pack PS5
 
 **Five GTA VI mods for a jailbroken PS5, started in the right order by one file: [`gta-mod-pack.elf`](gta-mod-pack.elf).**
 For PPSA38500 01.003.001 on firmware 14.42.
