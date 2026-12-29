@@ -41,7 +41,7 @@ int main(void)
 	assert(pick_payload("{\"items\":[{\"slot\":\"a\\/b\",\"filename\":\"x\\u002dleonida.elf\"}]}", "leonida", slot, 64, name, 64) == 1 && !strcmp(slot, "a/b") && !strcmp(name, "x-leonida.elf"));
 	assert(!pick_payload("{\"items\":[{\"slot\":\"a", "leonida", slot, 64, name, 64) && !pick_payload("", "leonida", slot, 64, name, 64));
 	fresh(); assert(!go() && !strcmp(g_did, ALL) && g_time >= 5010);
-	fresh(); g_config = "{\"AUTOLOAD_ENABLED\":true,\"AUTOLOAD_LIST\":\"leonida.elf, gta-mod-pack.elf\"}"; assert(!go() && !strcmp(g_did, ALL));
+	fresh(); g_config = "{\"AUTOLOAD_ENABLED\":true,\"AUTOLOAD_LIST\":\"leonida.elf, GTA Mod Pack.elf, GTA Sliders.elf\"}"; assert(!go() && !strcmp(g_did, ALL));
 	fresh(); g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"Leonida.elf\"}]}"; g_debug = 1; assert(!go() && !strcmp(g_did, "datos vimod replay malice shortcuts "));
 	fresh(); g_config = "{\"AUTOLOAD_ENABLED\": true, \"AUTOLOAD_LIST\": \"a.elf, Malice.elf\"}"; stops("take Malice.elf out", "");
 	fresh(); g_config = NULL; stops("does not answer", "");
@@ -50,7 +50,7 @@ int main(void)
 	fresh(); g_list = "{\"items\":[{\"slot\":\"x\",\"filename\":\"leonida.elf\"}]}"; stops("ps5debug-NG is not in", "");
 	fresh(); g_vimod = 1; stops("running already", "");
 	fresh(); g_game = 1; stops("GTA VI is open", "");
-	fresh(); g_config = "{\"AUTOLOAD_ENABLED\":true,\"AUTOLOAD_LIST\":\"GTA-Shortcuts.elf\"}"; stops("take GTA-Shortcuts.elf out", "");
+	fresh(); g_config = "{\"AUTOLOAD_ENABLED\":true,\"AUTOLOAD_LIST\":\"GTA Shortcuts.elf\"}"; stops("take GTA Shortcuts.elf out", "");
 	fresh(); g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"mod-shortcuts.elf\"}]}"; stops("Shortcuts is running already", "");
 	/* one that fails never holds back the next */
 	fresh(); g_fail = ELF_VIMOD; stops("Not loaded this time: VIModLoader.", ALL);

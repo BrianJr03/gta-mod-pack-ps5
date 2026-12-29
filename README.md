@@ -1,6 +1,6 @@
 # GTA Mod Pack PS5
 
-**Five GTA VI mods for a jailbroken PS5, started in the right order by one file: [`gta-mod-pack.elf`](gta-mod-pack.elf).**
+**Five GTA VI mods for a jailbroken PS5, started in the right order by one file: [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf).**
 For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Mods included
@@ -39,13 +39,13 @@ GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts.
 
 1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
 2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida may stay.
-3. Download [`gta-mod-pack.elf`](gta-mod-pack.elf) and add it to Payload Manager.
+3. Download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
 1. Save by hand and close GTA VI. Restart the PS5 and jailbreak it, if any of the mods ran since the last restart.
-2. Start `gta-mod-pack.elf` in Payload Manager.
+2. Start `GTA Mod Pack.elf` in Payload Manager.
 3. Wait for "Open GTA VI now and load your save".
 4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
 5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
@@ -106,6 +106,6 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `docs/` | what we learned about the game on this console |
 
-Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/`, with ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
+Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA Mod Pack.elf` here. It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
 
 The version without VIModLoader, malice-beside-3.elf, is in the history: commit c428eff.
