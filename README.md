@@ -19,9 +19,11 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Pack 3.2 has not been on a PS5 yet.** It is pack 3 with GTA Shortcuts 1.3.0: its list follows GTA Sliders live, and the GTA Sliders menu has your own presets. Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no longer lets one mod hold back the next.
+**Tested: pack 3.2 ran on a PS5 on 2026-12-29 with all five mods**, beside GTA Sliders 6 and its menu.
 
-In pack 2 these VIModLoader mods worked in it at the same time:
+Up to pack 2, GTA Replay was sometimes too early with many VIModLoader mods and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no mod holds back the next. That was a matter of timing, so it takes more runs to be sure.
+
+These VIModLoader mods worked in the pack at the same time (pack 2):
 
 | VIModLoader mod | Open it with | In the pack |
 |---|---|---|
