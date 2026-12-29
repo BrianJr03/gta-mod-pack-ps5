@@ -8,7 +8,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 | Mod | What it adds | Open it with | Made by |
 |---|---|---|---|
 | **Leonida Enhanced** * | Higher frame rate, weather and rain fixes, own-music radio, camera and picture options | the **LEONIDA** tab in the game's settings | [lowbit](https://github.com/lowbit/leonida-enhanced-edition) |
-| **VIModLoader** | Loads mods such as **Kerosene** | Kerosene: **R1 + D-pad left** | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
+| **VIModLoader** | Loads mods such as **Kerosene**, **SuperGTA**, **VI Emotes** and **Homestead** | see [Status](#status) | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
 | **GTA Replay** | Plays finished story missions again | **L1 + R3** | BrianJr03, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
 | **GTA Shortcuts** | Shows every mod's buttons on the weapon wheel | hold **L1** | BrianJr03, with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
@@ -19,7 +19,15 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Tested: all five ran together on a PS5 from this file on 2026-12-28**, with Kerosene as the VIModLoader mod. Other VIModLoader mods have not been tried in the pack yet.
+**Tested: all five ran together on a PS5 from this file on 2026-12-28**, and these VIModLoader mods worked in it at the same time:
+
+| VIModLoader mod | Open it with | In the pack |
+|---|---|---|
+| **Kerosene** | R1 + D-pad left | Works |
+| **SuperGTA** (needs VISE) | R1 + D-pad up | Works |
+| **VI Emotes** (needs VISE) | hold D-pad left | Works |
+| **Homestead** | hold touchpad + Options | Works |
+| Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
 
 Versions: VIModLoader beta 0.35, GTA Replay 15, Malice on commit d82dfd8, GTA Shortcuts 1.1.1.
 
@@ -30,7 +38,7 @@ GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts.
 1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
 2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida may stay.
 3. Download [`gta-mod-pack.elf`](gta-mod-pack.elf) and add it to Payload Manager.
-4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. Kerosene is the one that was tested in this set.
+4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
