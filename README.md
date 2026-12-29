@@ -19,7 +19,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Pack 3.1 has not been on a PS5 yet.** It is pack 3 with GTA Shortcuts 1.2.2, whose list follows GTA Sliders live. Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no longer lets one mod hold back the next.
+**Pack 3.2 has not been on a PS5 yet.** It is pack 3 with GTA Shortcuts 1.3.0: its list follows GTA Sliders live, and the GTA Sliders menu has your own presets. Pack 2 (commit c56c723) ran all five together on 2026-12-28, but with many VIModLoader mods GTA Replay was sometimes too early and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no longer lets one mod hold back the next.
 
 In pack 2 these VIModLoader mods worked in it at the same time:
 
@@ -31,7 +31,7 @@ In pack 2 these VIModLoader mods worked in it at the same time:
 | **Homestead** | hold touchpad + Options | Works |
 | Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
 
-Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.2.2.
+Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.3.0.
 
 GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
 

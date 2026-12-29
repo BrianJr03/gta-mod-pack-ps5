@@ -214,7 +214,7 @@ int main(void)
 		return 1;
 	}
 	unlink(LOG_PATH);
-	note("GTA Mod Pack 3.1");
+	note("GTA Mod Pack 3.2");
 	int result = run_order();
 	close(lock);
 	return result;
