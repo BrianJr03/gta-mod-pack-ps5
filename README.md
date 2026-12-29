@@ -48,6 +48,26 @@ GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts.
 4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds. You can play from then on.
 5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
 
+## Add or update VIModLoader's mods
+
+The pack uses whatever [`vimod.py`](tools/vimod.py) installs, because both use the same mods folder on the PS5 (`/data/GTAVI-MODS`). By default the script installs the versions that VIModLoader's author tested, not the newest.
+
+| Command | What it does |
+|---|---|
+| `python3 vimod.py --check` | Lists newer versions. Installs nothing |
+| `python3 vimod.py --mods supergta --newest` | Updates one mod to its newest version |
+| `python3 vimod.py --mods supergta` | Puts the tested version back |
+
+1. Back up your saves and close GTA VI.
+2. Run the command. The names are `kerosene`, `supergta`, `emotes`, `homestead`, `fightclub`, `realcars` and `vise`. `supergta` and `emotes` bring VISE along in the same way.
+3. Restart the PS5, jailbreak it and start the pack as usual. Don't use the script's `--start`: the pack has its own VIModLoader.
+
+The script adds and replaces files but deletes none. If VIModLoader's page then lists a mod twice, or a mod acts up after a change of version, delete that mod on the page and install it again.
+
+Update one mod at a time. The set in [Status](#status) worked with the tested versions.
+
+**Not updated by the script:** Leonida, which has its own releases, and what is built into the pack: VIModLoader, GTA Replay, Malice and GTA Shortcuts. Those need a new build of the pack.
+
 ## If it stops
 
 The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing has been started yet when it is about Payload Manager's list or Autoload, an open game or mods that run already.
