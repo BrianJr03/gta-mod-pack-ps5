@@ -1,6 +1,6 @@
 /*
- * Leonida, VIModLoader, Mission Replay, the game with a save loaded, ps5debug-NG, Malice: in this order, with the waits
- * between them that together.py has.  Leonida and ps5debug-NG are the ones in Payload Manager's list.
+ * Leonida, VIModLoader, GTA Replay, the game with a save loaded, ps5debug-NG, Malice, GTA Shortcuts: in this order,
+ * with the waits between them that together.py has.  Leonida and ps5debug-NG are the ones in Payload Manager's list.
  */
 #include "order.h"
 #include <ctype.h>
@@ -149,7 +149,7 @@ static int in_the_way(void)
 	static char entries[0x4000];
 	if (!list || *list != '"' || !json_string(list, entries, sizeof(entries))) return 0;
 	for (char *e = strtok(entries, ","); e; e = strtok(NULL, ","))
-		if (has(e, "vimod") || has(e, "malice") || has(e, "mission-replay") || has(e, "openleonida")) {
+		if (has(e, "vimod") || has(e, "malice") || has(e, "replay") || has(e, "openleonida") || has(e, "shortcuts")) {
 			char line[NAME + 128];
 			snprintf(line, sizeof(line), "Stopped: take %.200s out of Payload Manager's Autoload, then restart the PS5.", e + strspn(e, " "));
 			tell(line);
@@ -158,7 +158,7 @@ static int in_the_way(void)
 	return 0;
 }
 
-/* Until Mission Replay is in the game: the save is loaded then too. */
+/* Until GTA Replay is in the game: the save is loaded then too. */
 static int wait_for_world(void)
 {
 	char last[256] = "", text[256];
@@ -166,7 +166,7 @@ static int wait_for_world(void)
 		const char *state = web(REPLAY, 0, "/state");
 		if (!state) {
 			if (++quiet > 20) {
-				tell("Stopped: Mission Replay ended, so Malice was not started. Restart the PS5 before you try again.");
+				tell("Stopped: GTA Replay ended, so Malice was not started. Restart the PS5 before you try again.");
 				return 1;
 			}
 			nap(3);
@@ -180,11 +180,26 @@ static int wait_for_world(void)
 			note(text);
 		}
 		if (!strncmp(last, "Stopped:", 8)) {
-			tell("Stopped: Mission Replay did not go in, so Malice was not started. Restart the PS5 before you try again.");
+			tell("Stopped: GTA Replay did not go in, so Malice was not started. Restart the PS5 before you try again.");
 			return 1;
 		}
 		nap(3);
 	}
+}
+
+/* GTA Shortcuts goes in once nothing has changed in the game for 45 seconds, but Malice may need longer than that to begin. */
+static int wait_for_malice(void)
+{
+	for (int waited = 0; waited < 360; waited += 3) {
+		if (malice_ready()) return 0;
+		if (!game_open()) {
+			tell("Stopped: GTA VI closed. Restart the PS5 before you try again.");
+			return 1;
+		}
+		nap(3);
+	}
+	tell("Malice did not get ready, so GTA Shortcuts was not started. The other mods keep running.");
+	return 1;
 }
 
 int run_order(void)
@@ -193,7 +208,7 @@ int run_order(void)
 
 	/* All of this before anything is started. */
 	if (port_open(VIMOD_LOCK) || port_open(REPLAY)) {
-		tell("Stopped: VIModLoader or Mission Replay is running already. Restart the PS5 and jailbreak it first.");
+		tell("Stopped: VIModLoader or GTA Replay is running already. Restart the PS5 and jailbreak it first.");
 		return 1;
 	}
 	if (game_open()) {
@@ -210,6 +225,10 @@ int run_order(void)
 	int debuggers = pick_payload(list, "ps5debug", debug, sizeof(debug), debug_name, sizeof(debug_name));
 	const char *running = web(MANAGER, 0, "/processes_list");
 	int leonida_runs = running && has(running, "leonida");
+	if (running && has(running, "shortcuts")) {
+		tell("Stopped: GTA Shortcuts is running already. Restart the PS5 and jailbreak it first.");
+		return 1;
+	}
 	if ((!leonidas && !leonida_runs) || (!debuggers && !port_open(DEBUGGER))) {
 		snprintf(line, sizeof(line), "Stopped: %s is not in Payload Manager's list. Add it there first.", !leonidas && !leonida_runs ? "Leonida" : "ps5debug-NG");
 		tell(line);
@@ -229,19 +248,19 @@ int run_order(void)
 	}
 	if (start_ours(ELF_VIMOD, "VIModLoader")) return 1;
 	nap(8);
-	if (start_ours(ELF_REPLAY, "Mission Replay")) return 1;
+	if (start_ours(ELF_REPLAY, "GTA Replay")) return 1;
 	int answers = 0;
 	for (int i = 0; i < 15 && !answers; ++i) {
 		nap(2);
 		answers = web(REPLAY, 0, "/state") != NULL;
 	}
 	if (!answers) {
-		tell("Stopped: Mission Replay ended right after its start. Restart the PS5 before you try again.");
+		tell("Stopped: GTA Replay ended right after its start. Restart the PS5 before you try again.");
 		return 1;
 	}
-	tell("Open GTA VI now and load your save.\nMalice follows by itself.");
+	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
 	if (wait_for_world()) return 1;
-	note("Mission Replay is in the game");
+	note("GTA Replay is in the game");
 	nap(10);
 	if (!port_open(DEBUGGER)) {
 		if (start_listed(debug, debug_name)) return 1;
@@ -256,6 +275,9 @@ int run_order(void)
 		}
 	}
 	if (start_ours(ELF_MALICE, "Malice")) return 1;
-	note("done: Malice tells the rest itself");
+	if (wait_for_malice()) return 1;
+	note("Malice is ready");
+	if (start_ours(ELF_SHORTCUTS, "GTA Shortcuts")) return 1;
+	note("done: GTA Shortcuts tells the rest itself");
 	return 0;
 }

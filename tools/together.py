@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs Leonida, VIModLoader, Mission Replay and Malice together in GTA VI on the PS5.
+"""Runs Leonida, VIModLoader, GTA Replay and Malice together in GTA VI on the PS5.
 
     python3 together.py              start them, in the right order. It adds one more each time the last run worked
     python3 together.py --upto all   go straight to: vimodloader, replay or all
@@ -31,7 +31,7 @@ from vimod import Problem
 STAGES = ["vimodloader", "replay", "all"]
 FILES = {
     "-vimodloader.elf": "798b1d6a221e275b8824c99adfa239a89f01dd7a3e1569a9aaba979de4a3799e",
-    "-mission-replay.elf": "605ee89e922b3977276f911dcf6c8179d336d2be0f07b3666e4e5ca1334aaf48",
+    "-mission-replay.elf": "42769da00c6144c23e1fb501186aa381fe1d3fe18e8275b1c689589955ea7a4b",
     "-malice.elf": "0c0f3634b0600a6be206d9dad1fe360511c81c2af3ebdce498c13a707ad28989",
 }
 DEBUG_PORT = 744
@@ -43,7 +43,9 @@ def on_ps5(name):
 
 LOGS = {"VIModLoader-log.txt": vimod.REMOTE + "/VIModLoader.log", "mission-replay-log.txt": "/data/mission-replay/replay.log",
         "malice-log.txt": "/data/malice_loader.log",
-        "malice-code.bin": "/data/malice/crash-code.bin"}
+        "malice-code.bin": "/data/malice/crash-code.bin",
+        "gta-shortcuts-log.txt": "/data/mod-shortcuts/loader.log",
+        "gta-mod-pack-log.txt": "/data/gta-mod-pack/start.log"}
 WAIT_GAME = 30 * 60
 
 
@@ -98,7 +100,7 @@ def start_listed(ip, item):
 
 
 def replay(ip):
-    """What Mission Replay says about itself; None when it isn't running."""
+    """What GTA Replay says about itself; None when it isn't running."""
     try:
         request = urllib.request.Request(f"http://{ip}:{vimod.REPLAY_PORT}/state", headers={"X-Mission-Replay": "1"})
         with vimod.LOCAL.open(request, timeout=5) as answer:
@@ -118,7 +120,7 @@ def stop_replay(ip):
         time.sleep(1)
         if not replay(ip):
             return
-    raise Problem("the Mission Replay that is running does not stop. Restart the PS5 and run this without --resume.")
+    raise Problem("the GTA Replay that is running does not stop. Restart the PS5 and run this without --resume.")
 
 
 def debugger(ip):
@@ -136,15 +138,15 @@ def wait_for_replay(ip):
         now = replay(ip)
         quiet = 0 if now else quiet + 1
         if quiet > 20:
-            raise Problem("Mission Replay stopped answering. Did the game or the PS5 go down?")
+            raise Problem("GTA Replay stopped answering. Did the game or the PS5 go down?")
         if now and now.get("world"):
             return
         text = (now or {}).get("text")
         if text and text != last:
-            print("  Mission Replay: " + text)
+            print("  GTA Replay: " + text)
             last = text
         if text and text.startswith("Stopped:"):
-            raise Problem("Mission Replay did not go in, so Malice was not sent.")
+            raise Problem("GTA Replay did not go in, so Malice was not sent.")
         time.sleep(3)
     raise Problem("the game was not in the world after 30 minutes. Restart the PS5 before you try again.")
 
@@ -177,12 +179,12 @@ def save_logs(ip):
 
 
 def started(ip):
-    """Mission Replay answers within seconds, also without the game. If not, it ended by itself."""
+    """GTA Replay answers within seconds, also without the game. If not, it ended by itself."""
     for _ in range(15):
         if replay(ip):
             return
         time.sleep(2)
-    raise Problem("Mission Replay ended right after it started. Malice was not sent.")
+    raise Problem("GTA Replay ended right after it started. Malice was not sent.")
 
 
 def run(ip, stage, saved, resume=False):
@@ -192,7 +194,7 @@ def run(ip, stage, saved, resume=False):
     active = running(ip)
     old = replay(ip)
     if not resume and (old or "mission-replay.elf" in active):
-        raise Problem("Mission Replay is running already. Restart the PS5, jailbreak it and run this again.")
+        raise Problem("GTA Replay is running already. Restart the PS5, jailbreak it and run this again.")
     leonida = None if resume or any("leonida" in n for n in active) else in_list(items, "leonida")
     debug = None if stage != "all" or debugger(ip) else in_list(items, "ps5debug")
 
@@ -201,7 +203,7 @@ def run(ip, stage, saved, resume=False):
         if there and there.get("filename") != on_ps5(name):
             raise Problem(f"Payload Manager would put {name} in place of your {there.get('filename')}. Nothing was sent.")
 
-    names = ["Leonida", "VIModLoader", "Mission Replay", "Malice"][:STAGES.index(stage) + 2]
+    names = ["Leonida", "VIModLoader", "GTA Replay", "Malice"][:STAGES.index(stage) + 2]
     print("\nThis run: " + ", ".join(names) + ".")
     print("These are test builds. The game can crash and the PS5 can shut down.")
     if resume:
@@ -229,7 +231,7 @@ def run(ip, stage, saved, resume=False):
         print("  started -vimodloader.elf")
         time.sleep(8)
     if resume and old and old.get("world"):
-        print("  Mission Replay is in the game already")
+        print("  GTA Replay is in the game already")
     elif "-mission-replay.elf" in files:
         if resume and old:
             stop_replay(ip)
@@ -239,7 +241,7 @@ def run(ip, stage, saved, resume=False):
     print("\nNow " + ("go back to" if resume else "open") + " GTA VI and load your save. Leave this running.")
     if stage != "vimodloader":
         wait_for_replay(ip)
-        print("  Mission Replay is in the game")
+        print("  GTA Replay is in the game")
     if stage == "all":
         time.sleep(10)
         if debug:
@@ -255,7 +257,7 @@ def run(ip, stage, saved, resume=False):
 
     print("\nPlay for a few minutes and open each menu:\n  VIModLoader: Kerosene, R1 + D-pad left")
     if stage != "vimodloader":
-        print("  Mission Replay: L1 + R3")
+        print("  GTA Replay: L1 + R3")
     if stage == "all":
         print("  Malice: L3 + Square")
     if yes("Did all of it work?"):
@@ -268,7 +270,7 @@ def run(ip, stage, saved, resume=False):
 
 
 def names_after(at):
-    return ["Mission Replay", "Malice"][at]
+    return ["GTA Replay", "Malice"][at]
 
 
 def main():

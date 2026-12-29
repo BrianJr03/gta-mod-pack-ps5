@@ -3,12 +3,13 @@
 #define ORDER_H
 #include <stddef.h>
 enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, VIMOD_LOCK = 7441 };
-enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE };
+enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE, ELF_SHORTCUTS };
 /* The answer's body, 0-terminated, in a buffer that the next call uses again; NULL when it is not a 200. */
 const char *web(int port, int post, const char *path);
 int port_open(int port);
 int start_elf(int which); /* 0: handed to the ELF loader */
 int game_open(void);
+int malice_ready(void); /* since start_elf(ELF_MALICE): its log says that everything is in */
 int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
 void nap(int seconds);
 void tell(const char *text); /* the PS5's notification, and the log */

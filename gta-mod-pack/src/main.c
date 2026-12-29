@@ -16,9 +16,13 @@
 #include <time.h>
 #include <unistd.h>
 
-#define LOG_DIR "/data/gta6-all-together"
+#define LOG_DIR "/data/gta-mod-pack"
 #define LOG_PATH LOG_DIR "/start.log"
 #define MODE_PATH "/data/vp_mode"
+#ifndef MALICE_LOG
+#define MALICE_LOG "/data/malice_loader.log"
+#endif
+#define MALICE_READY "everything, it draws now"
 #define ELF_LOADER 9021
 #define LOCK 17446
 
@@ -29,8 +33,10 @@ typedef struct {
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 int sceKernelGetAppInfo(pid_t, void *);
 
-extern const uint8_t elf_vimod[], elf_vimod_end[], elf_replay[], elf_replay_end[], elf_malice[], elf_malice_end[];
+extern const uint8_t elf_vimod[], elf_vimod_end[], elf_replay[], elf_replay_end[], elf_malice[], elf_malice_end[],
+    elf_shortcuts[], elf_shortcuts_end[];
 static time_t g_began;
+static struct stat g_malice_log; /* its log before this start */
 
 void note(const char *text)
 {
@@ -43,7 +49,7 @@ void tell(const char *text)
 {
 	static notify_request_t request;
 	memset(&request, 0, sizeof(request));
-	snprintf(request.message, sizeof(request.message), "%s", text);
+	snprintf(request.message, sizeof(request.message), "GTA Mod Pack\n%s", text);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 	note(text);
 }
@@ -117,7 +123,8 @@ const char *web(int port, int post, const char *path)
 
 int start_elf(int which)
 {
-	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}};
+	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}, {elf_shortcuts, elf_shortcuts_end}};
+	if (which == ELF_MALICE && stat(MALICE_LOG, &g_malice_log)) memset(&g_malice_log, 0, sizeof(g_malice_log));
 	int s = -1;
 	for (int i = 0; i < 20 && s < 0; ++i) { /* right after another start it may be busy */
 		if (i) usleep(250000);
@@ -127,6 +134,20 @@ int start_elf(int which)
 	int bad = send_all(s, part[which][0], (size_t)(part[which][1] - part[which][0]));
 	close(s);
 	return bad;
+}
+
+int malice_ready(void)
+{
+	static char text[0x10000];
+	FILE *f = fopen(MALICE_LOG, "rb");
+	struct stat log;
+	if (!f) return 0;
+	/* Malice begins a new file when the old one is long */
+	int same = !fstat(fileno(f), &log) && log.st_ino == g_malice_log.st_ino && log.st_size >= g_malice_log.st_size;
+	fseek(f, same ? (long)g_malice_log.st_size : 0, SEEK_SET);
+	text[fread(text, 1, sizeof(text) - 1, f)] = 0;
+	fclose(f);
+	return strstr(text, MALICE_READY) != NULL;
 }
 
 static int is_gta(pid_t pid)
@@ -187,7 +208,7 @@ int main(void)
 		return 1;
 	}
 	unlink(LOG_PATH);
-	note("GTA VI, all together 1");
+	note("GTA Mod Pack 2");
 	int result = run_order();
 	close(lock);
 	return result;

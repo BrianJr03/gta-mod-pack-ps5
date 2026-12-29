@@ -1,30 +1,34 @@
 > Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and has no licence, so this is **not for sharing** and this repository stays private.
 
-# GTA VI, all together (private)
+# GTA Mod Pack (private)
 
-One file, `gta6-all-together.elf`, that starts Leonida Enhanced, VIModLoader, Mission Replay and Malice Menu in the right order. For PPSA38500 01.003.001 on firmware 14.42.
+One file, `gta-mod-pack.elf`, that starts Leonida Enhanced, VIModLoader, GTA Replay, Malice Menu and GTA Shortcuts in the right order. For PPSA38500 01.003.001 on firmware 14.42.
 
-The four ran together on a PS5 on 2026-12-28, started from a computer with `tools/together.py`. The single file holds the same three builds, byte for byte. **The single file itself has not been on a PS5 yet.**
+The first single file (commit 0b07fcd, without GTA Shortcuts) worked on a PS5 on 2026-12-28. This one has the same VIModLoader and Malice, byte for byte, GTA Replay 15, which only differs from Mission Replay 14 in its name, and GTA Shortcuts 1.1.1 as the last to go in. **GTA Shortcuts and this file have not been on a PS5 yet.**
+
+GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
 
 ## Set up, once
 
 1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
-2. In its Autoload tab, take out VIModLoader, Mission Replay and Malice. Leonida may stay.
-3. Download [`gta6-all-together.elf`](gta6-all-together.elf) and add it to Payload Manager.
+2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida may stay.
+3. Download [`gta-mod-pack.elf`](gta-mod-pack.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. Kerosene is the one that was tested in this set.
 
 ## Each time
 
 1. Save by hand and close GTA VI. Restart the PS5 and jailbreak it, if any of the mods ran since the last restart.
-2. Start `gta6-all-together.elf` in Payload Manager.
+2. Start `gta-mod-pack.elf` in Payload Manager.
 3. Wait for "Open GTA VI now and load your save".
-4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds.
+4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds. You can play from then on.
+5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
 
 | Menu | Buttons |
 |---|---|
 | Kerosene (VIModLoader) | R1 + D-pad left |
-| Mission Replay | L1 + R3 |
+| GTA Replay | L1 + R3 |
 | Malice | L3 + Square |
+| GTA Shortcuts, a note with all of these | hold L1 |
 
 ## If it stops
 
@@ -32,30 +36,34 @@ The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing
 
 | Log | From |
 |---|---|
-| `/data/gta6-all-together/start.log` | this file: what it started, and when |
+| `/data/gta-mod-pack/start.log` | this file: what it started, and when |
 | `/data/malice_loader.log` | Malice |
-| `/data/mission-replay/replay.log` | Mission Replay |
+| `/data/mission-replay/replay.log` | GTA Replay |
+| `/data/mod-shortcuts/loader.log` | GTA Shortcuts |
 
-`python3 tools/together.py --log` fetches the logs of the mods, VIModLoader's too.
+`python3 tools/together.py --log` fetches all of these and VIModLoader's.
+
+GTA Shortcuts goes in after everything else, so when it fails the others keep running. It is not started when Malice did not get ready within six minutes.
 
 ## Good to know
 
-- Malice goes in last and in three stages, a few seconds apart. The build that did it all at once crashed the game.
+- Malice goes in after the first three and in three stages, a few seconds apart. The build that did it all at once crashed the game.
 - With several versions of Leonida or ps5debug in the list, the newest name is used.
 - It turns on VIModLoader's "datos" setting (`/data/vp_mode`), which this copy of the game needs.
 - Grey in this Malice: FOV, camera shake, the picture options, dead bodies, dismemberment, explosions, prone, smooth steering, Malice Radio, friendly fire, X in the Story Recap, skipping the intro logos. Leonida has nearly all of them.
 - Use only one mod at a time for weather, time of day, clothing, FOV and vehicles.
-- Replay missions with Mission Replay. Malice's own replay has the locked door problem in Coffee Break.
+- The list of GTA Shortcuts is `/data/mod-shortcuts/shortcuts.txt`; edit it over FTP.
+- Replay missions with GTA Replay. Malice's own replay has the locked door problem in Coffee Break.
 
 ## What is in here
 
 | Folder | Content |
 |---|---|
-| `all-together/` | source of the single file, its tests, and in `parts/` the three builds in it |
-| `source/` | how the three differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. Mission Replay: on version 12. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
-| `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `all-together/parts/` next to it |
+| `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the four builds in it |
+| `source/` | how they differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. GTA Replay: `mission-replay-15.patch` on version 12 of Mission Replay. GTA Shortcuts (GPL-3.0): its whole source. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
+| `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `docs/` | what we learned about the game on this console |
 
-Build: `make PS5_PAYLOAD_SDK=...` in `all-together/`, with ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
+Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/`, with ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
 
 The version without VIModLoader, malice-beside-3.elf, is in the history: commit c428eff.
