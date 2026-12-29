@@ -9,7 +9,7 @@
 Keep it in one folder with -vimodloader.elf, -mission-replay.elf and -malice.elf, and vimod.py there or in a folder beside
 it. The "-" files are the changed ones; your normal files stay as they are. On the PS5 they are called -malice-together.elf
 and so on, because Payload Manager ignores the "-" and would put -malice.elf in place of a normal malice.elf. Leonida and ps5debug-NG are the normal ones in Payload Manager's list.
-Private: don't share -malice.elf.
+Malice Menu is Bryce4643's: ask before you share -malice.elf.
 """
 import argparse
 import hashlib
