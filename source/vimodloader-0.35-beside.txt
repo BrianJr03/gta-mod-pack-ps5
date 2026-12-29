@@ -1,0 +1,15 @@
+VIModLoader beta 0.35 (GPL-3.0, https://github.com/flashierpeak/VIModLoader), release file
+sha256 109bceaea5ec764fa9100afa64ea76562937f2bf2061e9a7a59815a15a640e8d, with 32 bytes changed at file offset 0xffb88.
+Same as this change in game/fichas.h for 01.003.001, on the game this was made for (PPSA38500):
+  .data_slack = {{246291880ull, 246300672ull}}
+  -> {{246295296ull, 246295744ull}, {246300608ull, 246300672ull}}
+Its scratch code then goes to 0xE6E2B00..0xE6E2CC0 from the load address, which Leonida does not use, not over Leonida's
+FOV values. The second range is too small to be used; it keeps the end of the game's data where it was.
+There is room for one try only: if the game gives no memory while it loads, VIModLoader can't try again at the first
+picture and says it could not load the mods.
+Mission Replay 13 recognises what is left there and takes the place. Mission Replay 12 refuses.
+
+Mission Replay is version 14 since 21:15: it waits until VIModLoader has taken the script slot (about 20 s after the game opens).
+
+Builds of 2026-12-28 evening: -mission-replay.elf and -malice.elf need ps5-payload-sdk from 2026-12-17 or later (git ca939c8
+used). The first ones used its latest release (November), which does not know firmware 14.42: they ended at once.

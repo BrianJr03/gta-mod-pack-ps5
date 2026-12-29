@@ -1,54 +1,61 @@
-> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements). This is a changed build for my own use. It has no licence, so it is **not for sharing** and this repository stays private.
+> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and has no licence, so this is **not for sharing** and this repository stays private.
 
-# Malice Menu beside Leonida Enhanced (private test build)
+# GTA VI, all together (private)
 
-For PPSA38500 01.003.001 (PPSA01547 works too). Made from Malice Menu d82dfd8 by Bryce4643 (2026-12-27).
+One file, `gta6-all-together.elf`, that starts Leonida Enhanced, VIModLoader, Mission Replay and Malice Menu in the right order. For PPSA38500 01.003.001 on firmware 14.42.
 
-Versions 2 and 3 ran on a real PS5. Version 3 is the one in use: missions are replayed with Mission Replay, because Malice's own replay has the locked door problem in Coffee Break. Version 4 switched Mission Replay off and was dropped. Malice Menu has no licence, so this build is for your own use: please don't share it.
+The four ran together on a PS5 on 2026-12-28, started from a computer with `tools/together.py`. The single file holds the same three builds, byte for byte. **The single file itself has not been on a PS5 yet.**
 
-## Order
+## Set up, once
 
-1. Save the game by hand, then close GTA VI.
-2. Load Leonida Enhanced as always (before the game starts).
-3. Start GTA VI and go into the world with your save.
-4. Send mission-replay.elf and wait for its message. It has to be in the game before Malice.
-5. Send ps5debug-NG 1.3.5 or newer: https://github.com/Pharaoh2k/ps5debug-NG/releases
-6. Send malice-beside-3.elf and go back to the game, not paused. It waits up to two minutes for you, then says "Malice Menu is ready".
-7. L3 + Square opens Malice.
+1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
+2. In its Autoload tab, take out VIModLoader, Mission Replay and Malice. Leonida may stay.
+3. Download `gta6-all-together.elf` from [Releases](../../releases) and add it to Payload Manager.
+4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. Kerosene is the one that was tested in this set.
 
-## Replaying a mission
+## Each time
 
-Use Mission Replay. Malice's own list, below, only works while Mission Replay is not in the game.
+1. Save by hand and close GTA VI. Restart the PS5 and jailbreak it, if any of the mods ran since the last restart.
+2. Start `gta6-all-together.elf` in Payload Manager.
+3. Wait for "Open GTA VI now and load your save".
+4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds.
 
-Make a manual save first. Quality of Life > Pick a mission to replay > pick one with X. The menu closes and asks; X is yes, Circle is no.
-Malice takes you to the marker and puts the story back afterwards. Quality of Life > Stop the replay calls it off before the mission starts.
-Only missions you have finished can be replayed. X in the Story Recap stays off: it needs code that Leonida uses.
-
-To get rid of it, close GTA VI. It changes nothing in the game's files. Settings are in /data/malice.
-
-## Grey in this build
-
-These change the game's code, mostly in the places Leonida changes: FOV, no camera shake, the picture options (vignette, dark edges, lens flare,
-bloom, depth of field, blur, haze, tint), dead bodies / dismemberment / explosions, prone, smooth steering, Malice Radio,
-friendly fire, X in the Story Recap, skip intro logos. Leonida has nearly all of them.
-
-## Use only one of the two for
-
-Weather, time of day, No Clothing. Both menus write the same values there.
+| Menu | Buttons |
+|---|---|
+| Kerosene (VIModLoader) | R1 + D-pad left |
+| Mission Replay | L1 + R3 |
+| Malice | L3 + Square |
 
 ## If it stops
 
-The PS5 shows a message with the reason, and /data/malice_loader.log has more. "another mod is in it" means that it saw
-something it does not know and changed nothing.
+The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing has been started yet when it is about Payload Manager's list or Autoload, an open game or mods that run already.
 
-## What was changed
+| Log | From |
+|---|---|
+| `/data/gta6-all-together/start.log` | this file: what it started, and when |
+| `/data/malice_loader.log` | Malice |
+| `/data/mission-replay/replay.log` | Mission Replay |
 
-changes.patch has it all, with a test. The loader accepts PPSA38500, never writes game code, asks for memory from a spot that
-neither Leonida nor Mission Replay uses, and calls whoever was in the game first. The menu got the list of missions.
-Build the menu with `make EXTRA=-DBESIDE`, then `make MaliceBeside.elf` in MaliceLoader.
+`python3 tools/together.py --log` fetches the logs of the mods, VIModLoader's too.
 
-## Files
+## Good to know
 
-- `malice-beside-3.elf`, SHA-256 `1bacf0fe46067b1ae9b93aafcc5f3bef636cc6f43fc08f5bba45bd1efee88eda`
-- `changes.patch`: goes on top of Malice Menu commit d82dfd8
-- `docs/gta6-ps5-notes.md`: what we learned about the game on this console
+- Malice goes in last and in three stages, a few seconds apart. The build that did it all at once crashed the game.
+- With several versions of Leonida or ps5debug in the list, the newest name is used.
+- It turns on VIModLoader's "datos" setting (`/data/vp_mode`), which this copy of the game needs.
+- Grey in this Malice: FOV, camera shake, the picture options, dead bodies, dismemberment, explosions, prone, smooth steering, Malice Radio, friendly fire, X in the Story Recap, skipping the intro logos. Leonida has nearly all of them.
+- Use only one mod at a time for weather, time of day, clothing, FOV and vehicles.
+- Replay missions with Mission Replay. Malice's own replay has the locked door problem in Coffee Break.
+
+## What is in here
+
+| Folder | Content |
+|---|---|
+| `all-together/` | source of the single file, its tests, and in `parts/` the three builds in it |
+| `source/` | how the three differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. Mission Replay: on version 12. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
+| `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `all-together/parts/` next to it |
+| `docs/` | what we learned about the game on this console |
+
+Build: `make PS5_PAYLOAD_SDK=...` in `all-together/`, with ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
+
+The version without VIModLoader, malice-beside-3.elf, is in the history: commit c428eff.

@@ -1,0 +1,20 @@
+/* What the order needs from the console.  main.c has the real ones, tests/test_order.c made-up answers. */
+#ifndef ORDER_H
+#define ORDER_H
+#include <stddef.h>
+enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, VIMOD_LOCK = 7441 };
+enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE };
+/* The answer's body, 0-terminated, in a buffer that the next call uses again; NULL when it is not a 200. */
+const char *web(int port, int post, const char *path);
+int port_open(int port);
+int start_elf(int which); /* 0: handed to the ELF loader */
+int game_open(void);
+int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
+void nap(int seconds);
+void tell(const char *text); /* the PS5's notification, and the log */
+void note(const char *text); /* the log only */
+int run_order(void);
+
+/* for the test */
+int pick_payload(const char *json, const char *word, char *slot, size_t slot_cap, char *name, size_t name_cap);
+#endif

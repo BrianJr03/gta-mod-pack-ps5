@@ -1,0 +1,988 @@
+diff --git a/MaliceLoader/Makefile b/MaliceLoader/Makefile
+index bbd9e68..db55b01 100644
+--- a/MaliceLoader/Makefile
++++ b/MaliceLoader/Makefile
+@@ -24,7 +24,7 @@ all: MaliceLoader.elf MaliceAutoLoader.elf
+ # MENU_SYM_<name> offsets of the menu symbols the loader patches/hooks.  The original loader has
+ # them as constants (0xcc130, 0x10170, ...); they are the menu ELF's symbol values.  Generated here
+ # rather than by a helper script so an out-of-tree build (Makefile + source/ + menu.elf only) works.
+-MENU_SYMS := g_orig g_args g_game_base g_fnGettimeofday g_fnUtcToLocal g_acq_orig pad_hook acq_hook script_hook g_cfg g_cars g_introOn g_skipLogos g_fnSound g_marks g_wear g_own g_radio g_replay g_plugins
++MENU_SYMS := g_orig g_args g_game_base g_fnGettimeofday g_fnUtcToLocal g_acq_orig pad_hook acq_hook script_hook g_cfg g_cars g_introOn g_skipLogos g_fnSound g_marks g_wear g_own g_radio g_replay g_plugins g_frame g_hookPos g_open g_introPlay s_poly s_icons
+ 
+ build/menu_syms.h: $(MENU_ELF)
+ 	@mkdir -p build
+@@ -43,7 +43,7 @@ MaliceAutoLoader.elf: source/main.c source/radio.c source/radio.h source/menu_bl
+ 	$(CC) $(CFLAGS) -DAUTO_START -DMENU_ELF='"$(abspath $(MENU_ELF))"' -o $@ source/main.c source/radio.c source/menu_blob.S source/memory_stub.S -lkernel_sys
+ 
+ # For a game that Leonida Enhanced Edition changes as well: see source/beside.inc.
+-MaliceBeside.elf: source/main.c source/beside.inc source/radio.c source/radio.h source/menu_blob.S source/plugins.inc source/memory.inc source/memory_stub.S build/menu_syms.h $(MENU_ELF) $(PLUGINS_ELF)
++MaliceBeside.elf: source/main.c source/beside.inc source/beside_memory.inc source/beside_watch.inc source/vimod_gamemem.h source/radio.c source/radio.h source/menu_blob.S source/plugins.inc source/memory.inc source/memory_stub.S build/menu_syms.h $(MENU_ELF) $(PLUGINS_ELF)
+ 	$(CC) $(CFLAGS) -DBESIDE -DMENU_ELF='"$(abspath $(MENU_ELF))"' -o $@ source/main.c source/radio.c source/menu_blob.S source/memory_stub.S -lkernel_sys
+ 
+ clean:
+diff --git a/MaliceLoader/source/beside.inc b/MaliceLoader/source/beside.inc
+index aab91c9..78ee8a0 100644
+--- a/MaliceLoader/source/beside.inc
++++ b/MaliceLoader/source/beside.inc
+@@ -24,13 +24,35 @@ static bool beside_function(uint64_t held, uint64_t own)
+ 	return held >= 0x10000 && held < 0x800000000000ull && peek(held, code, sizeof(code));
+ }
+ 
++/* VIModLoader, when it came in through data alone ("datos"): the head of its own block (its payload/head.h) has which of
++ * its functions goes in the script slot, and what that calls in turn. */
++#define BESIDE_VIMOD_MAGIC 0x54534856u
++#define BESIDE_VIMOD_TURN 424ul
++#define BESIDE_VIMOD_PAGE 0x4000ul
++#define BESIDE_VIMOD_CODE 0x400000ul
++
++static bool beside_vimod(uint64_t held)
++{
++	if (held < 0x10000 || held >= 0x800000000000ull || (held >= g_game_base && held < GAME(BESIDE_OTHERS))) return false;
++	uint64_t page = held & ~(BESIDE_VIMOD_PAGE - 1);
++	for (uint64_t back = 0; back < BESIDE_VIMOD_CODE && page > BESIDE_VIMOD_PAGE; back += BESIDE_VIMOD_PAGE, page -= BESIDE_VIMOD_PAGE) {
++		uint32_t magic = 0;
++		uint64_t turn[2] = {0};
++		if (!peek(page, &magic, sizeof(magic))) return false;
++		if (magic == BESIDE_VIMOD_MAGIC)
++			return peek(page + BESIDE_VIMOD_TURN, turn, sizeof(turn)) && (turn[0] == held - page || turn[0] == held) &&
++			       turn[1] == GAME(GAME_SCRIPT_ORIG);
++	}
++	return false;
++}
++
+ static bool beside_script(uint64_t held)
+ {
+ 	uint64_t mail[2] = {0};
+-	if (held == GAME(GAME_SCRIPT_ORIG)) return true;
++	if (held == GAME(GAME_SCRIPT_ORIG) || beside_vimod(held)) return true;
+ 	/* struct mailbox: magic, original */
+ 	return held == GAME(BESIDE_REPLAY_HOOK) && peek(GAME(BESIDE_REPLAY_MAIL), mail, sizeof(mail)) &&
+-	       mail[0] == BESIDE_REPLAY_MAGIC && mail[1] == GAME(GAME_SCRIPT_ORIG);
++	       mail[0] == BESIDE_REPLAY_MAGIC && (mail[1] == GAME(GAME_SCRIPT_ORIG) || beside_vimod(mail[1]));
+ }
+ 
+ /* The version, and whether the pointers can be shared.  Only reads. */
+@@ -57,4 +79,7 @@ static void beside_tell(void)
+ 	LOG(msg);
+ 	if (acquire != GAME(GAME_ONACQUIRE_ORIG)) LOG("another menu draws on the screen too, it stays in use");
+ 	if (script == GAME(BESIDE_REPLAY_HOOK)) LOG("Mission Replay is in the game too, it stays in use");
++	if (script != GAME(GAME_SCRIPT_ORIG) &&
++	    (beside_vimod(script) || (script == GAME(BESIDE_REPLAY_HOOK) && beside_vimod(rd64(GAME(BESIDE_REPLAY_MAIL + 8))))))
++		LOG("VIModLoader is in the game too, it stays in use");
+ }
+diff --git a/MaliceLoader/source/beside_memory.inc b/MaliceLoader/source/beside_memory.inc
+new file mode 100644
+index 0000000..d8f6fba
+--- /dev/null
++++ b/MaliceLoader/source/beside_memory.inc
+@@ -0,0 +1,140 @@
++/*
++ * Beside VIModLoader: that has taken part of the few MB that the game's own mmap can give, and the two menu slots no
++ * longer fit (2026-12-28: refused).  So: ask how much is left; one slot from there when it leaves the game 1 MB, or else
++ * both from the game's heap, which has hundreds of MB.  VIModLoader's own code runs there as well, and it is opened for
++ * code in the same way (vimod_gamemem.h is VIModLoader's payload/gamemem.h, GPL-3.0).
++ * The menu is far from the game's code then; what needs it near is grey in this build anyway.
++ */
++#define GAME_MALLOC_SLOT 0x0a346ac0ul /* GOT slot of the game's malloc */
++#define GAME_MEMSET_SLOT 0x0a346ac8ul
++#define BESIDE_SPARE 0x100000ull
++
++static const char *g_heap_step = "";
++
++#ifndef BESIDE_HEAP_OPEN
++#include <stdarg.h>
++__attribute__((format(printf, 1, 2))) static int heap_say(const char *format, ...) /* its messages go into the log */
++{
++	char text[0x100];
++	va_list more;
++	va_start(more, format);
++	int n = vsnprintf(text, sizeof(text), format, more);
++	va_end(more);
++	text[strcspn(text, "\n")] = 0;
++	LOG(text);
++	return n;
++}
++#define printf heap_say
++#include "vimod_gamemem.h"
++#undef printf
++/* All of it has been written to before.  True: code can run there. */
++static bool heap_open(uint64_t at, uint64_t size)
++{
++	mem_begin();
++	g_ours_count = 0;
++	/* first a page known to hold something: does our way through the page tables find the right memory? */
++	g_heap_step = "the game's own page";
++	if (!physical_page(PID, GAME(GAME_SCRIPT_SLOT) & ~0x3fffull)) return false;
++	g_heap_step = "the first page";
++	if (!physical_page(PID, at)) return false;
++	g_heap_step = "the map";
++	if (mem_make_executable(PID, at, size)) return false;
++	g_heap_step = "the page tables";
++	return !page_set_execute(PID, at, size, 1);
++}
++/* The try that wrote there through ps5debug stopped without a word (2026-12-28).  So as VIModLoader does: by the memory's real address, after
++ * a look that this is the same memory. */
++static bool heap_write(uint64_t at, const void *data, uint32_t size) { return !mem_write(PID, at, data, size); }
++#define BESIDE_HEAP_OPEN heap_open
++#endif
++static bool beside_open(uint64_t at, uint64_t size) { return BESIDE_HEAP_OPEN(at, size); }
++
++static intptr_t beside_function_named(const char *name)
++{
++	static const uint32_t in[] = {1, 0x2001}; /* libkernel, libkernel_sys: as resolve() */
++	for (int i = 0; i < 2; ++i) {
++		intptr_t fn = kernel_dynlib_dlsym(PID, in[i], name);
++		if (fn > 0) return fn;
++	}
++	return 0;
++}
++
++/* What the game's mmap can still give, in bytes; -1 when the game can't be asked. */
++static int64_t beside_left(int *refused)
++{
++	struct memory_mail mail = {0};
++	uint64_t there = GAME(memory_rooms[0]) + (uint64_t)(memory_stub_mail - memory_stub);
++	intptr_t left = beside_function_named("sceKernelAvailableFlexibleMemorySize"), nothing = beside_function_named("getpid");
++	*refused = 0;
++	if (!left || !nothing) return -1;
++	for (int i = 0; i < 3; ++i) mail.block[i].hint = there + offsetof(struct memory_mail, block[i].size); /* where it answers */
++	*refused = ask_game(&mail, (uint64_t)left, (uint64_t)nothing);
++	return *refused || mail.block[0].got ? -1 : (int64_t)mail.block[0].size;
++}
++
++/* As ask_memory for the three blocks: 0, 3 or 9.  `*size` is what the first block got, 0 for nothing. */
++static int beside_memory(struct memory_mail *mail, uint64_t *size)
++{
++	char msg[0x100];
++	int refused;
++	uint64_t control = 0;
++	/* left by a try before that got no further than this: empty, and still ours */
++	bool have = peek(CTRL_ADDR, &control, 8) && !control && usable(CTRL_ADDR, CTRL_PAGE_SIZE);
++	int64_t left = beside_left(&refused);
++	if (refused) return refused;
++	g_from_heap = left < (int64_t)(SLOT_SIZE + BESIDE_SPARE);
++	*size = g_from_heap ? 2 * SLOT_SIZE : SLOT_SIZE;
++	snprintf(msg, sizeof(msg), "the game can spare %ld KB of its own: %s", (long)(left / 1024),
++	         g_from_heap ? "taking the menu's place from its heap" : "one menu slot from there");
++	LOG(msg);
++	mail->block[0].size = g_from_heap ? 0 : *size;
++	if (g_from_heap) mail->block[0].hint = 0;
++	if (have) mail->block[2].hint = mail->block[2].size = 0;
++	refused = ask_memory(mail);
++	if (refused) return refused;
++	if (have) mail->block[2].got = CTRL_ADDR;
++	if (!g_from_heap) return 0;
++
++	struct memory_mail heap = {0};
++	uint64_t get = rd64(GAME(GAME_MALLOC_SLOT));
++	intptr_t nothing = beside_function_named("getpid");
++	if (!get || get >> 47 || (get >= g_game_base && get < GAME(BESIDE_OTHERS)) || !nothing) {
++		LOG("stopped: the game's malloc was not found, menu not connected - restart the game");
++		return 3;
++	}
++	heap.block[0].hint = *size + 0x4000; /* malloc's only argument; the other two ask for next to nothing */
++	heap.block[1].hint = heap.block[2].hint = 16;
++	refused = ask_game(&heap, get, (uint64_t)nothing);
++	if (refused) return refused;
++	uint64_t at = heap.block[0].got ? (heap.block[0].got + 0x3fff) & ~0x3fffull : 0;
++	if (!at || at >> 47) {
++		LOG("stopped: the game's heap gave nothing, menu not connected - restart the game");
++		return 3;
++	}
++	snprintf(msg, sizeof(msg), "the heap gave 0x%lx, clearing it", at);
++	LOG(msg);
++	/* by the game itself, three times the same; so its pages are there as well */
++	struct memory_mail clear = {.third = *size};
++	uint64_t fill = rd64(GAME(GAME_MEMSET_SLOT));
++	for (int i = 0; i < 3; ++i) clear.block[i].hint = at;
++	refused = fill && !(fill >> 47) ? ask_game(&clear, fill, (uint64_t)nothing) : 3;
++	if (refused || clear.block[0].got != at) {
++		LOG("stopped: the heap's memory could not be cleared, menu not connected - restart the game");
++		return refused ? refused : 3;
++	}
++	LOG("opening it for code");
++	if (!beside_open(at, *size)) {
++		snprintf(msg, sizeof(msg), "stopped: the heap's memory at 0x%lx could not be opened for code (%s), menu not connected - restart the game", at, g_heap_step);
++		LOG(msg);
++		return 3;
++	}
++	g_heap_at = at;
++	g_heap_end = at + *size;
++	if (!usable(at, *size)) {
++		LOG("stopped: the heap's memory can not be written, menu not connected - restart the game");
++		return 3;
++	}
++	LOG("the heap's memory is ready");
++	mail->block[0].got = at;
++	return 0;
++}
+diff --git a/MaliceLoader/source/beside_watch.inc b/MaliceLoader/source/beside_watch.inc
+new file mode 100644
+index 0000000..4634803
+--- /dev/null
++++ b/MaliceLoader/source/beside_watch.inc
+@@ -0,0 +1,69 @@
++/*
++ * Beside VIModLoader the game closed right after all three hooks went in (2026-12-28).  So they go in one after the other,
++ * with a few seconds between them, and the log tells what was there last.
++ */
++#ifndef BESIDE_STAGE_MS
++#define BESIDE_STAGE_MS 4000
++#endif
++#define BESIDE_CODE_FILE "/data/malice/crash-code.bin"
++static const char *g_stage = "";
++static int64_t g_stage_at;
++static struct { uint32_t frame, hooks, open, intro, polys, icons, ui; } g_seen;
++
++static void watch_look(void)
++{
++	static const uint64_t at[6] = {MENU_SYM_g_frame, MENU_SYM_g_hookPos, MENU_SYM_g_open, MENU_SYM_g_introPlay, MENU_SYM_s_poly, MENU_SYM_s_icons};
++	uint32_t now[7];
++	for (int i = 0; i < 7; ++i)
++		if (!peek(i < 6 ? g_image + at[i] : CTRL_ADDR + 0x1014, &now[i], 4)) return; /* the game is gone: keep what was seen last */
++	memcpy(&g_seen, now, sizeof(g_seen));
++}
++static void watch_tell(const char *what)
++{
++	char msg[0x100];
++	snprintf(msg, sizeof(msg), "%s: %s, %.1f s in; frames %u, hooks %u, open %u, intro %u, artwork %u, icons %u, screen %u", what, g_stage,
++	         (double)(now_ms() - g_stage_at) / 1000, g_seen.frame, g_seen.hooks, g_seen.open, g_seen.intro, g_seen.polys, g_seen.icons, g_seen.ui);
++	LOG(msg);
++}
++static void watch_begin(const char *stage)
++{
++	g_stage = stage;
++	g_stage_at = now_ms();
++	watch_look();
++	watch_tell("now");
++}
++/* False: the game closed. */
++static bool watch_stage(const char *stage)
++{
++	watch_begin(stage);
++	while (now_ms() - g_stage_at < BESIDE_STAGE_MS) {
++		usleep(50000);
++		watch_look();
++		if (!game_alive()) {
++			watch_tell("the game closed");
++			return false;
++		}
++	}
++	watch_tell("fine");
++	return true;
++}
++
++/* The places of the game's code that VIModLoader's note of the crash named, to read what they do. */
++static void watch_code(void)
++{
++	static const uint32_t part[][2] = {{0x650000, 0x6000}, {0x5e08000, 0x3000}, {0x194f800, 0x800}, {0x315000, 0x1000}, {0x686d800, 0xc00}, {0x8a2a000, 0x600}, {0x83f3000, 0x800}, {0x83f7c00, 0x800}};
++	static uint8_t bytes[0x1000];
++	mkdir("/data/malice", 0777);
++	FILE *f = fopen(BESIDE_CODE_FILE, "wb");
++	if (!f) return;
++	for (unsigned i = 0; i < sizeof(part) / sizeof(part[0]); ++i) {
++		fwrite(part[i], 1, sizeof(part[i]), f);
++		for (uint32_t at = 0; at < part[i][1]; at += sizeof(bytes)) {
++			uint32_t n = part[i][1] - at < sizeof(bytes) ? part[i][1] - at : (uint32_t)sizeof(bytes);
++			memset(bytes, 0, sizeof(bytes));
++			(void)peek(GAME(part[i][0] + at), bytes, n);
++			fwrite(bytes, 1, n, f);
++		}
++	}
++	fclose(f);
++}
+diff --git a/MaliceLoader/source/main.c b/MaliceLoader/source/main.c
+index 559692a..39fe9bc 100644
+--- a/MaliceLoader/source/main.c
++++ b/MaliceLoader/source/main.c
+@@ -143,6 +143,11 @@ static bool dbg_connect(void)
+ 	sa.sin_port = htons(PS5DEBUG_PORT);
+ 	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+ 	int yes = 1; /* many small questions: never hold one back */
++#ifdef BESIDE
++	struct timeval patience = {20, 0}; /* no answer: say so instead of waiting for ever */
++	if (g_sock >= 0) setsockopt(g_sock, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof(patience));
++	if (g_sock >= 0) setsockopt(g_sock, SOL_SOCKET, SO_SNDTIMEO, &patience, sizeof(patience));
++#endif
+ 	if (g_sock >= 0) setsockopt(g_sock, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+ 	if (g_sock >= 0 && connect(g_sock, (struct sockaddr *)&sa, sizeof(sa)) == 0) return true;
+ 	if (g_sock >= 0) close(g_sock);
+@@ -206,9 +211,23 @@ static void dbg_read(int pid, uint64_t addr, void *buf, int len)
+ 	recv_all(buf, len);
+ }
+ 
++#ifdef BESIDE
++static uint64_t g_heap_at, g_heap_end; /* the part of the game's heap that is the menu's */
++static bool heap_write(uint64_t at, const void *data, uint32_t size);
++#endif
+ // 0x9630
+ static void dbg_write(int pid, uint64_t addr, const void *buf, int len)
+ {
++#ifdef BESIDE
++	if (addr >= g_heap_at && addr < g_heap_end) { /* not through ps5debug, see beside_memory.inc */
++		static bool told;
++		if (!heap_write(addr, buf, (uint32_t)len) && !told) {
++			told = true;
++			LOG("a write to the menu's place in the heap did not work");
++		}
++		return;
++	}
++#endif
+ 	struct cmd_proc_rw_packet wp = {pid, addr, len};
+ 	if (!send_cmd(CMD_PROC_WRITE, &wp, sizeof(wp))) return;
+ 	if (!recv_status_ok()) return;
+@@ -807,6 +826,11 @@ static void elf_place(const uint8_t *elf, uint64_t image, uint8_t *local)
+ /* Do NOT enlarge this: the game has only a few MB to spare.  2 * 0x190000 has worked at every start, 2 * 0x300000
+    was refused (2026-12-26), and so was a second block on top of the first: out of memory, seen in the crash dump. */
+ #define SLOT_SIZE 0x190000ull /* image, with the scratch area at the end */
++#ifdef BESIDE
++static bool g_from_heap; /* beside_memory.inc */
++static void watch_look(void), watch_tell(const char *what), watch_begin(const char *stage);
++static bool beside_open(uint64_t at, uint64_t size);
++#endif
+ #include "plugins.inc"
+ 
+ static void cfg_helper(uint64_t mail, uint64_t cars, uint64_t marks)
+@@ -848,6 +872,14 @@ static void cfg_helper(uint64_t mail, uint64_t cars, uint64_t marks)
+ 		state = 1;
+ 	for (unsigned tick = 0;; ++tick) {
+ 		usleep(250000);
++#ifdef BESIDE
++		watch_look();
++		if (!game_alive()) {
++			watch_tell("the game closed");
++			break;
++		}
++		if (tick == 20 || tick == 80) watch_tell("fine");
++#endif
+ 		if (!game_alive()) break;
+ 		flag_serve(&intro);
+ 		flag_serve(&skip);
+@@ -1111,6 +1143,10 @@ static bool right_game(void)
+ }
+ 
+ #include "memory.inc"
++#ifdef BESIDE
++#include "beside_memory.inc"
++#include "beside_watch.inc"
++#endif
+ 
+ // 0x8820
+ static bool g_radio_stopped;
+@@ -1228,7 +1264,12 @@ static int inject_menu(void)
+ 		mail.block[1].size = 0x4000;
+ 		mail.block[2].hint = CTRL_ADDR;
+ 		mail.block[2].size = CTRL_PAGE_SIZE;
++#ifdef BESIDE
++		bool shared = beside_vimod(next_script) || (next_script == GAME(BESIDE_REPLAY_HOOK) && beside_vimod(rd64(GAME(BESIDE_REPLAY_MAIL + 8))));
++		int refused = shared ? beside_memory(&mail, &reserve_size) : ask_memory(&mail);
++#else
+ 		int refused = ask_memory(&mail);
++#endif
+ 		if (refused) return refused;
+ 		image = reserve = mail.block[0].got;
+ 		if (!usable(reserve, reserve_size)) {
+@@ -1268,6 +1309,18 @@ static int inject_menu(void)
+ 	bool opened = false;
+ 	for (int tries = 0; tries < 5 && !opened; ++tries) {
+ 		if (tries) usleep(100000);
++#ifdef BESIDE
++		/* A menu that a former start put into the heap: its other slot is there too. */
++		if (old_image && (int64_t)(image + slot - g_game_base) > 0x7fff0000ll) {
++			g_from_heap = true;
++			g_heap_at = reserve;
++			g_heap_end = reserve + reserve_size;
++		}
++		if (g_from_heap) { /* at the start beside_memory opened it, and not in ps5debug's way */
++			opened = (!old_image || beside_open(image, slot)) && dbg_protect(PID, tramp, 0x4000);
++			continue;
++		}
++#endif
+ 		opened = dbg_protect(PID, image, (uint32_t)slot) && dbg_protect(PID, tramp, 0x4000);
+ 	}
+ 	if (!opened) {
+@@ -1319,6 +1372,18 @@ static int inject_menu(void)
+ 		usleep(800000);
+ 	}
+ 	dbg_write(PID, image, local, image_size);
++#ifdef BESIDE
++	if (g_from_heap) {
++		static uint8_t back[0x4000];
++		bool same = true;
++		for (uint32_t i = 0; i < image_size && same; i += sizeof(back)) same = peek(image + i, back, sizeof(back)) && !memcmp(back, local + i, sizeof(back));
++		LOG(same ? "the menu is in the heap" : "stopped: the menu did not arrive in the heap, menu not connected");
++		if (!same) {
++			free(local);
++			return old_image ? 7 : 3;
++		}
++	}
++#endif
+ 	free(local);
+ 	static const uint8_t blank[EXT_SIZE]; /* a slot may have been used before */
+ 	dbg_write(PID, ext, blank, sizeof(blank));
+@@ -1362,6 +1427,12 @@ static int inject_menu(void)
+ 	cb.orig_pad_cb = orig_pad;
+ 	cb.orig_acquire = next_acquire;
+ 	cb.hud = hud;
++#ifdef BESIDE
++	if (!old_image) { /* nothing is drawn until this is filled in, further down */
++		cb.hud = 0;
++		watch_code();
++	}
++#endif
+ 	cb.reserve = reserve;
+ 	cb.reserve_size = reserve_size;
+ 	cb.visual_magic = g_locked ? MALICE_VISUAL_LOCKED : visual_pages && !visual_failed ? MALICE_VISUAL_MAGIC : 0;
+@@ -1401,6 +1472,10 @@ static int inject_menu(void)
+ 	if (!old_image && rd64(GAME(GAME_ONACQUIRE_SLOT)) != next_acquire) LOG("warn: OnAcquire slot mismatch");
+ 	put64(GAME(GAME_ONACQUIRE_SLOT), image + MENU_SYM_acq_hook);
+ 
++#ifdef BESIDE
++	g_image = image;
++	if (!old_image && !watch_stage("controller and screen, nothing drawn yet")) return 11;
++#endif
+ 	/* Hook 3: the script threads' own function.  The slot is only turned once all behind it is there for certain. */
+ 	if (old_image) {
+ 		put64(tramp + 0x40, image + MENU_SYM_script_hook); /* the game already goes there */
+@@ -1418,6 +1493,11 @@ static int inject_menu(void)
+ 	g_ring = reserve_size == 2 * slot ? (image == reserve ? reserve + slot : reserve) : 0;
+ 	g_ring_rest = old_image ? 60 : 0;
+ #ifdef BESIDE
++	if (!old_image) {
++		if (!watch_stage("the scripts too, nothing drawn yet")) return 11;
++		put64(CTRL_ADDR + offsetof(struct control_init, hud), hud);
++		watch_begin("everything, it draws now");
++	}
+ 	notify("Malice Menu is ready.\nPress L3 + Square.");
+ #endif
+ 	close(g_sock);
+@@ -1467,6 +1547,9 @@ int main(void)
+ #ifdef BESIDE
+ 	/* It may be sent from a screen of the PS5 that covers the game, which stands still then.  Up to two minutes for
+ 	 * the player to go back to it; nothing has been changed by a try that ends with one of these three. */
++	struct stat old_log;
++	if (stat(LOG_PATH, &old_log) == 0 && old_log.st_size > 0x4000) rename(LOG_PATH, LOG_PATH ".old");
++	signal(SIGPIPE, SIG_IGN); /* ps5debug may hang up: that must not end this without a word */
+ 	notify("Malice Menu is loading.\nGo back to the game and stay in the world, not paused.");
+ 	int64_t begin = now_ms();
+ 	int result;
+diff --git a/MaliceLoader/source/memory.inc b/MaliceLoader/source/memory.inc
+index a9601f6..2f95b94 100644
+--- a/MaliceLoader/source/memory.inc
++++ b/MaliceLoader/source/memory.inc
+@@ -7,7 +7,7 @@
+  */
+ struct memory_mail {
+ 	uint64_t state; /* 0 not reached, 1 at work, 2 done */
+-	uint64_t go_on, mmap, mlock;
++	uint64_t go_on, mmap, mlock, third; /* third: the third argument, 0 stands for read and write */
+ 	struct {
+ 		uint64_t hint, size, got;
+ 	} block[3];
+@@ -50,7 +50,7 @@ static bool sure_write(const char *what, uint64_t at, const void *data, uint32_t
+ }
+ 
+ /* 0: all three are there.  9: the game did not come by, nothing was changed.  3: refused. */
+-static int ask_memory(struct memory_mail *mail)
++static int ask_game(struct memory_mail *mail, uint64_t give, uint64_t then)
+ {
+ 	uint8_t code[MEMORY_ROOM] = {0}, now[MEMORY_ROOM];
+ 	static const uint8_t zero[MEMORY_ROOM];
+@@ -60,8 +60,9 @@ static int ask_memory(struct memory_mail *mail)
+ 	for (unsigned i = 0; i < sizeof(memory_rooms) / sizeof(memory_rooms[0]) && !room; ++i)
+ 		if (peek(GAME(memory_rooms[i]), now, sizeof(now)) && !memcmp(now, zero, sizeof(now))) room = GAME(memory_rooms[i]);
+ 	mail->state = 0;
+-	mail->mmap = (uint64_t)resolve("BPE9s9vQQXo");
+-	mail->mlock = (uint64_t)resolve("mTBZfEal2Bw");
++	mail->mmap = give;
++	mail->mlock = then;
++	if (!mail->third) mail->third = 3;
+ 	if (!room || !mail->mmap || !mail->mlock || !peek(slot, &mail->go_on, 8) || !mail->go_on) {
+ 		char msg[128];
+ 		snprintf(msg, sizeof(msg), "stopped: cannot ask for memory (room 0x%lx, mmap 0x%lx, mlock 0x%lx), nothing was changed", room, mail->mmap, mail->mlock);
+@@ -103,3 +104,8 @@ static int ask_memory(struct memory_mail *mail)
+ 	}
+ 	return 0;
+ }
++
++static int ask_memory(struct memory_mail *mail)
++{
++	return ask_game(mail, (uint64_t)resolve("BPE9s9vQQXo"), (uint64_t)resolve("mTBZfEal2Bw"));
++}
+diff --git a/MaliceLoader/source/memory_stub.S b/MaliceLoader/source/memory_stub.S
+index 2560c1c..4a22699 100644
+--- a/MaliceLoader/source/memory_stub.S
++++ b/MaliceLoader/source/memory_stub.S
+@@ -25,7 +25,7 @@ memory_stub:
+ 	mov $3, %r12d
+ 1:	mov (%rbx), %rdi
+ 	mov 8(%rbx), %rsi
+-	mov $3, %edx                    /* read, write */
++	mov third(%rip), %rdx           /* 3: read, write */
+ 	mov $0x1002, %ecx               /* private, anonymous */
+ 	mov $-1, %r8
+ 	xor %r9d, %r9d
+@@ -56,6 +56,7 @@ state:	.quad 0
+ go_on:	.quad 0
+ fn_mmap: .quad 0
+ fn_mlock: .quad 0
++third:	.quad 0
+ blocks:	.fill 9, 8, 0
+ memory_stub_end:
+ 	.section .note.GNU-stack,"",@progbits
+diff --git a/MaliceLoader/source/plugins.inc b/MaliceLoader/source/plugins.inc
+index d3dfbc3..1be0679 100644
+--- a/MaliceLoader/source/plugins.inc
++++ b/MaliceLoader/source/plugins.inc
+@@ -121,7 +121,11 @@ static bool plugins_host(uint64_t mail)
+ 	elf_place(plugins_elf_start, at, local);
+ 	bool ok = game_alive() && dbg_connect();
+ 	if (ok) {
++#ifdef BESIDE
++		ok = g_from_heap ? beside_open(g_ring, SLOT_SIZE) : dbg_protect(PID, at, (uint32_t)(SLOT_SIZE - PLUGIN_PLACE));
++#else
+ 		ok = dbg_protect(PID, at, (uint32_t)(SLOT_SIZE - PLUGIN_PLACE));
++#endif
+ 		close(g_sock);
+ 		g_sock = -1;
+ 	}
+diff --git a/MaliceLoader/source/vimod_gamemem.h b/MaliceLoader/source/vimod_gamemem.h
+new file mode 100644
+index 0000000..0316e08
+--- /dev/null
++++ b/MaliceLoader/source/vimod_gamemem.h
+@@ -0,0 +1,258 @@
++#pragma once
++#include <ps5/kernel.h>
++#include <ps5/mdbg.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/types.h>
++#include <sys/sysctl.h>
++#include <sys/user.h>
++#include <unistd.h>
++
++#ifndef GAME_SYSCTL
++#define GAME_SYSCTL sysctl
++#endif
++#define GAME_PAGE 0x4000ull
++#define MEM_CHUNK 0x10000u
++#define PROT_RW 3
++#define PROT_X 4
++#define PROT_RWX 7
++
++static uint64_t g_own_authid;
++static uint8_t g_own_caps[16];
++static int g_own_known;
++
++static void mem_begin(void) {
++    const pid_t me = getpid();
++    g_own_authid = kernel_get_ucred_authid(me);
++    g_own_known = g_own_authid && !kernel_get_ucred_caps(me, g_own_caps);
++}
++static int mem_failed(void) {
++    const pid_t me = getpid();
++    if (g_own_known && kernel_get_ucred_authid(me) != g_own_authid) {
++        kernel_set_ucred_authid(me, g_own_authid);
++        kernel_set_ucred_caps(me, g_own_caps);
++    }
++    return -1;
++}
++
++static int mem_read(int pid, uint64_t addr, void* dst, size_t n) {
++    for (uint8_t* p = dst; n;) {
++        const size_t chunk = n > MEM_CHUNK ? MEM_CHUNK : n;
++        memset(p, 0, chunk);
++        if (mdbg_copyout(pid, (intptr_t)addr, p, chunk)) return mem_failed();
++        p += chunk, addr += chunk, n -= chunk;
++    }
++    return 0;
++}
++extern intptr_t KERNEL_ADDRESS_DMAP_BASE;
++
++#define PMAP_TOP 0x20
++#define PTE_NO_RUN (1ull << 63)
++#define PTE_RUN_ONLY (1ull << 58)
++#define PTE_WRITE 2ull
++#define PTE_USER 4ull
++#define PTE_FRAME 0xffffffffff000ull
++static int g_tables_of, g_proven;
++static void mem_new_game(void) { g_tables_of = g_proven = 0; }
++static uint64_t page_tables(int pid) {
++    static uint64_t tables;
++    if (g_tables_of == pid) return tables;
++    const intptr_t proc = kernel_get_proc(pid);
++    uint64_t space = 0;
++    if (!proc || kernel_copyout(proc + (intptr_t)KERNEL_OFFSET_PROC_P_VMSPACE, &space, 8) || !space ||
++        kernel_copyout((intptr_t)(space + (uint64_t)KERNEL_OFFSET_VMSPACE_VM_PMAP + PMAP_TOP), &tables, 8) || !tables) return 0;
++    g_tables_of = pid;
++    return tables;
++}
++static uint64_t g_page_marks;
++static uint64_t page_entry(int pid, uint64_t at, int* level, intptr_t* where) {
++    uint64_t e = 0;
++    g_page_marks = 0;
++    intptr_t table = (intptr_t)page_tables(pid);
++    if (!table) return 0;
++    for (*level = 3; *level >= 0; --*level) {
++        *where = table + (intptr_t)(at >> (12 + 9 * *level) & 511) * 8;
++        if (kernel_copyout(*where, &e, 8) || !(e & 1)) return 0;
++        g_page_marks |= e & (PTE_NO_RUN | PTE_RUN_ONLY);
++        if (*level == 0 || e & 0x80) return e;
++        table = KERNEL_ADDRESS_DMAP_BASE + (intptr_t)(e & PTE_FRAME);
++    }
++    return 0;
++}
++
++static int only_runs(int pid, uint64_t at) {
++    int level = 0;
++    intptr_t where = 0;
++    return page_entry(pid, at, &level, &where) && g_page_marks & PTE_RUN_ONLY;
++}
++
++static uint64_t frame_of(int pid, uint64_t at) {
++    int level = 0;
++    intptr_t where = 0;
++    const uint64_t e = page_entry(pid, at, &level, &where), size = 1ull << (12 + 9 * (e ? level : 0));
++    return e ? (e & PTE_FRAME & ~(size - 1)) + (at & (size - 1)) : 0;
++}
++
++#define OURS_MAX 16
++static int g_only_data, g_ours_count;
++static struct { uint64_t begin, end; } g_ours[OURS_MAX];
++static int is_ours(uint64_t page) {
++    for (int i = 0; i < g_ours_count; i++)
++        if (page >= g_ours[i].begin && page < g_ours[i].end) return 1;
++    return 0;
++}
++static int page_forbidden(int pid, uint64_t page) {
++    int level = 0;
++    intptr_t where = 0;
++    const uint64_t e = page_entry(pid, page, &level, &where);
++    if (!g_only_data && !(g_page_marks & PTE_RUN_ONLY)) return 0;
++    const int runs = !(g_page_marks & PTE_NO_RUN), written = (e & PTE_WRITE) != 0;
++    if (e && e & PTE_USER && !(g_page_marks & PTE_RUN_ONLY) && (!runs || written || is_ours(page))) return 0;
++    printf("pagina 0x%llx: %s, no la toco (0x%016llx, nivel %d)\n", (unsigned long long)page, !e ? "no esta" : e & PTE_USER ? "es codigo" : "es del sistema", (unsigned long long)e, level);
++    return 1;
++}
++
++int kernel_proc_getpaddr(pid_t pid, intptr_t addr, uint64_t* physical, uint64_t* left);
++#define CHECK_CHUNK 0x1000u
++
++#define SAME_TRIES 100
++static const char* same_chunk(int pid, uint64_t at, uint64_t physical, uint8_t* seen, uint8_t* real) {
++    for (int i = 0; i < SAME_TRIES; i++) {
++        if (mem_read(pid, at, seen, CHECK_CHUNK)) return "no se lee desde el juego";
++        if (kernel_copyout(KERNEL_ADDRESS_DMAP_BASE + (intptr_t)physical, real, CHECK_CHUNK)) return "no se lee la fisica";
++        if (!memcmp(seen, real, CHECK_CHUNK)) return 0;
++    }
++    return "no coincide";
++}
++
++static uint64_t physical_page(int pid, uint64_t page) {
++    static uint8_t seen[CHECK_CHUNK], real[CHECK_CHUNK];
++    uint64_t first = 0;
++    int blank = 1;
++    for (uint64_t at = 0; at < GAME_PAGE; at += CHECK_CHUNK)
++        if (page_forbidden(pid, page + at)) return 0;
++    for (uint64_t at = 0; at < GAME_PAGE; at += CHECK_CHUNK) {
++        const uint64_t physical = frame_of(pid, page + at);
++        uint64_t theirs = 0, left = 0;
++        const char* wrong = 0;
++        if (!physical) wrong = "no esta en el mapa";
++        else if (at ? physical != first + at : physical % GAME_PAGE) wrong = "no va seguida";
++        else if (g_proven != pid && (kernel_proc_getpaddr(pid, (intptr_t)(page + at), &theirs, &left) || theirs != physical)) wrong = "el SDK dice otra";
++        else wrong = same_chunk(pid, page + at, physical, seen, real);
++        if (wrong) {
++            printf("pagina 0x%llx: %s (fisica 0x%llx)\n", (unsigned long long)(page + at), wrong, (unsigned long long)physical);
++            return 0;
++        }
++        if (!at) first = physical;
++        for (size_t i = 0; blank && i < sizeof seen; i++) blank = !seen[i];
++    }
++    if (!blank) g_proven = pid;
++    else if (g_proven != pid) { printf("pagina 0x%llx: vacia, no se puede comprobar\n", (unsigned long long)page); return 0; }
++    return first;
++}
++
++#define NO_EXECUTE 0x80u
++static int page_set_execute(int pid, uint64_t at, uint64_t size, int allowed) {
++    const uint64_t first = at;
++    for (const uint64_t end = at + size; at < end;) {
++        int level = 0;
++        intptr_t where = 0;
++        const uint64_t e = page_entry(pid, at, &level, &where), whole = 1ull << (12 + 9 * (e ? level : 0));
++        if (!e || g_proven != pid) {
++            printf("0x%llx: su entrada no cuadra, no la toco\n", (unsigned long long)at);
++            return -1;
++        }
++        const uint8_t before = (uint8_t)(e >> 56), after = allowed ? before & (uint8_t)~NO_EXECUTE : before | NO_EXECUTE;
++        if (after != before && kernel_copyin(&after, where + 7, 1)) return -1;
++        at += whole - (at & (whole - 1));
++    }
++    if (allowed && g_ours_count < OURS_MAX) g_ours[g_ours_count].begin = first, g_ours[g_ours_count++].end = first + size;
++    return 0;
++}
++static int mem_write(int pid, uint64_t addr, const void* src, size_t n) {
++    for (const uint8_t* p = src; n;) {
++        const uint64_t page = addr & ~(GAME_PAGE - 1), inside = addr - page, physical = physical_page(pid, page);
++        const size_t chunk = n > GAME_PAGE - inside ? GAME_PAGE - inside : n;
++        for (size_t at = 0; physical && at < chunk; at += CHECK_CHUNK)
++            if (kernel_copyin(p + at, KERNEL_ADDRESS_DMAP_BASE + (intptr_t)(physical + inside + at), chunk - at > CHECK_CHUNK ? CHECK_CHUNK : chunk - at)) return -1;
++        if (!physical) return -1;
++        p += chunk, addr += chunk, n -= chunk;
++    }
++    return 0;
++}
++
++struct Region { uint64_t begin, end; int protection; };
++
++static struct Region* mem_map(int pid, size_t* count) {
++    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_VMMAP, pid};
++    const size_t head = offsetof(struct kinfo_vmentry, kve_path);
++    size_t n = 0, got = 0;
++    *count = 0;
++    if (GAME_SYSCTL(mib, 4, 0, &n, 0, 0) || !n) return 0;
++    n += n / 4 + 8192;
++    uint8_t* const raw = malloc(n);
++    struct Region* const out = raw ? malloc((n / head + 1) * sizeof *out) : 0;
++    if (!out || GAME_SYSCTL(mib, 4, raw, &n, 0, 0)) { free(raw), free(out); return 0; }
++    for (size_t at = 0; at + head <= n;) {
++        struct kinfo_vmentry e;
++        memcpy(&e, raw + at, head);
++        if (e.kve_structsize < (int)head) break;
++        out[got++] = (struct Region){e.kve_start, e.kve_end, e.kve_protection};
++        at += (size_t)e.kve_structsize;
++    }
++    free(raw);
++    *count = got;
++    return out;
++}
++
++static int map_protection(const struct Region* m, size_t count, uint64_t begin, uint64_t end) {
++    int common = PROT_RWX;
++    for (size_t i = 0; i < count && begin < end; i++) {
++        if (m[i].end <= begin) continue;
++        if (m[i].begin > begin) return -1;
++        common &= m[i].protection;
++        begin = m[i].end;
++    }
++    return begin < end ? -1 : common;
++}
++
++static uint64_t map_hole(const struct Region* m, size_t count, uint64_t from, uint64_t limit, uint64_t size) {
++    uint64_t at = (from + GAME_PAGE - 1) & ~(GAME_PAGE - 1);
++    for (size_t i = 0; i < count; i++) {
++        if (m[i].end <= at) continue;
++        if (m[i].begin >= at && m[i].begin - at >= size) break;
++        at = (m[i].end + GAME_PAGE - 1) & ~(GAME_PAGE - 1);
++    }
++    return at < limit && limit - at >= size ? at : 0;
++}
++
++static int map_add_execute(int pid, const struct Region* m, size_t count, uint64_t at, uint64_t size) {
++    for (size_t i = 0; i < count; i++) {
++        if (m[i].end <= at || m[i].begin >= at + size) continue;
++        const intptr_t inside = (intptr_t)(m[i].begin > at ? m[i].begin : at);
++        const int before = kernel_get_vmem_protection(pid, inside, 1);
++        if (before < 0) return -1;
++        if (before & PROT_X) continue;
++        if (kernel_set_vmem_protection(pid, inside, 1, before | PROT_X)) return -1;
++        printf("permisos en 0x%llx: 0x%x -> 0x%x\n", (unsigned long long)inside, (unsigned)before, (unsigned)(before | PROT_X));
++    }
++    return 0;
++}
++
++static int mem_make_executable(int pid, uint64_t at, uint64_t size) {
++    for (int attempt = 0; attempt < 20; attempt++) {
++        size_t n = 0;
++        struct Region* m = mem_map(pid, &n);
++        const int put = m ? map_add_execute(pid, m, n, at, size) : -1;
++        free(m);
++        m = put ? 0 : mem_map(pid, &n);
++        const int now = m ? map_protection(m, n, at, at + size) : -1;
++        free(m);
++        if (now == PROT_RWX) return 0;
++        usleep(5000);
++    }
++    return -1;
++}
+diff --git a/tests/fake_menu.c b/tests/fake_menu.c
+index 041c08a..1ffc17a 100644
+--- a/tests/fake_menu.c
++++ b/tests/fake_menu.c
+@@ -3,6 +3,7 @@
+ #define KEEP __attribute__((used, visibility("default")))
+ KEEP uint64_t g_orig, g_args, g_game_base, g_fnGettimeofday, g_fnUtcToLocal, g_acq_orig, g_fnSound[8];
+ KEEP uint8_t g_cfg[0x20000], g_cars[0x20000], g_marks[0x20000], g_wear[0x20000], g_own[0x20000], g_radio[0x10000], g_replay[0x10000], g_plugins[0x10000];
++KEEP int32_t g_frame, g_hookPos, g_open, g_introPlay, s_poly, s_icons;
+ KEEP int32_t g_introOn, g_skipLogos;
+ KEEP uint64_t g_count[3];
+ KEEP int pad_hook(int h, void *p) { g_count[0]++; return ((int (*)(int, void *))g_orig)(h, p); }
+diff --git a/tests/host/ps5/kernel.h b/tests/host/ps5/kernel.h
+index 9b07de1..ada2c0a 100644
+--- a/tests/host/ps5/kernel.h
++++ b/tests/host/ps5/kernel.h
+@@ -3,4 +3,5 @@
+ #include <sys/types.h>
+ intptr_t kernel_dynlib_resolve(pid_t, uint32_t, const char *);
+ int kernel_dynlib_handle(pid_t, const char *, uint32_t *);
++intptr_t kernel_dynlib_dlsym(pid_t, uint32_t, const char *);
+ intptr_t kernel_dynlib_mapbase_addr(pid_t, uint32_t);
+diff --git a/tests/run.sh b/tests/run.sh
+index 8a90095..c538c28 100755
+--- a/tests/run.sh
++++ b/tests/run.sh
+@@ -5,9 +5,9 @@ cd "$(dirname "$0")"
+ mkdir -p build
+ clang-18 -target x86_64-pc-freebsd12-elf -ffreestanding -nostdlib -fPIC -O1 -c fake_menu.c -o build/fake_menu.o
+ ld.lld-18 -shared -Bsymbolic --pack-dyn-relocs=relr -z max-page-size=0x4000 --build-id=none -e menu_entry -o build/fake_menu.elf build/fake_menu.o
+-syms="g_orig g_args g_game_base g_fnGettimeofday g_fnUtcToLocal g_acq_orig pad_hook acq_hook script_hook g_cfg g_cars g_introOn g_skipLogos g_fnSound g_marks g_wear g_own g_radio g_replay g_plugins g_count"
++syms="g_orig g_args g_game_base g_fnGettimeofday g_fnUtcToLocal g_acq_orig pad_hook acq_hook script_hook g_cfg g_cars g_introOn g_skipLogos g_fnSound g_marks g_wear g_own g_radio g_replay g_plugins g_count g_frame g_hookPos g_open g_introPlay s_poly s_icons"
+ for s in $syms; do echo "#define MENU_SYM_$s 0x$(llvm-nm-18 build/fake_menu.elf | awk -v s=$s '$3 == s { print $1 }')ul"; done > build/menu_syms.h
+-clang-18 -std=gnu17 -g -O1 -Wall -Wno-unused-function -Ihost -Ibuild -I../MaliceMenu/src -I../MalicePlugins/src -DBESIDE -DBESIDE_WAIT_MS=6000 -DBESIDE_SETTLE_MS=500 \
++clang-18 -std=gnu17 -g -O1 -Wall -Wno-unused-function -Ihost -Ibuild -I../MaliceMenu/src -I../MalicePlugins/src -DBESIDE -DBESIDE_WAIT_MS=6000 -DBESIDE_SETTLE_MS=500 -DBESIDE_STAGE_MS=300 \
+ 	-DMENU_ELF='"build/fake_menu.elf"' -DPLUGINS_ELF='"../MalicePlugins/plugins.elf"' \
+ 	test_beside.c ../MaliceLoader/source/radio.c ../MaliceLoader/source/menu_blob.S ../MaliceLoader/source/memory_stub.S -lpthread -lm -o build/test_beside
+ clang-18 -std=gnu17 -g -O1 -Wall -I../MaliceMenu/src test_replay_list.c ../MaliceMenu/src/mission.c ../MaliceMenu/src/tables/missions.c \
+diff --git a/tests/test_beside.c b/tests/test_beside.c
+index 79eb391..763133e 100644
+--- a/tests/test_beside.c
++++ b/tests/test_beside.c
+@@ -13,6 +13,9 @@
+ #include <string.h>
+ #include <sys/mman.h>
+ #include <sys/wait.h>
++static bool heap_write(uint64_t at, const void *data, uint32_t size);
++static bool heap_opens(uint64_t at, uint64_t size);
++#define BESIDE_HEAP_OPEN heap_opens
+ #define main loader_main
+ #include "../MaliceLoader/source/main.c"
+ #undef main
+@@ -21,7 +24,7 @@
+ static uint8_t *B;
+ static volatile int g_closed, g_paused, g_held;
+ static const char *g_title = "PPSA38500";
+-static volatile uint64_t c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay;
++static volatile uint64_t c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay, c_vimod;
+ static char g_told[4096];
+ static uint8_t *g_before;
+ 
+@@ -31,7 +34,9 @@ static void real_script(void *t, int f) { assert(t == (void *)0x1234 && f == 7);
+ static int (*g_pad_next)(int, void *);
+ static int leonida_pad(int h, void *p) { c_leonida_pad++; return g_pad_next(h, p); }
+ static void olm_acquire(void *o) { real_acquire(o); c_olm++; }
+-static void replay_script(void *t, int f) { c_replay++; real_script(t, f); }
++static void (*g_replay_next)(void *, int) = real_script;
++static void replay_script(void *t, int f) { c_replay++; g_replay_next(t, f); }
++static void vimod_script(void *t, int f) { c_vimod++; real_script(t, f); }
+ 
+ static void jump(uint32_t at, void *to) { uint8_t c[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0}; memcpy(c + 2, &to, 8); memcpy(B + at, c, 12); }
+ static void slot(uint32_t at, uint64_t v) { __atomic_store_n((uint64_t *)(B + at), v, __ATOMIC_SEQ_CST); }
+@@ -58,9 +63,16 @@ static bool there(uint64_t at, size_t n)
+ }
+ int mdbg_copyout(pid_t pid, intptr_t at, void *out, size_t n) { (void)pid; if (!there((uint64_t)at, n)) return -1; memcpy(out, (void *)at, n); return 0; }
+ int mdbg_copyin(pid_t pid, const void *from, intptr_t at, size_t n) { (void)pid; if (!there((uint64_t)at, n)) return -1; memcpy((void *)at, from, n); return 0; }
+-static void *game_mmap(void *hint, size_t n, int prot, int flags, int fd, long off) { (void)flags, (void)fd, (void)off; return mmap(hint, n, prot, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); }
++static uint64_t g_left = 1ull << 30; /* what the game's mmap can still give */
++static int g_opened, g_no_heap;
++static void *game_mmap(void *hint, size_t n, int prot, int flags, int fd, long off) { (void)flags, (void)fd, (void)off; if (!n || n > g_left) return MAP_FAILED; g_left -= n; return mmap(hint, n, prot, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); }
+ static int game_mlock(const void *a, size_t n) { (void)a, (void)n; return 0; }
+ intptr_t kernel_dynlib_resolve(pid_t pid, uint32_t h, const char *nid) { (void)pid, (void)h; return !strcmp(nid, "BPE9s9vQQXo") ? (intptr_t)game_mmap : !strcmp(nid, "mTBZfEal2Bw") ? (intptr_t)game_mlock : 0x1000; }
++static int game_left(uint64_t *out) { *out = g_left; return 0; }
++static void *game_malloc(size_t n) { if (g_no_heap) return 0; uint8_t *p = mmap((void *)0x3040000000, n + 0x8000, 3, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); memset(p, 0xcc, n + 0x8000); return p + 0x1230; }
++static bool heap_write(uint64_t at, const void *data, uint32_t size) { assert(g_opened && there(at, size)); if (size == 8) __atomic_store_n((uint64_t *)at, *(const uint64_t *)data, __ATOMIC_SEQ_CST); else memcpy((void *)at, data, size); return true; }
++static bool heap_opens(uint64_t at, uint64_t size) { g_opened++; for (uint64_t i = 0; i < size; i += 8) assert(!*(uint64_t *)(at + i)); return mprotect((void *)at, size, 7) == 0; }
++intptr_t kernel_dynlib_dlsym(pid_t pid, uint32_t h, const char *name) { (void)pid, (void)h; return !strcmp(name, "getpid") ? (intptr_t)getpid : !strcmp(name, "sceKernelAvailableFlexibleMemorySize") ? (intptr_t)game_left : 0; }
+ int kernel_dynlib_handle(pid_t pid, const char *n, uint32_t *h) { (void)pid, (void)n; *h = 3; return 0; }
+ intptr_t kernel_dynlib_mapbase_addr(pid_t pid, uint32_t h) { (void)pid, (void)h; return (intptr_t)B; }
+ int radio_stub;
+@@ -78,6 +90,7 @@ static void *serve(void *arg)
+ 			take(s, &pid, 4); assert(write(s, &ok, 4) == 4 && write(s, &one, 4) == 4 && write(s, &e, sizeof(e)) == sizeof(e));
+ 		} else if (h.cmd == CMD_PROC_WRITE) {
+ 			struct cmd_proc_rw_packet r; take(s, &r, sizeof(r));
++			assert(r.address < 0x3040000000 || r.address >= 0x3041000000); /* the heap: never by ps5debug */
+ 			assert(there(r.address, r.length)); /* a write to nowhere would end the game */
+ 			assert(write(s, &ok, 4) == 4);
+ 			uint8_t *d = malloc(r.length); take(s, d, r.length);
+@@ -154,6 +167,14 @@ static void mission_replay(void)
+ 	slot(0xe6e2b00, 0x3159414c5045524dull); slot(0xe6e2b08, (uint64_t)B + GAME_SCRIPT_ORIG); memset(B + 0xe6e2b10, 0x5a, 0x1b0);
+ 	jump(0x8ecb880, replay_script); slot(GAME_SCRIPT_SLOT, (uint64_t)B + 0x8ecb880);
+ }
++static uint64_t vimod(int broken) /* before Mission Replay */
++{
++	uint8_t *m = mmap((void *)0x102b6a4000, 0x200000, 7, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++	uint8_t c[12] = {0x48, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xe0}; void *f = vimod_script; memcpy(c + 2, &f, 8); memcpy(m + 0x91240, c, 12);
++	*(uint32_t *)m = 0x54534856; *(uint64_t *)(m + 424) = 0x91240; *(uint64_t *)(m + 432) = (uint64_t)B + GAME_SCRIPT_ORIG + (broken ? 8 : 0);
++	slot(GAME_SCRIPT_SLOT, (uint64_t)m + 0x91240);
++	return (uint64_t)m + 0x91240;
++}
+ static void other_menu(void)
+ {
+ 	uint8_t *m = mmap(B + 0xf400000, 0x4000, 7, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+@@ -162,7 +183,7 @@ static void other_menu(void)
+ }
+ 
+ static void *closes(void *a) { (void)a; for (int i = 0; i < 400 && !strstr(g_told, "is ready"); ++i) usleep(50000); usleep(1500000); g_closed = 1; return 0; }
+-enum { LEONIDA = 1, REPLAY = 2, MENU = 4, OTHER_GAME = 8, UNKNOWN_SCRIPT = 16, OTHER_VERSION = 32, NO_WORLD = 64, PAUSED = 128, TAKEN = 256, TITLE_EU = 512, COVERED = 1024, HELD_TIME = 2048, LATE = 4096 };
++enum { LEONIDA = 1, REPLAY = 2, MENU = 4, OTHER_GAME = 8, UNKNOWN_SCRIPT = 16, OTHER_VERSION = 32, NO_WORLD = 64, PAUSED = 128, TAKEN = 256, TITLE_EU = 512, COVERED = 1024, HELD_TIME = 2048, LATE = 4096, VIMOD = 8192, BROKEN = 16384, SMALL = 32768, MIDDLE = 65536, AGAIN = 131072, NO_HEAP = 262144 };
+ static uint64_t g_hud_was;
+ static void *comes_back(void *a) { (void)a; usleep(3500000); if (g_hud_was) slot(GAME_HUD_LIST, g_hud_was); g_paused = 0; return 0; }
+ static int g_listen;
+@@ -172,7 +193,14 @@ static int one(int with, int want)
+ 	pthread_t t;
+ 	build();
+ 	if (with & LEONIDA) leonida();
++	uint64_t mods = with & VIMOD ? vimod(with & BROKEN) : 0;
++	if (mods) slot(GAME_MALLOC_SLOT, (uint64_t)game_malloc), slot(GAME_MEMSET_SLOT, (uint64_t)memset);
++	if (with & SMALL) g_left = 0x100000;
++	if (with & MIDDLE) g_left = 0x2a0000;
++	g_no_heap = !!(with & NO_HEAP);
++	if (with & AGAIN) assert(mmap((void *)CTRL_ADDR, CTRL_PAGE_SIZE, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == (void *)CTRL_ADDR);
+ 	if (with & REPLAY) mission_replay();
++	if (mods && with & REPLAY) { slot(0xe6e2b08, mods); g_replay_next = (void (*)(void *, int))mods; }
+ 	if (with & MENU) other_menu();
+ 	if (with & OTHER_GAME) g_title = "PPSA99999";
+ 	if (with & TITLE_EU) g_title = "PPSA01547";
+@@ -203,13 +231,14 @@ static int one(int with, int want)
+ 		++changed;
+ 	}
+ 	assert(changed == (want ? 0 : 3));
+-	uint64_t was[6] = {c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay};
++	uint64_t was[7] = {c_pad, c_acquire, c_script, c_leonida_pad, c_olm, c_replay, c_vimod};
+ 	usleep(200000);
+ 	if (!(with & PAUSED)) {
+ 		assert(c_pad > was[0] && c_acquire > was[1] && c_script > was[2]);
+ 		assert(!(with & LEONIDA) || c_leonida_pad > was[3]);
+ 		assert(!(with & MENU) || c_olm > was[4]);
+ 		assert(!(with & REPLAY) || c_replay > was[5]);
++		assert(!(with & VIMOD) || c_vimod > was[6]);
+ 	}
+ 	if (!want) {
+ 		uint64_t *n = (uint64_t *)(g_image + MENU_SYM_g_count), a[3] = {n[0], n[1], n[2]};
+@@ -217,6 +246,9 @@ static int one(int with, int want)
+ 		usleep(200000);
+ 		assert(n[0] > a[0] && n[1] > a[1] && n[2] > a[2]);
+ 		assert(*(uint32_t *)(CTRL_ADDR + 0x10c) == MALICE_VISUAL_LOCKED);
++		assert(g_from_heap == !!(with & SMALL) && !!g_opened == g_from_heap);
++		assert(!g_from_heap || (g_image >= 0x3040000000 && g_image < 0x3041000000));
++		assert(!(with & MIDDLE) || (*(uint64_t *)(CTRL_ADDR + 0x118) == SLOT_SIZE && g_left >= 0x100000 - 0x8000));
+ 	} else
+ 		assert(strstr(g_told, "could not be loaded"));
+ 	return 0;
+@@ -229,7 +261,11 @@ int main(void)
+ 	    {"Leonida, Mission Replay and its menu", LEONIDA | REPLAY | MENU, 0},
+ 	    {"another game", OTHER_GAME, 1}, {"an unknown mod on the scripts", LEONIDA | UNKNOWN_SCRIPT, 10}, {"another version", OTHER_VERSION, 10},
+ 	    {"not in the world", LEONIDA | NO_WORLD, 6}, {"covered at first", LEONIDA | COVERED, 0}, {"the time of day is held", LEONIDA | HELD_TIME, 0}, {"in the world later", LEONIDA | LATE, 0},
+-	    {"paused all the time", LEONIDA | PAUSED, 9}, {"its place is taken", LEONIDA | TAKEN, 3}};
++	    {"paused all the time", LEONIDA | PAUSED, 9}, {"its place is taken", LEONIDA | TAKEN, 3},
++	    {"VIModLoader", VIMOD, 0}, {"Leonida and VIModLoader", LEONIDA | VIMOD, 0}, {"all: Leonida, VIModLoader, Replay, menu", LEONIDA | VIMOD | REPLAY | MENU, 0},
++	    {"all, little memory left", LEONIDA | VIMOD | REPLAY | MENU | SMALL, 0}, {"the same after a try that failed", LEONIDA | VIMOD | REPLAY | MENU | SMALL | AGAIN, 0},
++	    {"all, room for one slot", LEONIDA | VIMOD | REPLAY | MENU | MIDDLE, 0}, {"no memory at all", LEONIDA | VIMOD | REPLAY | SMALL | NO_HEAP, 3},
++	    {"VIModLoader in front of something else", LEONIDA | VIMOD | BROKEN, 10}, {"the same behind Mission Replay", LEONIDA | VIMOD | REPLAY | BROKEN, 10}};
+ 	int yes = 1, bad = 0;
+ 	struct sockaddr_in sa = {.sin_family = AF_INET, .sin_port = htons(PS5DEBUG_PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+ 	g_listen = socket(AF_INET, SOCK_STREAM, 0);
