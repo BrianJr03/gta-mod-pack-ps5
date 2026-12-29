@@ -1,8 +1,23 @@
+# GTA Mod Pack
+
+**Five GTA VI mods for a jailbroken PS5, started in the right order by one file: [`gta-mod-pack.elf`](gta-mod-pack.elf).**
+For PPSA38500 01.003.001 on firmware 14.42.
+
+## Mods included
+
+| Mod | What it adds | Open it with | Made by |
+|---|---|---|---|
+| **Leonida Enhanced** * | Higher frame rate, weather and rain fixes, own-music radio, camera and picture options | the **LEONIDA** tab in the game's settings | [lowbit](https://github.com/lowbit/leonida-enhanced-edition) |
+| **VIModLoader** | Loads mods such as **Kerosene** | Kerosene: **R1 + D-pad left** | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
+| **GTA Replay** | Plays finished story missions again | **L1 + R3** | BrianJr03, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
+| **GTA Shortcuts** | Shows every mod's buttons on the weapon wheel | hold **L1** | BrianJr03, with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+
+\* The pack starts Leonida Enhanced and ps5debug-NG from Payload Manager's list, so both have to be there. The other four are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
+
 > Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and has no licence, so this is **not for sharing** and this repository stays private.
 
-# GTA Mod Pack (private)
-
-One file, `gta-mod-pack.elf`, that starts Leonida Enhanced, VIModLoader, GTA Replay, Malice Menu and GTA Shortcuts in the right order. For PPSA38500 01.003.001 on firmware 14.42.
+## Status
 
 The first single file (commit 0b07fcd, without GTA Shortcuts) worked on a PS5 on 2026-12-28. This one has the same VIModLoader and Malice, byte for byte, GTA Replay 15, which only differs from Mission Replay 14 in its name, and GTA Shortcuts 1.1.1 as the last to go in. **GTA Shortcuts and this file have not been on a PS5 yet.**
 
@@ -22,13 +37,6 @@ GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts.
 3. Wait for "Open GTA VI now and load your save".
 4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds. You can play from then on.
 5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
-
-| Menu | Buttons |
-|---|---|
-| Kerosene (VIModLoader) | R1 + D-pad left |
-| GTA Replay | L1 + R3 |
-| Malice | L3 + Square |
-| GTA Shortcuts, a note with all of these | hold L1 |
 
 ## If it stops
 
