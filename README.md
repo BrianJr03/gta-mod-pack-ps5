@@ -10,7 +10,7 @@ The four ran together on a PS5 on 2026-12-28, started from a computer with `tool
 
 1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
 2. In its Autoload tab, take out VIModLoader, Mission Replay and Malice. Leonida may stay.
-3. Download `gta6-all-together.elf` from [Releases](../../releases) and add it to Payload Manager.
+3. Download [`gta6-all-together.elf`](gta6-all-together.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. Kerosene is the one that was tested in this set.
 
 ## Each time
