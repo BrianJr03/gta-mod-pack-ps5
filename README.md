@@ -15,7 +15,9 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 \* The pack starts Leonida Enhanced and ps5debug-NG from Payload Manager's list, so both have to be there. The other four are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
 
-> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and has no licence, so this is **not for sharing** and this repository stays private.
+> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open licence, so ask Bryce4643 before you share it or build on it. The licences of all parts are in [LICENSES.md](LICENSES.md).
+
+> For your own console and your own copy of the game, in single player. Back up your saves first.
 
 ## Status
 
@@ -106,6 +108,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the four builds in it |
 | `source/` | how they differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. GTA Replay: `mission-replay-16.patch` on version 12 of Mission Replay. GTA Shortcuts (GPL-3.0): its whole source. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
+| `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
 | `docs/` | what we learned about the game on this console |
 
 Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA Mod Pack.elf` here. It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
