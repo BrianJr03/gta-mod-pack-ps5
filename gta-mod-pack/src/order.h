@@ -6,6 +6,7 @@ enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, SLIDERS_PAGE = 9897, VIMOD
 enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE, ELF_SHORTCUTS, ELF_SLIDERS };
 /* The answer's body, 0-terminated, in a buffer that the next call uses again; NULL when it is not a 200. */
 const char *web(int port, int post, const char *path);
+const char *web_into(char *out, size_t cap, int seconds, int port, int post, const char *path); /* for the page's thread */
 int port_open(int port);
 int start_elf(int which); /* 0: handed to the ELF loader */
 int game_open(void);
@@ -24,7 +25,17 @@ enum { S_OFF, S_NEXT, S_STARTING, S_RUNS, S_FAILED, S_STAYS };
 void mod_is(int mod, int state); /* for the page */
 /* PART: some did not load.  REFUSED: nothing was started.  LEFT: mods run since before.  CLOSED: the game was closed. */
 enum { DONE, PART, REFUSED, LEFT, CLOSED };
-int run_order(const int *on); /* on[MODS]; ps5debug-NG follows Malice */
+/* A mod that somebody added.  `mod`: its number in the order, above M_GAME. */
+typedef struct { int mod, index; char slot[128], file[128], name[64]; } Extra;
+/* on[MODS]; ps5debug-NG follows Malice.  `order`: all of them with M_GAME, which means "the save is loaded", then -1.
+ * M_MALICE has to come after M_GAME.  `extra`: the added ones that are on. */
+int run_order(const int *on, const int *order, const Extra *extra, int extras);
+
+typedef struct { char slot[128], file[128], name[64], author[64], version[32]; } Listed;
+int read_payloads(const char *json, Listed *out, int cap); /* all of Payload Manager's list */
+/* The place in the list of an added one: the same slot, or else the newest file of that name.  -1: not there. */
+int find_listed(const Listed *all, int n, const char *slot, const char *file);
+int is_ours(const char *file); /* the pack itself, or one that it starts anyway */
 
 /* for the test */
 int pick_payload(const char *json, const char *word, char *slot, size_t slot_cap, char *name, size_t name_cap);

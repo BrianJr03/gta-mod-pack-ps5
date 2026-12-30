@@ -3,7 +3,9 @@
 #define PANEL_H
 #include <stddef.h>
 #include <time.h>
-#define VERSION "3.20"
+#ifndef VERSION
+#define VERSION "3.23"
+#endif
 #ifndef LOG_DIR
 #define LOG_DIR "/data/gta-mod-pack"
 #endif

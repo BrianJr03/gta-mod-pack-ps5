@@ -1,6 +1,7 @@
 /* The console's side of order.c, and the start of it all.  The page is panel.c's. */
 #include "order.h"
 #include "panel.h"
+#include "update.h"
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <netinet/in.h>
@@ -113,14 +114,18 @@ int port_open(int port)
 const char *web(int port, int post, const char *path)
 {
 	static char answer[0x100000];
+	return web_into(answer, sizeof(answer), port == MANAGER ? 60 : 5, port, post, path);
+}
+const char *web_into(char *answer, size_t cap, int seconds, int port, int post, const char *path)
+{
 	char ask[2048];
-	int s = join(port, port == MANAGER ? 60 : 5), n = snprintf(ask, sizeof(ask),
+	int s = join(port, seconds), n = snprintf(ask, sizeof(ask),
 	    "%s %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\nX-PLDMGR-Request: 1\r\nX-Mission-Replay: 1\r\nX-Body-Sliders: 1\r\n" PANEL_MARK "\r\n%s\r\n",
 	    post ? "POST" : "GET", path, port, post ? "Content-Type: application/octet-stream\r\nContent-Length: 0\r\n" : "");
 	if (s < 0) return NULL;
 	size_t have = 0;
 	if (n > 0 && n < (int)sizeof(ask) && !send_all(s, ask, (size_t)n))
-		for (ssize_t k; have + 1 < sizeof(answer) && (k = read(s, answer + have, sizeof(answer) - 1 - have)) > 0;) have += (size_t)k;
+		for (ssize_t k; have + 1 < cap && (k = read(s, answer + have, cap - 1 - have)) > 0;) have += (size_t)k;
 	close(s);
 	answer[have] = 0;
 	char *body = strstr(answer, "\r\n\r\n");
@@ -145,18 +150,35 @@ const char *web(int port, int post, const char *path)
 	return body;
 }
 
-int start_elf(int which)
+static int to_loader(const uint8_t *data, size_t n)
 {
-	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}, {elf_shortcuts, elf_shortcuts_end}, {elf_sliders, elf_sliders_end}};
-	if (which == ELF_MALICE && stat(MALICE_LOG, &g_malice_log)) memset(&g_malice_log, 0, sizeof(g_malice_log));
 	int s = -1;
 	for (int i = 0; i < 20 && s < 0; ++i) { /* right after another start it may be busy */
 		if (i) usleep(250000);
 		s = join(ELF_LOADER, 30);
 	}
 	if (s < 0) return -1;
-	int bad = send_all(s, part[which][0], (size_t)(part[which][1] - part[which][0]));
+	int bad = send_all(s, data, n);
 	close(s);
+	return bad;
+}
+int start_elf(int which)
+{
+	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}, {elf_shortcuts, elf_shortcuts_end}, {elf_sliders, elf_sliders_end}};
+	if (which == ELF_MALICE && stat(MALICE_LOG, &g_malice_log)) memset(&g_malice_log, 0, sizeof(g_malice_log));
+	return to_loader(part[which][0], (size_t)(part[which][1] - part[which][0]));
+}
+int start_file(const char *path)
+{
+	struct stat is;
+	int bad = -1;
+	FILE *f = fopen(path, "rb");
+	if (!f) return -1;
+	size_t n = fstat(fileno(f), &is) || is.st_size <= 0 || is.st_size > PACK_MOST ? 0 : (size_t)is.st_size;
+	uint8_t *data = n ? malloc(n) : NULL;
+	if (data && fread(data, 1, n, f) == n) bad = to_loader(data, n);
+	free(data);
+	fclose(f);
 	return bad;
 }
 
@@ -240,6 +262,7 @@ int main(void)
 	signal(SIGHUP, SIG_IGN);
 	g_began = time(NULL);
 	mkdir(LOG_DIR, 0777);
+	if (update_begin()) return 0;
 	/* a second one would start everything twice */
 	int lock = socket(AF_INET, SOCK_STREAM, 0);
 	if (lock < 0) return 1;
@@ -251,6 +274,7 @@ int main(void)
 			bad = take_lock(lock);
 		}
 		if (bad) {
+			update_ready();
 			tell("The mods are being started already, or they run. Opening the page.");
 			if (web(PANEL_PORT, 0, "/state")) open_page();
 			return 1;

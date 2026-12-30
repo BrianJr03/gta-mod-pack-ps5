@@ -4,7 +4,9 @@
  * loading it again changes nothing, and a second "Start" is refused.
  */
 #include "panel.h"
+#include "added.h"
 #include "order.h"
+#include "update.h"
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -26,12 +28,17 @@ enum { IDLE, STARTING, RUNNING, STOPPING, LEFTOVER, PHASES };
 static const char *const PHASE[PHASES] = {"idle", "starting", "running", "stopping", "left"};
 static const char *const ID[MODS + 1] = {"replay", "sliders", "shortcuts", "vimod", "malice", "leonida", "tuner", "debug", "game"};
 static const char *const STATE[] = {"off", "next", "starting", "runs", "failed", "stays"};
-typedef struct { char name[NAME_LEN]; int on[MODS]; } Profile;
+enum { X0 = M_GAME + 1, ALL = X0 + ADDED, LISTED = 192 }; /* the added ones are X0, X0 + 1, ... */
+typedef struct { int on[ALL], order[ALL]; } Choice; /* order: ends with -1 */
+typedef struct { char name[NAME_LEN]; Choice c; } Profile;
+typedef struct { char slot[128], file[128], name[64]; } Added; /* no slot: free */
 
 static struct {
-	int on[MODS], by_itself, profiles;     /* the settings */
+	Added added[ADDED];                    /* the settings */
+	Choice now, ran;
+	int by_itself, profiles;
 	Profile profile[NAMES];
-	int phase, state[MODS + 1], listed[MODS + 1], ran[MODS];
+	int phase, state[ALL], listed[ALL];
 	char says[512];
 } g;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -48,56 +55,230 @@ void panel_may_end(void)
 	if (g_is_worker && g_end) pthread_exit(NULL);
 }
 
-/* ---- settings */
+/* ---- what is on, and in which order */
 
+/* The order that was tested. */
+static const int CORE[] = {M_TUNER, M_LEONIDA, M_VIMOD, M_REPLAY, M_GAME, M_DEBUG, M_MALICE, M_SHORTCUTS, M_SLIDERS};
+#define CORES ((int)(sizeof(CORE) / sizeof(*CORE)))
+
+static const char *id_of(int m)
+{
+	static const char *const X[ADDED] = {"x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11"};
+	return m < X0 ? ID[m] : X[m - X0];
+}
+static int is_there(int m) { return m < X0 || g.added[m - X0].slot[0]; }
+/* The next id of a list with commas; -1: none known by that name; -2: the end. */
+static int next_id(const char **text)
+{
+	size_t n = strcspn(*text, ",\r\n");
+	const char *at = *text;
+	if (!n && !**text) return -2;
+	*text += n;
+	if (**text) ++*text;
+	for (int m = 0; m < ALL; ++m)
+		if (is_there(m) && n == strlen(id_of(m)) && !strncmp(at, id_of(m), n)) return m;
+	return -1;
+}
 static void read_ids(const char *text, int *on)
 {
-	size_t n;
-	memset(on, 0, sizeof(int) * MODS);
-	for (; *text; text += n + (text[n] == ',')) {
-		n = strcspn(text, ",");
-		for (int m = 0; m < MODS; ++m)
-			if (n == strlen(ID[m]) && !strncmp(text, ID[m], n)) on[m] = 1;
-	}
+	memset(on, 0, sizeof(int) * ALL);
+	for (int m; (m = next_id(&text)) != -2;)
+		if (m >= 0 && m != M_GAME) on[m] = 1;
 	on[M_DEBUG] = on[M_MALICE]; /* it is there for Malice only */
+}
+static void put_after(int *order, int *n, int m, int before_it) /* before_it -1: first of all */
+{
+	int at = 0;
+	for (int i = 0; i < *n; ++i)
+		if (order[i] == before_it) at = i + 1;
+	memmove(order + at + 1, order + at, sizeof(int) * (size_t)(*n - at));
+	order[at] = m;
+	++*n;
+}
+/* Whatever the text says, all are in it once.  Malice comes after the game, with ps5debug-NG right before it.  The pack's
+ * own ones that are not in the text go to their usual place, and added ones to the end. */
+static void read_order(const char *text, int *order)
+{
+	int n = 0, seen[ALL] = {0};
+	for (int m; (m = next_id(&text)) != -2;)
+		if (m >= 0 && m != M_DEBUG && !(m == M_MALICE && !seen[M_GAME]) && !seen[m]++) order[n++] = m;
+	for (int c = 0, last = -1; c < CORES; ++c) {
+		if (CORE[c] == M_DEBUG) continue;
+		if (!seen[CORE[c]]) put_after(order, &n, CORE[c], last);
+		last = CORE[c];
+	}
+	int game = 0, malice = 0;
+	for (int i = 0; i < n; ++i)
+		if (order[i] == M_GAME) game = i;
+		else if (order[i] == M_MALICE) malice = i;
+	put_after(order, &n, M_DEBUG, order[malice > 0 ? malice - 1 : game]);
+	for (int i = 0; i < ADDED; ++i)
+		if (is_there(X0 + i) && !seen[X0 + i]) order[n++] = X0 + i;
+	while (n < ALL) order[n++] = -1;
+}
+static int is_usual(const Choice *c) /* of the ones that are on */
+{
+	int at = 0;
+	for (int i = 0; i < ALL && c->order[i] >= 0; ++i) {
+		int m = c->order[i], k = 0;
+		if (m >= X0 || (m != M_GAME && !c->on[m])) continue;
+		while (CORE[k] != m) ++k;
+		if (k < at) return 0;
+		at = k;
+	}
+	return 1;
+}
+static const char *write_order(const int *order, char *out, size_t cap)
+{
+	size_t n = 0;
+	out[0] = 0;
+	for (int i = 0; i < ALL && order[i] >= 0; ++i)
+		if (n < cap) n += (size_t)snprintf(out + n, cap - n, "%s%s", n ? "," : "", id_of(order[i]));
+	return out;
 }
 static const char *write_ids(const int *on, char *out, size_t cap)
 {
 	size_t n = 0;
 	out[0] = 0;
-	for (int m = 0; m < MODS; ++m)
-		if (on[m] && n < cap) n += (size_t)snprintf(out + n, cap - n, "%s%s", n ? "," : "", ID[m]);
+	for (int m = 0; m < ALL; ++m)
+		if (on[m] && n < cap) n += (size_t)snprintf(out + n, cap - n, "%s%s", n ? "," : "", id_of(m));
 	return out;
 }
+/* After one was added or taken away. */
+static void tidy(Choice *c)
+{
+	char text[160];
+	int old[ALL];
+	memcpy(old, c->order, sizeof(old));
+	int k = 0;
+	for (int i = 0; i < ALL; ++i)
+		if (old[i] >= 0 && is_there(old[i])) c->order[k++] = old[i];
+	while (k < ALL) c->order[k++] = -1;
+	read_order(write_order(c->order, text, sizeof(text)), c->order);
+}
+
+/* ---- settings */
+
 static void load(void)
 {
 	char line[512];
-	for (int m = 0; m < MODS; ++m) g.on[m] = 1;
+	for (int m = 0; m < MODS; ++m) g.now.on[m] = 1;
+	read_order("", g.now.order);
 	FILE *f = fopen(SETTINGS, "r");
-	if (!f) return;
-	while (fgets(line, sizeof(line), f)) {
+	while (f && fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
 		char *bar;
-		if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.on);
+		if (!strncmp(line, "mod=", 4)) { /* these come first */
+			char *end, *file, *name;
+			long i = strtol(line + 4, &end, 10);
+			if (i < 0 || i >= ADDED || *end++ != '|' || !(file = strchr(end, '|')) || !(name = strchr(file + 1, '|'))) continue;
+			*file++ = *name++ = 0;
+			if (!*end || !*file || !*name || strlen(end) >= sizeof(g.added->slot) || strlen(file) >= sizeof(g.added->file)) continue;
+			snprintf(g.added[i].slot, sizeof(g.added->slot), "%s", end);
+			snprintf(g.added[i].file, sizeof(g.added->file), "%s", file);
+			snprintf(g.added[i].name, sizeof(g.added->name), "%s", name);
+		} else if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.now.on);
+		else if (!strncmp(line, "order=", 6)) read_order(line + 6, g.now.order);
 		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
 		else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
 			*bar = 0;
 			snprintf(g.profile[g.profiles].name, NAME_LEN, "%s", line + 8);
-			read_ids(bar + 1, g.profile[g.profiles++].on);
-		}
+			read_order("", g.profile[g.profiles].c.order);
+			read_ids(bar + 1, g.profile[g.profiles++].c.on);
+		} else if (!strncmp(line, "profile_order=", 14) && g.profiles) read_order(line + 14, g.profile[g.profiles - 1].c.order);
 	}
-	fclose(f);
+	if (f) fclose(f);
+	tidy(&g.now);
 }
 /* Written whole and then put in place, so that it is never half. */
 static int save(void)
 {
-	char ids[128];
+	char ids[160];
 	FILE *f = fopen(SETTINGS ".new", "w");
 	if (!f) return -1;
-	fprintf(f, "on=%s\nby_itself=%d\n", write_ids(g.on, ids, sizeof(ids)), g.by_itself);
-	for (int i = 0; i < g.profiles; ++i) fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].on, ids, sizeof(ids)));
+	for (int i = 0; i < ADDED; ++i)
+		if (g.added[i].slot[0]) fprintf(f, "mod=%d|%s|%s|%s\n", i, g.added[i].slot, g.added[i].file, g.added[i].name);
+	fprintf(f, "on=%s\n", write_ids(g.now.on, ids, sizeof(ids)));
+	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
+	for (int i = 0; i < g.profiles; ++i) {
+		fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].c.on, ids, sizeof(ids)));
+		fprintf(f, "profile_order=%s\n", write_order(g.profile[i].c.order, ids, sizeof(ids)));
+	}
 	int bad = ferror(f);
 	return fclose(f) || bad || rename(SETTINGS ".new", SETTINGS) ? -1 : 0;
+}
+
+/* ---- added mods */
+
+/* Payload Manager's list, for the page's thread.  The caller frees it. */
+static Listed *read_list(int *n)
+{
+	const size_t cap = 0x80000;
+	char *text = malloc(cap);
+	Listed *all = calloc(LISTED, sizeof(*all));
+	const char *list = text && all ? web_into(text, cap, 4, MANAGER, 0, "/list_payloads") : NULL;
+	*n = list ? read_payloads(list, all, LISTED) : -1;
+	free(text);
+	if (*n >= 0) return all;
+	free(all);
+	return NULL;
+}
+static void name_of(const Listed *l, char out[64])
+{
+	const char *from = l->name[0] ? l->name : l->file;
+	snprintf(out, 64, "%.63s", from);
+	size_t n = strlen(out);
+	if (from == l->file && n > 4 && !strcasecmp(out + n - 4, ".elf")) out[n - 4] = 0;
+	for (char *c = out; *c; ++c)
+		if ((unsigned char)*c < ' ' || *c == '|') *c = ' ';
+}
+static const char *add_mod(const char *slot)
+{
+	int n, i = 0, at = -1;
+	const char *no = NULL;
+	Listed *all = read_list(&n);
+	if (!all) return "Payload Manager does not answer. Open it and try again.";
+	for (int k = 0; k < n && at < 0; ++k)
+		if (!strcmp(all[k].slot, slot)) at = k;
+	pthread_mutex_lock(&g_lock);
+	while (i < ADDED && g.added[i].slot[0]) ++i;
+	for (int k = 0; k < ADDED; ++k)
+		if (!strcmp(g.added[k].slot, slot) && *slot) no = "It is in the list already.";
+	if (at < 0) no = "It is not in Payload Manager's list any more.";
+	else if (is_ours(all[at].file) || strpbrk(all[at].slot, "|\r\n") || strpbrk(all[at].file, "|\r\n")) no = "This one can't be added.";
+	else if (!no && i == ADDED) no = "There are 12 added mods already. Remove one first.";
+	if (!no) {
+		memcpy(g.added[i].slot, all[at].slot, sizeof(g.added->slot));
+		memcpy(g.added[i].file, all[at].file, sizeof(g.added->file));
+		name_of(&all[at], g.added[i].name);
+		g.now.on[X0 + i] = 1;
+		g.listed[X0 + i] = 1;
+		tidy(&g.now);
+		for (int p = 0; p < g.profiles; ++p) tidy(&g.profile[p].c);
+		if (save()) no = "The settings could not be saved.";
+	}
+	pthread_mutex_unlock(&g_lock);
+	free(all);
+	return no;
+}
+static const char *remove_mod(const char *id)
+{
+	const char *no = "There is no such mod.";
+	pthread_mutex_lock(&g_lock);
+	int m = next_id(&id);
+	if (m >= X0 && g.phase != IDLE) no = "Stop the mods first.";
+	else if (m >= X0) {
+		memset(&g.added[m - X0], 0, sizeof(*g.added));
+		g.now.on[m] = g.ran.on[m] = g.state[m] = 0;
+		tidy(&g.now);
+		for (int p = 0; p < g.profiles; ++p) {
+			g.profile[p].c.on[m] = 0;
+			tidy(&g.profile[p].c);
+		}
+		no = save() ? "The settings could not be saved." : NULL;
+	}
+	pthread_mutex_unlock(&g_lock);
+	return no;
 }
 
 /* ---- the other thread */
@@ -113,16 +294,40 @@ static void look(void) /* which of the three are in Payload Manager's list */
 		int is = !list ? -1 : pick_payload(list, THREE[i].word, slot, sizeof(slot), name, sizeof(name)) > 0;
 		LOCKED(g.listed[THREE[i].mod] = is);
 	}
+	Listed *all = list ? malloc(sizeof(*all) * LISTED) : NULL;
+	int n = all ? read_payloads(list, all, LISTED) : 0;
+	pthread_mutex_lock(&g_lock);
+	for (int i = 0; i < ADDED && all; ++i)
+		if (g.added[i].slot[0]) g.listed[X0 + i] = find_listed(all, n, g.added[i].slot, g.added[i].file) >= 0;
+	pthread_mutex_unlock(&g_lock);
+	free(all);
 }
 static void *start_mods(void *old)
 {
-	int on[MODS];
+	int on[MODS], order[ALL + 1], extras = 0, usual;
+	Extra extra[ADDED];
 	if (old) pthread_join(*(pthread_t *)old, NULL);
 	free(old);
 	g_is_worker = 1;
 	panel_may_end();
-	LOCKED(memcpy(on, g.ran, sizeof(on)));
-	int how = run_order(on);
+	pthread_mutex_lock(&g_lock);
+	memcpy(on, g.ran.on, sizeof(on));
+	memcpy(order, g.ran.order, sizeof(g.ran.order));
+	order[ALL] = -1;
+	usual = is_usual(&g.ran);
+	for (int i = 0; i < ALL && g.ran.order[i] >= 0; ++i) {
+		int m = g.ran.order[i];
+		if (m >= X0 && g.ran.on[m]) {
+			Extra *x = &extra[extras++];
+			*x = (Extra){.mod = m, .index = m - X0};
+			memcpy(x->slot, g.added[m - X0].slot, sizeof(x->slot));
+			memcpy(x->file, g.added[m - X0].file, sizeof(x->file));
+			memcpy(x->name, g.added[m - X0].name, sizeof(x->name));
+		}
+	}
+	pthread_mutex_unlock(&g_lock);
+	if (!usual) note("the pack's mods are not in their standard order");
+	int how = run_order(on, order, extra, extras);
 	pthread_mutex_lock(&g_lock);
 	if (how == REFUSED || how == LEFT) {
 		g.phase = how == LEFT ? LEFTOVER : IDLE;
@@ -141,6 +346,7 @@ static void *stop_mods(void *old)
 	g_end = 0;
 	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
 	int bad = run_reset(1);
+	if (!bad && added_stop()) tell("The pack's mods are stopped, but a mod that you added is still running. Restart the PS5 before you start it again.");
 	pthread_mutex_lock(&g_lock);
 	g.phase = bad ? LEFTOVER : IDLE;
 	if (!bad) memset(g.state, 0, sizeof(g.state));
@@ -184,17 +390,21 @@ static void by_itself_is_on(void)
 static const char *do_start(void)
 {
 	const char *no = NULL;
-	int any = 0;
+	int any = 0, late = 0;
 	pthread_mutex_lock(&g_lock);
-	for (int m = 0; m < MODS; ++m) any |= g.on[m];
+	for (int m = 0; m < ALL; ++m) any |= g.now.on[m];
 	if (g.phase != IDLE) no = "The mods are being started already, or they run.";
 	else if (!any) no = "No mods are switched on.";
 	else {
 		g.phase = STARTING;
 		g.says[0] = 0;
-		memcpy(g.ran, g.on, sizeof(g.ran));
-		for (int m = 0; m < MODS; ++m) g.state[m] = g.on[m] ? S_NEXT : S_OFF;
-		g.state[M_GAME] = g.on[M_REPLAY] || g.on[M_MALICE] || g.on[M_SHORTCUTS] || g.on[M_SLIDERS] ? S_NEXT : S_OFF;
+		g.ran = g.now;
+		for (int m = 0; m < ALL; ++m) g.state[m] = g.now.on[m] ? S_NEXT : S_OFF;
+		for (int i = 0, after = 0; i < ALL && g.now.order[i] >= 0; ++i) { /* is there one for after the save is loaded? */
+			after |= g.now.order[i] == M_GAME;
+			late |= after && g.now.on[g.now.order[i]];
+		}
+		g.state[M_GAME] = late || g.now.on[M_REPLAY] ? S_NEXT : S_OFF;
 	}
 	pthread_mutex_unlock(&g_lock);
 	if (no) return no;
@@ -268,8 +478,16 @@ static void put_ids(Out *o, const int *on)
 {
 	int n = 0;
 	put(o, "[");
-	for (int m = 0; m < MODS; ++m)
-		if (on[m]) put(o, "%s\"%s\"", n++ ? "," : "", ID[m]);
+	for (int m = 0; m < ALL; ++m)
+		if (on[m]) put(o, "%s\"%s\"", n++ ? "," : "", id_of(m));
+	put(o, "]");
+}
+static void put_choice(Out *o, const char *ran, const Choice *c)
+{
+	put(o, ",\"%s\":", *ran ? "ran" : "on");
+	put_ids(o, c->on);
+	put(o, ",\"%sorder\":[", ran);
+	for (int i = 0; i < ALL && c->order[i] >= 0; ++i) put(o, "%s\"%s\"", i ? "," : "", id_of(c->order[i]));
 	put(o, "]");
 }
 static size_t state(char *into, size_t cap)
@@ -286,29 +504,69 @@ static size_t state(char *into, size_t cap)
 	}
 	log[n] = 0;
 	pthread_mutex_lock(&g_lock);
-	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s,\"on\":", PHASE[g.phase], g.by_itself ? "true" : "false");
-	put_ids(&o, g.on);
-	put(&o, ",\"ran\":");
-	put_ids(&o, g.ran);
+	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s", PHASE[g.phase], g.by_itself ? "true" : "false");
+	put_choice(&o, "", &g.now);
+	put_choice(&o, "ran_", &g.ran);
+	put(&o, ",\"added\":[");
+	for (int i = 0, k = 0; i < ADDED; ++i) {
+		if (!g.added[i].slot[0]) continue;
+		put(&o, "%s{\"id\":\"%s\",\"n\":", k++ ? "," : "", id_of(X0 + i));
+		put_text(&o, g.added[i].name);
+		put(&o, ",\"file\":");
+		put_text(&o, g.added[i].file);
+		put(&o, "}");
+	}
+	put(&o, "]");
 	put(&o, ",\"profiles\":[");
 	for (int i = 0; i < g.profiles; ++i) {
 		put(&o, "%s{\"n\":", i ? "," : "");
 		put_text(&o, g.profile[i].name);
-		put(&o, ",\"on\":");
-		put_ids(&o, g.profile[i].on);
+		put_choice(&o, "", &g.profile[i].c);
 		put(&o, "}");
 	}
 	put(&o, "],\"mods\":{");
-	for (int m = 0; m <= MODS; ++m) put(&o, "%s\"%s\":\"%s\"", m ? "," : "", ID[m], STATE[g.state[m]]);
+	for (int m = 0; m < ALL; ++m)
+		if (is_there(m)) put(&o, "%s\"%s\":\"%s\"", m ? "," : "", id_of(m), STATE[g.state[m]]);
 	put(&o, "},\"unlisted\":[");
-	for (int m = 0, k = 0; m < MODS; ++m)
-		if (!g.listed[m]) put(&o, "%s\"%s\"", k++ ? "," : "", ID[m]);
-	put(&o, "],\"says\":");
+	for (int m = 0, k = 0; m < ALL; ++m)
+		if (is_there(m) && !g.listed[m]) put(&o, "%s\"%s\"", k++ ? "," : "", id_of(m));
+	put(&o, "],\"use\":\"%s\",\"before\":\"%s\",\"starter\":\"%s\",\"says\":", g_versions.use, g_versions.before, g_versions.starter);
 	put_text(&o, g.says);
 	pthread_mutex_unlock(&g_lock);
 	put(&o, ",\"log\":");
 	put_text(&o, log);
 	put(&o, "}");
+	return o.n;
+}
+
+/* What can be added. */
+static size_t offer(char *into, size_t cap)
+{
+	Out o = {into, 0, cap};
+	int n, k = 0;
+	Listed *all = read_list(&n);
+	if (!all) return 0;
+	put(&o, "[");
+	for (int i = 0; i < n && o.n + 1000 < cap; ++i) {
+		char name[64];
+		int known = is_ours(all[i].file);
+		pthread_mutex_lock(&g_lock);
+		for (int a = 0; a < ADDED; ++a) known |= !strcmp(g.added[a].slot, all[i].slot);
+		pthread_mutex_unlock(&g_lock);
+		if (known) continue;
+		name_of(&all[i], name);
+		put(&o, "%s{\"slot\":", k++ ? "," : "");
+		put_text(&o, all[i].slot);
+		put(&o, ",\"n\":");
+		put_text(&o, name);
+		put(&o, ",\"file\":");
+		put_text(&o, all[i].file);
+		put(&o, ",\"by\":");
+		put_text(&o, all[i].author);
+		put(&o, "}");
+	}
+	put(&o, "]");
+	free(all);
 	return o.n;
 }
 
@@ -358,8 +616,9 @@ static int host_ok(const char *ask)
 static const char *add_profile(char *body)
 {
 	const char *no = NULL;
-	char *ids = strchr(body, '\n');
+	char *ids = strchr(body, '\n'), *order = ids ? strchr(ids + 1, '\n') : NULL;
 	if (!ids) return "That name can't be used.";
+	if (order) *order = 0;
 	*ids++ = 0;
 	for (char *c = body; *c; ++c)
 		if ((unsigned char)*c < ' ' || *c == '|') *c = ' ';
@@ -371,7 +630,8 @@ static const char *add_profile(char *body)
 	if (i == NAMES) no = "There are 8 profiles already. Delete one first.";
 	else {
 		snprintf(g.profile[i].name, NAME_LEN, "%s", body);
-		read_ids(ids, g.profile[i].on);
+		read_ids(ids, g.profile[i].c.on);
+		read_order(order ? order + 1 : "", g.profile[i].c.order);
 		if (i == g.profiles) ++g.profiles;
 		if (save()) no = "The settings could not be saved.";
 	}
@@ -393,10 +653,31 @@ static const char *drop_profile(const char *name)
 	return no;
 }
 
+/* A new version, sent by the page.  All else waits meanwhile. */
+static const char *take_file(int s, const char *ask, const char *body, size_t have, size_t need)
+{
+	char sum[80] = "";
+	struct timeval limit = {10, 0};
+	header(ask, "X-SHA256", sum, sizeof(sum));
+	if (!need || need > PACK_MOST) return "This is not a file of GTA Mod Pack.";
+	char *file = have <= need ? malloc(need) : NULL;
+	if (!file) return "The PS5 has no memory free for it. Try again.";
+	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	memcpy(file, body, have);
+	while (have < need) {
+		ssize_t k = recv(s, file + have, need - have, 0);
+		if (k <= 0) break;
+		have += (size_t)k;
+	}
+	const char *no = have < need ? "The file did not arrive whole. Nothing was changed. Try again." : update_install(file, need, sum);
+	free(file);
+	return no;
+}
+
 /* 1: this program ends, for a newer one. */
 static int serve(int s, int from_here)
 {
-	static char ask[0x2000], out[0x10000];
+	static char ask[0x2000], out[0x18000];
 	char value[32];
 	size_t have = 0, need = 0;
 	char *body = NULL;
@@ -409,6 +690,10 @@ static int serve(int s, int from_here)
 			body[2] = 0; /* the headers end here */
 			body += 4;
 			if (header(ask, "Content-Length", value, sizeof(value))) need = strtoul(value, NULL, 10);
+			if (!strncmp(ask, "POST /install ", 14) && host_ok(ask) && header(ask, "X-GTA-Mod-Pack", value, sizeof(value))) {
+				said(s, take_file(s, ask, body, have - (size_t)(body - ask), need));
+				return 0;
+			}
 			if (need >= sizeof(ask) - (size_t)(body - ask)) return 0;
 		}
 		if (body && have - (size_t)(body - ask) >= need) break;
@@ -423,7 +708,11 @@ static int serve(int s, int from_here)
 	if (!strcmp(how, "GET")) {
 		if (!strcmp(path, "/")) answer(s, "200 OK", "text/html; charset=utf-8", web_page, (size_t)(web_page_end - web_page));
 		else if (!strncmp(path, "/state", 6)) answer(s, "200 OK", "application/json", out, state(out, sizeof(out)));
-		else if (!strcmp(path, "/a.woff2")) answer(s, "200 OK", "font/woff2", web_a, (size_t)(web_a_end - web_a));
+		else if (!strncmp(path, "/list", 5)) {
+			size_t n = offer(out, sizeof(out));
+			if (n) answer(s, "200 OK", "application/json", out, n);
+			else said(s, "Payload Manager does not answer. Open it and try again.");
+		} else if (!strcmp(path, "/a.woff2")) answer(s, "200 OK", "font/woff2", web_a, (size_t)(web_a_end - web_a));
 		else if (!strcmp(path, "/b.woff2")) answer(s, "200 OK", "font/woff2", web_b, (size_t)(web_b_end - web_b));
 		else if (!strcmp(path, "/c.woff2")) answer(s, "200 OK", "font/woff2", web_c, (size_t)(web_c_end - web_c));
 		else answer(s, "404 Not Found", "text/plain", "", 0);
@@ -443,7 +732,9 @@ static int serve(int s, int from_here)
 		if (++g_notes < 60) note(line);
 		said(s, NULL);
 	} else if (!strcmp(path, "/on")) {
-		LOCKED(read_ids(body, g.on); bad = save());
+		char *order = strchr(body, '\n');
+		if (order) *order++ = 0;
+		LOCKED(read_ids(body, g.now.on); if (order) read_order(order, g.now.order); bad = save());
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/by-itself")) {
 		int now = body[0] == '1', before;
@@ -452,10 +743,17 @@ static int serve(int s, int from_here)
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
 	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
+	else if (!strcmp(path, "/add")) said(s, add_mod(body));
+	else if (!strcmp(path, "/remove")) said(s, remove_mod(body));
 	else if (!strcmp(path, "/start")) said(s, do_start());
 	else if (!strcmp(path, "/stop")) said(s, do_stop(0));
 	else if (!strcmp(path, "/reset")) said(s, do_stop(1));
-	else if (!strcmp(path, "/quit")) {
+	else if (!strcmp(path, "/back")) said(s, update_back());
+	else if (!strcmp(path, "/switch")) {
+		int idle;
+		LOCKED(idle = g.phase == IDLE);
+		said(s, idle ? update_switch() : "Stop the mods first.");
+	} else if (!strcmp(path, "/quit")) {
 		int idle;
 		LOCKED(idle = g.phase == IDLE);
 		said(s, from_here && idle ? NULL : "not now");
@@ -480,9 +778,10 @@ static int listen_here(void)
 
 int panel_run(void)
 {
-	for (int m = 0; m <= MODS; ++m) g.listed[m] = -1;
+	for (int m = 0; m < ALL; ++m) g.listed[m] = -1;
 	load();
 	int door = listen_here(), left = leftovers();
+	update_ready();
 	if (left) {
 		g.phase = LEFTOVER;
 		panel_says("Mods are still running from before. Stop them first.");
@@ -494,7 +793,7 @@ int panel_run(void)
 		if (g_has_worker) pthread_join(g_worker, NULL);
 		return no != NULL;
 	}
-	if (!left && g.by_itself && !do_start()) by_itself_is_on();
+	if (!left && g.by_itself && !update_quiet() && !do_start()) by_itself_is_on();
 	open_page();
 	for (time_t last = 0;;) {
 		struct timeval second = {1, 0}, limit = {1, 0};
@@ -516,6 +815,7 @@ int panel_run(void)
 		if (time(NULL) - last >= 3) {
 			last = time(NULL);
 			watch_game();
+			update_tick();
 		}
 	}
 	close(door);

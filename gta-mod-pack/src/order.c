@@ -1,9 +1,10 @@
 /*
- * ViceTuner, Leonida, VIModLoader, GTA Replay, the game with a save loaded, ps5debug-NG, Malice, GTA Shortcuts, GTA Sliders: in this
- * order, with the waits between them that together.py has.  ViceTuner, Leonida and ps5debug-NG are the ones in Payload Manager's list;
+ * ViceTuner, Leonida, VIModLoader, GTA Replay, the game with a save loaded, ps5debug-NG, Malice, GTA Shortcuts, GTA Sliders: this is
+ * the order that was tested, and the page can change it.  With the waits between them that together.py has.  ViceTuner, Leonida and ps5debug-NG are the ones in Payload Manager's list;
  * ViceTuner may be missing there.  It goes before Leonida, as Leonida's README asks.
  */
 #include "order.h"
+#include "added.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,6 +99,64 @@ int pick_payload(const char *json, const char *word, char *slot, size_t slot_cap
 	return found;
 }
 
+int read_payloads(const char *json, Listed *out, int cap)
+{
+	Listed at[8];
+	char text[NAME], key[32] = "";
+	int depth = 0, n = 0, value = 0;
+	for (const char *p = json; p && *p && n < cap;) {
+		if (*p == '"') {
+			p = json_string(p, text, sizeof(text));
+			if (!p) break;
+			if (!value) snprintf(key, sizeof(key), "%.31s", text);
+			else if (depth > 0 && depth < 8) {
+				Listed *l = &at[depth];
+				if (!strcmp(key, "slot") && strlen(text) < sizeof(l->slot)) snprintf(l->slot, sizeof(l->slot), "%.127s", text);
+				if (!strcmp(key, "filename") && strlen(text) < sizeof(l->file)) snprintf(l->file, sizeof(l->file), "%.127s", text);
+				if (!strcmp(key, "name")) snprintf(l->name, sizeof(l->name), "%.63s", text);
+				if (!strcmp(key, "author")) snprintf(l->author, sizeof(l->author), "%.63s", text);
+				if (!strcmp(key, "version")) snprintf(l->version, sizeof(l->version), "%.31s", text);
+			}
+			continue;
+		}
+		if (*p == ':') value = 1;
+		if (strchr(",{}[]", *p)) value = 0;
+		if (*p == '{' && ++depth < 8) memset(&at[depth], 0, sizeof(*at));
+		if (*p == '}') {
+			if (depth > 0 && depth < 8 && at[depth].slot[0] && at[depth].file[0]) out[n++] = at[depth];
+			if (depth > 0) --depth;
+		}
+		++p;
+	}
+	return n;
+}
+/* How much of a file's name is the mod's: without ".elf" and the version. */
+static size_t stem(const char *file)
+{
+	size_t n = strlen(file);
+	if (n > 4 && file[n - 4] == '.') n -= 4;
+	for (size_t i = 1; i + 1 < n; ++i)
+		if (strchr("-_. ", file[i]) && isdigit((unsigned char)file[i + 1 + (tolower((unsigned char)file[i + 1]) == 'v')])) return i;
+	return n;
+}
+int find_listed(const Listed *all, int n, const char *slot, const char *file)
+{
+	int best = -1;
+	for (int i = 0; i < n; ++i)
+		if (!strcmp(all[i].slot, slot)) return i;
+	for (int i = 0; i < n; ++i)
+		if (stem(file) == stem(all[i].file) && !strncasecmp(file, all[i].file, stem(file)) && (best < 0 || newer(all[i].file, all[best].file))) best = i;
+	return best;
+}
+int is_ours(const char *file)
+{
+	static const char *const OURS[] = {"mod pack", "mod-pack", "mod_pack", "modpack", "gta reset", "gta-reset", "gta_reset", "leonida", "vicetuner", "ps5debug", "vimod", "malice", "mission-replay", "gta replay", "gta-replay",
+	    "shortcuts", "sliders", "elfldr", "pldmgr", "payload-manager", "kstuff"};
+	for (size_t i = 0; i < sizeof(OURS) / sizeof(*OURS); ++i)
+		if (has(file, OURS[i])) return 1;
+	return 0;
+}
+
 /* What follows "key": in the text; NULL when it is not there. */
 static const char *json_value(const char *json, const char *key)
 {
@@ -161,7 +220,7 @@ static int in_the_way(void)
 }
 
 /* What a mod that does not go in is called at the end.  It never stops the ones after it. */
-static char g_missing[128];
+static char g_missing[512];
 static void missing(int mod, const char *name, const char *why)
 {
 	mod_is(mod, S_FAILED);
@@ -205,13 +264,23 @@ static void wait_for_game(void)
 
 /* GTA Sliders hooks nothing and waits for the world itself, so it could start at any time.  After "Ready" is how it was
  * tested.  It is not held back for long when the game stays paused.  One that runs already gives way to it. */
-static int run_sliders(int after_shortcuts)
+static void let_shortcuts_settle(void)
 {
-	if (after_shortcuts) {
-		nap(10); /* its new log */
-		for (int waited = 0; waited < 180 && game_open() && !shortcuts_settled(); waited += 3) nap(3);
+	nap(10); /* its new log */
+	for (int waited = 0; waited < 180 && game_open() && !shortcuts_settled(); waited += 3) nap(3);
+}
+
+/* Once GTA Replay was started: until it is in, or not. */
+static void replay_went(int *replay, int *waits)
+{
+	*waits = 0;
+	if (!*replay) *replay = wait_for_replay();
+	if (*replay) {
+		missing(M_REPLAY, "GTA Replay", *replay > 0 ? "did not go in" : "ended");
+		return;
 	}
-	return start_ours(ELF_SLIDERS, "GTA Sliders");
+	note("GTA Replay is in the game");
+	mod_is(M_REPLAY, S_RUNS);
 }
 
 static int start_debugger(const char *slot, const char *name)
@@ -254,10 +323,48 @@ static void stays(int mod, const char *name)
 	mod_is(mod, S_STAYS);
 }
 
-int run_order(const int *on)
+static struct { const Extra *at; int n; Listed *list; int listed; } g_extra;
+/* One that was added.  It never holds back the rest. */
+static void run_extra(int mod)
 {
-	char leonida[NAME], leonida_name[NAME], debug[NAME], debug_name[NAME], tuner[NAME], tuner_name[NAME], line[256];
-	int follow = on[M_REPLAY] || on[M_MALICE] || on[M_SHORTCUTS] || on[M_SLIDERS]; /* these go in after the save is loaded */
+	const Extra *x = g_extra.at;
+	while (x < g_extra.at + g_extra.n && x->mod != mod) ++x;
+	if (x == g_extra.at + g_extra.n) return;
+	if (added_runs(x->index)) {
+		note("an added mod runs already");
+		mod_is(mod, S_RUNS);
+		return;
+	}
+	int at = find_listed(g_extra.list, g_extra.listed, x->slot, x->file);
+	if (at < 0) {
+		missing(mod, x->name, "is not in Payload Manager's list");
+		return;
+	}
+	mod_is(mod, S_STARTING);
+	added_before();
+	if (start_listed(g_extra.list[at].slot, g_extra.list[at].file, 0)) missing(mod, x->name, "could not be started");
+	else mod_is(mod, S_RUNS);
+	nap(5);
+	added_after(x->index);
+}
+static int extra_is_on(int mod)
+{
+	for (int i = 0; i < g_extra.n; ++i)
+		if (g_extra.at[i].mod == mod) return 1;
+	return 0;
+}
+
+int run_order(const int *on, const int *order, const Extra *extra, int extras)
+{
+	static Listed all[192];
+	int did_any = 0; /* one of the pack's, which only "Stop the mods" ends */
+	char leonida[NAME], leonida_name[NAME], debug[NAME], debug_name[NAME], tuner[NAME], tuner_name[NAME], line[640];
+	int follow = on[M_REPLAY], in_game = 0; /* is there one for after the save is loaded? */
+	g_extra.at = extra, g_extra.n = extras, g_extra.list = all, g_extra.listed = 0;
+	for (const int *m = order; *m >= 0; ++m) {
+		if (*m == M_GAME) in_game = 1;
+		else follow |= in_game && (*m < MODS ? on[*m] : extra_is_on(*m));
+	}
 
 	/* All of this before anything is started. */
 	if (port_open(VIMOD_LOCK) || port_open(REPLAY)) {
@@ -274,6 +381,7 @@ int run_order(const int *on)
 		tell("Stopped: Payload Manager's list could not be read. Open it and start the mods again.");
 		return REFUSED;
 	}
+	g_extra.listed = read_payloads(list, all, 192);
 	int leonidas = pick_payload(list, "leonida", leonida, sizeof(leonida), leonida_name, sizeof(leonida_name));
 	int debuggers = pick_payload(list, "ps5debug", debug, sizeof(debug), debug_name, sizeof(debug_name));
 	int tuners = pick_payload(list, "vicetuner", tuner, sizeof(tuner), tuner_name, sizeof(tuner_name));
@@ -297,97 +405,128 @@ int run_order(const int *on)
 
 	tell("Starting the mods. Don't open GTA VI yet.");
 	g_missing[0] = 0;
-	if (!on[M_TUNER]) {
-		if (tuner_runs) stays(M_TUNER, "ViceTuner");
-	} else if (tuner_runs) {
-		note("ViceTuner is running already");
-		mod_is(M_TUNER, S_RUNS);
-	} else if (!tuners) {
-		note("ViceTuner is not in the list: without it");
-		mod_is(M_TUNER, S_OFF);
-	} else {
-		if (leonida_runs) note("ViceTuner goes after Leonida this time, because that runs already");
-		mod_is(M_TUNER, S_STARTING);
-		if (start_listed(tuner, tuner_name, 0)) missing(M_TUNER, "ViceTuner", "could not be started");
-		else mod_is(M_TUNER, S_RUNS);
-		nap(5);
-	}
-	if (!on[M_LEONIDA]) {
-		if (leonida_runs) stays(M_LEONIDA, "Leonida");
-	} else if (leonida_runs) {
-		note("Leonida is running already");
-		mod_is(M_LEONIDA, S_RUNS);
-	} else {
-		mod_is(M_LEONIDA, S_STARTING);
-		if (start_listed(leonida, leonida_name, 1)) {
-			mod_is(M_LEONIDA, S_FAILED);
-			return REFUSED;
-		}
-		nap(8);
-		mod_is(M_LEONIDA, S_RUNS);
-	}
-	if (on[M_VIMOD]) {
-		mod_is(M_VIMOD, S_STARTING);
-		if (start_ours(ELF_VIMOD, "VIModLoader")) missing(M_VIMOD, "VIModLoader", "could not be started");
-		else mod_is(M_VIMOD, S_RUNS);
-		nap(8);
-	}
 	if (!on[M_SLIDERS] && port_open(SLIDERS_PAGE)) {
 		note("GTA Sliders is switched off, but runs since before: asked it to stop");
 		web(SLIDERS_PAGE, 1, "/stop");
 	}
-	int replay = -1;
-	if (on[M_REPLAY]) {
-		mod_is(M_REPLAY, S_STARTING);
-		if (!start_ours(ELF_REPLAY, "GTA Replay"))
-			for (int i = 0; i < 15 && replay; ++i) {
-				nap(2);
-				replay = web(REPLAY, 0, "/state") ? 0 : -1;
+	int replay = -1, replay_waits = 0, shortcuts = 1, settled = 0, did_leonida = 0;
+	in_game = 0;
+	for (const int *step = order; *step >= 0; ++step) {
+		int m = *step;
+		if (m < MODS ? on[m] : m > M_GAME && extra_is_on(m)) {
+			if (!shortcuts && !settled && in_game) { /* what follows GTA Shortcuts waits until that is in */
+				let_shortcuts_settle();
+				settled = 1;
 			}
-	}
-	if (!follow) {
-		tell("Open GTA VI now.");
-		note("done");
-		return g_missing[0] ? PART : DONE;
-	}
-	mod_is(M_GAME, S_STARTING);
-	tell("Open GTA VI now and load your save.\nThe other mods follow by themselves.");
-	if (!replay) replay = wait_for_replay();
-	if (on[M_REPLAY] && replay) missing(M_REPLAY, "GTA Replay", replay > 0 ? "did not go in" : "ended");
-	else if (on[M_REPLAY]) {
-		note("GTA Replay is in the game");
-		mod_is(M_REPLAY, S_RUNS);
-	}
-	if (replay < 0) wait_for_game();
-	nap(10);
-	mod_is(M_GAME, S_RUNS);
-	if (on[M_MALICE]) {
-		mod_is(M_DEBUG, S_STARTING);
-		int bad = start_debugger(debug, debug_name);
-		mod_is(M_DEBUG, bad ? S_FAILED : S_RUNS);
-		if (!bad) mod_is(M_MALICE, S_STARTING);
-		int malice = bad ? 1 : run_malice();
-		if (malice < 0) {
-			mod_is(M_MALICE, S_FAILED);
-			tell("Stopped: GTA VI closed. Stop the mods before you try again.");
-			return CLOSED;
 		}
-		if (malice) missing(M_MALICE, "Malice", "did not get ready");
-		else {
-			note("Malice is ready");
-			mod_is(M_MALICE, S_RUNS);
+		switch (m) {
+		case M_TUNER:
+			if (!on[m]) {
+				if (tuner_runs) stays(m, "ViceTuner");
+			} else if (tuner_runs) {
+				note("ViceTuner is running already");
+				mod_is(m, S_RUNS);
+			} else if (!tuners) {
+				note("ViceTuner is not in the list: without it");
+				mod_is(m, S_OFF);
+			} else {
+				if (leonida_runs || did_leonida) note("ViceTuner goes after Leonida this time");
+				mod_is(m, S_STARTING);
+				if (start_listed(tuner, tuner_name, 0)) missing(m, "ViceTuner", "could not be started");
+				else mod_is(m, S_RUNS);
+				nap(5);
+			}
+			break;
+		case M_LEONIDA:
+			if (!on[m]) {
+				if (leonida_runs) stays(m, "Leonida");
+			} else if (leonida_runs) {
+				note("Leonida is running already");
+				mod_is(m, S_RUNS);
+			} else {
+				mod_is(m, S_STARTING);
+				if (start_listed(leonida, leonida_name, !did_any)) {
+					if (did_any) { /* no way back to "nothing was started" */
+						missing(m, "Leonida", "could not be started");
+						break;
+					}
+					mod_is(m, S_FAILED);
+					return REFUSED;
+				}
+				did_leonida = 1;
+				nap(8);
+				mod_is(m, S_RUNS);
+			}
+			break;
+		case M_VIMOD:
+			if (!on[m]) break;
+			mod_is(m, S_STARTING);
+			did_any = 1;
+			if (start_ours(ELF_VIMOD, "VIModLoader")) missing(m, "VIModLoader", "could not be started");
+			else mod_is(m, S_RUNS);
+			nap(8);
+			break;
+		case M_REPLAY:
+			if (!on[m]) break;
+			mod_is(m, S_STARTING);
+			did_any = 1;
+			if (!start_ours(ELF_REPLAY, "GTA Replay"))
+				for (int i = 0; i < 15 && replay; ++i) {
+					nap(2);
+					replay = web(REPLAY, 0, "/state") ? 0 : -1;
+				}
+			replay_waits = 1;
+			if (in_game) replay_went(&replay, &replay_waits);
+			break;
+		case M_GAME:
+			if (!follow) {
+				tell("Open GTA VI now.");
+				note("done");
+				return g_missing[0] ? PART : DONE;
+			}
+			mod_is(m, S_STARTING);
+			tell("Open GTA VI now and load your save.\nThe other mods follow by themselves.");
+			in_game = did_any = 1;
+			if (replay_waits) replay_went(&replay, &replay_waits);
+			if (replay < 0) wait_for_game();
+			nap(10);
+			mod_is(m, S_RUNS);
+			break;
+		case M_MALICE: {
+			if (!on[m]) break;
+			mod_is(M_DEBUG, S_STARTING);
+			int bad = start_debugger(debug, debug_name);
+			mod_is(M_DEBUG, bad ? S_FAILED : S_RUNS);
+			if (!bad) mod_is(m, S_STARTING);
+			int malice = bad ? 1 : run_malice();
+			if (malice < 0) {
+				mod_is(m, S_FAILED);
+				tell("Stopped: GTA VI closed. Stop the mods before you try again.");
+				return CLOSED;
+			}
+			if (malice) missing(m, "Malice", "did not get ready");
+			else {
+				note("Malice is ready");
+				mod_is(m, S_RUNS);
+			}
+			break;
 		}
-	}
-	int shortcuts = 1;
-	if (on[M_SHORTCUTS]) {
-		mod_is(M_SHORTCUTS, S_STARTING);
-		shortcuts = start_ours(ELF_SHORTCUTS, "GTA Shortcuts");
-		if (shortcuts) missing(M_SHORTCUTS, "GTA Shortcuts", "could not be started");
-	}
-	if (on[M_SLIDERS]) {
-		mod_is(M_SLIDERS, S_NEXT);
-		if (run_sliders(!shortcuts)) missing(M_SLIDERS, "GTA Sliders", "could not be started");
-		else mod_is(M_SLIDERS, S_RUNS);
+		case M_SHORTCUTS:
+			if (!on[m]) break;
+			mod_is(m, S_STARTING);
+			did_any = 1;
+			shortcuts = start_ours(ELF_SHORTCUTS, "GTA Shortcuts");
+			if (shortcuts) missing(m, "GTA Shortcuts", "could not be started");
+			break;
+		case M_SLIDERS:
+			if (!on[m]) break;
+			did_any = 1;
+			if (start_ours(ELF_SLIDERS, "GTA Sliders")) missing(m, "GTA Sliders", "could not be started");
+			else mod_is(m, S_RUNS);
+			break;
+		case M_DEBUG: break; /* with Malice */
+		default: run_extra(m);
+		}
 	}
 	if (!shortcuts) mod_is(M_SHORTCUTS, S_RUNS); /* it says "Ready" on the screen itself */
 	if (g_missing[0]) {

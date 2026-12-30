@@ -34,11 +34,17 @@ const char *web(int port, int post, const char *path)
 }
 #define LIST "{\"items\": [ {\"slot\":\"repo/openleonida@9\",\"filename\":\"OpenLeonidaMenu.elf\"},{\"slot\":\"local/-leonida\",\"filename\":\"-leonida.elf\"}," \
 	"{ \"slot\": \"repo/leo nida@1\", \"meta\":{\"a\":[1,2]}, \"filename\": \"Leonida-3.9.0.elf\"},{\"slot\":\"repo/leonida@2\",\"filename\":\"leonida-3.10.0.elf\"},{\"slot\":\"repo/ps5debug@3\",\"filename\":\"ps5debug-NG.elf\"}]}"
-static int g_on[MODS], g_is[MODS + 1];
+static int g_on[MODS], g_is[MODS + 9], g_runs; static Extra g_x[4]; static int g_xs, g_order[20];
+static const int USUAL[] = {M_TUNER, M_LEONIDA, M_VIMOD, M_REPLAY, M_GAME, M_DEBUG, M_MALICE, M_SHORTCUTS, M_SLIDERS, -1};
+static void put(int mod, int after) { int out[20], n = 0; if (after < 0) out[n++] = mod; for (int i = 0; g_order[i] >= 0; ++i) { out[n++] = g_order[i]; if (g_order[i] == after) out[n++] = mod; } out[n] = -1; memcpy(g_order, out, sizeof(out)); }
+
+void added_before(void) {}
+void added_after(int i) { char t[16]; snprintf(t, 16, "saw%d", i); did(t); }
+int added_runs(int i) { return g_runs == i + 1; }
 void mod_is(int m, int s) { g_is[m] = s; }
-static int go(void) { memset(g_is, 0, sizeof(g_is)); g_did[0] = g_said[0] = 0; g_time = 0; return run_order(g_on); }
+static int go(void) { memset(g_is, 0, sizeof(g_is)); g_did[0] = g_said[0] = 0; g_time = 0; return run_order(g_on, g_order, g_x, g_xs); }
 static void only(const char *ids) { static const char *const N[] = {"replay", "sliders", "shortcuts", "vimod", "malice", "leonida", "tuner"}; for (int m = 0; m < M_DEBUG; ++m) g_on[m] = strstr(ids, N[m]) != NULL; g_on[M_DEBUG] = g_on[M_MALICE]; }
-static void fresh(void) { for (int m = 0; m < MODS; ++m) g_on[m] = 1; g_old_sliders = 0; g_bad_path = NULL; g_vimod = g_replay = g_debug = g_game = g_end_at = g_refuse = g_malice_from = g_close_at = g_malice_bad = g_malice_goes = g_malice_begins = g_no_debug = g_opens = 0; g_malice_at = 90; g_short_at = 60; g_fail = -1; g_world_at = 5000; g_list = LIST; g_config = "{\"AUTOLOAD_ENABLED\":false,\"AUTOLOAD_LIST\":\"malice.elf\"}"; g_procs = "{\"processes\":[]}"; }
+static void fresh(void) { memcpy(g_order, USUAL, sizeof(USUAL)); for (int m = 0; m < MODS; ++m) g_on[m] = 1; g_old_sliders = 0; g_bad_path = NULL; g_vimod = g_replay = g_debug = g_game = g_end_at = g_refuse = g_malice_from = g_close_at = g_malice_bad = g_malice_goes = g_malice_begins = g_no_debug = g_opens = 0; g_malice_at = 90; g_short_at = 60; g_fail = -1; g_world_at = 5000; g_list = LIST; g_config = "{\"AUTOLOAD_ENABLED\":false,\"AUTOLOAD_LIST\":\"malice.elf\"}"; g_procs = "{\"processes\":[]}"; }
 #define ALL "datos /loadpayload:repo/leonida%402 vimod replay /loadpayload:repo/ps5debug%403 malice shortcuts sliders "
 static void stops(const char *with, const char *started) { assert(go() > 0); assert(strstr(g_said, with)); assert(!strcmp(g_did, started)); }
 int main(void)
@@ -103,5 +109,32 @@ int main(void)
 	/* switched off, but there since before */
 	fresh(); only("replay"); g_old_sliders = 1; g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"ViceTuner.elf\"},{\"pid\":2,\"name\":\"leonida-ee.elf\"}]}";
 	assert(go() == DONE && !strcmp(g_did, "stop-sliders replay ") && g_is[M_LEONIDA] == S_STAYS && g_is[M_TUNER] == S_STAYS);
+	/* added ones: at their places, and never in the way of the rest */
+#define MORE ",{\"slot\":\"local/a\",\"filename\":\"A Mod_v1.9.elf\"},{\"slot\":\"local/b\",\"filename\":\"b.elf\",\"name\":\"Bee\",\"author\":\"C\"},{\"slot\":\"local/a2\",\"filename\":\"a mod_v1.10.elf\"}]}"
+	static char list[2048]; snprintf(list, sizeof(list), "%.*s%s", (int)strlen(LIST) - 2, LIST, MORE);
+	Listed all[16]; int n = read_payloads(list, all, 16);
+	assert(n == 8 && !strcmp(all[6].name, "Bee") && !strcmp(all[6].author, "C") && !all[7].name[0]);
+	assert(find_listed(all, n, "local/a", "zzz") == 5 && find_listed(all, n, "gone", "A MOD-2.elf") == 7 && find_listed(all, n, "gone", "A.elf") == -1 && read_payloads("{\"items\":[{\"slot\":\"a", all, 16) == 0 && read_payloads(list, all, 2) == 2);
+	assert(is_ours("GTA Mod Pack.elf") && is_ours("Leonida-3.elf") && !is_ours("fps.elf"));
+	static const int AT[] = {-1, M_TUNER, M_LEONIDA, M_VIMOD, M_REPLAY, M_GAME, M_MALICE, M_SHORTCUTS, M_SLIDERS};
+	static const char *const BEFORE[] = {"datos ", "datos ", "leonida%402 ", "vimod ", "replay ", "replay ", "malice ", "shortcuts ", "sliders "};
+	for (int k = 0; k < 9; ++k) {
+		fresh(); g_list = list; g_xs = 1; g_x[0] = (Extra){M_GAME + 1, 0, "local/b", "b.elf", "Bee"}; put(M_GAME + 1, AT[k]);
+		assert(go() == DONE && g_is[M_GAME + 1] == S_RUNS); const char *at = strstr(g_did, "/loadpayload:local/b saw0 "); size_t w = strlen(BEFORE[k]);
+		assert(at && at - g_did >= (long)w && !strncmp(at - w, BEFORE[k], w) && strlen(g_did) == strlen(ALL) + 26);
+		fresh(); put(M_GAME + 1, AT[k]); only(""); g_list = list; g_opens = 100; assert(go() == DONE && !strcmp(g_did, "/loadpayload:local/b saw0 ") && (g_time >= 160) == (k >= 5));
+	}
+	fresh(); g_list = list; g_xs = 3; g_x[1] = (Extra){M_GAME + 2, 1, "gone", "none.elf", "Nun"}; g_x[2] = (Extra){M_GAME + 3, 2, "local/a", "x", "A"}; put(M_GAME + 1, -1); put(M_GAME + 3, M_SLIDERS); put(M_GAME + 2, M_SLIDERS); g_runs = 1;
+	stops("Not loaded this time: Nun.", ALL "/loadpayload:local/a saw2 "); assert(g_is[M_GAME + 1] == S_RUNS && g_is[M_GAME + 2] == S_FAILED && g_is[M_GAME + 3] == S_RUNS);
+	g_runs = 0; fresh(); put(M_GAME + 1, -1); put(M_GAME + 3, M_SLIDERS); put(M_GAME + 2, M_SLIDERS); g_list = list; g_bad_path = "local"; assert(go() == PART && strstr(g_said, "time: Bee, Nun, A."));
+	/* the pack's own in another order */
+#define ORDER(...) do { static const int o[] = {__VA_ARGS__, -1}; fresh(); g_xs = 0; memcpy(g_order, o, sizeof(o)); } while (0)
+#define L "/loadpayload:repo/leonida%402 "
+#define DBG "/loadpayload:repo/ps5debug%403 "
+	ORDER(M_VIMOD, M_REPLAY, M_LEONIDA, M_TUNER, M_GAME, M_SLIDERS, M_SHORTCUTS, M_DEBUG, M_MALICE); g_opens = 100; assert(go() == DONE && !strcmp(g_did, "datos vimod replay " L "sliders shortcuts " DBG "malice ") && g_malice_from >= g_short_from + 60); for (int m = 0; m <= MODS; ++m) assert(g_is[m] == (m == M_TUNER ? S_OFF : S_RUNS));
+	ORDER(M_VIMOD, M_REPLAY, M_LEONIDA, M_TUNER, M_GAME, M_SLIDERS, M_SHORTCUTS, M_DEBUG, M_MALICE); g_bad_path = "leonida"; stops("Not loaded this time: Leonida.", "datos vimod replay " L "sliders shortcuts " DBG "malice ");
+	ORDER(M_LEONIDA, M_TUNER, M_VIMOD, M_GAME, M_REPLAY, M_DEBUG, M_MALICE, M_SHORTCUTS, M_SLIDERS); g_opens = 100; g_world_at = 0; assert(go() == DONE && !strcmp(g_did, "datos " L "vimod replay " DBG "malice shortcuts sliders ") && g_malice_from >= 160 && g_is[M_REPLAY] == S_RUNS);
+	ORDER(M_SHORTCUTS, M_SLIDERS, M_TUNER, M_LEONIDA, M_REPLAY, M_GAME, M_DEBUG, M_MALICE, M_VIMOD); assert(go() == DONE && !strcmp(g_did, "datos shortcuts sliders " L "replay " DBG "malice vimod "));
+	ORDER(M_SLIDERS, M_TUNER, M_LEONIDA, M_VIMOD, M_REPLAY, M_GAME, M_DEBUG, M_MALICE, M_SHORTCUTS); only("sliders"); assert(go() == DONE && !strcmp(g_did, "sliders ") && g_time < 60);
 	puts("order: all ok");
 }

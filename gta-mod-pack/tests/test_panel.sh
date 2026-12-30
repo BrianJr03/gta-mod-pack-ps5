@@ -13,8 +13,15 @@ is "no header" "$(curl -s -o /dev/null -w '%{http_code}' -d x $U/start)" 403
 is "other name" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:9895' $U/state)" 403
 is "ViceTuner not listed" "$(get "d['unlisted']")" "['tuner']"
 post /on sliders,malice,nonsense; is "debug follows Malice" "$(get "d['on']")" "['sliders', 'malice', 'debug']"
-post /profile $'A "b" <i>|\u00e9\nreplay,malice'; is "profile" "$(get "d['profiles']")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
+post /profile $'A "b" <i>|\u00e9\nreplay,malice'; is "profile" "$(get "[{'n': p['n'], 'on': p['on']} for p in d['profiles']]")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
 for i in 1 2 3 4 5 6 7; do post /profile "p$i"$'\nreplay'; done
+is "the order is put right" "$(post /on $'leonida,vimod\nvimod,x7,sliders,nonsense'; get "d['order']==['tuner','leonida','vimod','replay','game','debug','malice','shortcuts','sliders'],d['on']")" "(True, ['vimod', 'leonida'])"
+is "not to be added" "$(post /add local/pack)$(post /add nothing)" "This one can't be added.It is not in Payload Manager's list any more."
+is "added" "$(post /add local/my-mod)$(post /add local/my-mod)" "It is in the list already."
+is "its place" "$(post /on $'x0\nx0,tuner,sliders,x0'; get "d['order'][0],d['order'].count('x0'),d['profiles'][0]['order'][-1]")" "('x0', 1, 'x0')"
+is "another order" "$(post /on $'x0,replay\nmalice,vimod,game,replay,x0,malice,tuner,debug'; get "','.join(d['order'])")" "vimod,game,replay,x0,debug,malice,shortcuts,sliders,tuner,leonida"
+post /on $'x0\ntuner,leonida,vimod,replay,game,malice,shortcuts,sliders,x0'
+is "removed" "$(post /remove x3; post /remove tuner; post /remove x0; get "len(d['order']),d['on'],d['added']")" "There is no such mod.There is no such mod.(9, [], [])"
 is "nine are too many" "$(post /profile $'p9\nreplay')" "There are 8 profiles already. Delete one first."
 post /drop p3; is "deleted" "$(get "len(d['profiles'])")" 7
 is "long name" "$(post /profile "$(head -c 90 /dev/zero | tr '\0' x)"$'\nreplay')" "That name can't be used."
@@ -23,7 +30,7 @@ post /on replay,sliders,shortcuts,vimod,malice,leonida,tuner
 is "start" "$(post /start)" ""; is "second start refused" "$(post /start)" "The mods are being started already, or they run."
 sleep 2; is "waits for the game" "$(get "d['mods']['game'],d['mods']['replay'],d['mods']['tuner']")" "('starting', 'starting', 'off')"
 is "stop while it waits" "$(post /stop)" ""; until_phase idle; is "all off" "$(get "set(d['mods'].values())")" "{'off'}"
-is "sent once each" "$(sort /tmp/fake/out | uniq -c | tr -s ' \n' ' ')" " 1 page 1 start 0 1 start 1 "
+is "sent once each" "$(sort /tmp/fake/out | uniq -c | tr -s ' \n' ' ')" " 1 load leonida 1 page 1 start 0 1 start 1 "
 post /start; sleep 1.5; touch /tmp/fake/game; until_phase running; is "all run" "$(get "sorted(set(d['mods'].values())),d['says']")" "(['off', 'runs'], '')"
 is "not while the game is open" "$(post /stop)" "GTA VI is open. Save by hand, close the game, then stop the mods."
 is "no quit while they run" "$(post /quit)" "not now"
