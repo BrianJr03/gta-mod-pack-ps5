@@ -24,7 +24,7 @@ Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), open the game when it tells yo
 
 | Mod | What it adds | Open it with | Made by |
 |---|---|---|---|
-| **GTA Replay** | Plays finished story missions, strangers and side jobs again, with favorites. Can start unfinished ones early, after a warning. Sets a waypoint to a random event | **L1 + R3**, can be changed in its menu, or its web page, port 9896 | BrianJr03, built on [gta6-mission-replay](https://github.com/PhialsBasement/gta6-mission-replay) by PhialsBasement, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **GTA Replay** | Plays finished story missions, strangers and side jobs again, with favorites. Can start unfinished ones early, after a warning. Sets a waypoint to a random event | **L1 + R3**, can be changed in its menu, or its web page, port 9896 | [BrianJr03](https://github.com/BrianJr03/gta6-mission-replay-ps5), built on [gta6-mission-replay](https://github.com/PhialsBasement/gta6-mission-replay) by PhialsBasement, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **GTA Sliders** | Body sliders and presets for Lucia and Jason | its web page, port 9897. **R1 + D-pad down** once "Menu in the game" is on there | [BrianJr03](https://github.com/BrianJr03/gta-sliders), with sliders and presets from [Kerosene](https://github.com/ACDevkit/Kerosene) and the [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor) |
 | **GTA Shortcuts** | Shows every mod's buttons and web page on the weapon wheel, and draws the menu of GTA Sliders | hold **L1** | [BrianJr03](https://github.com/BrianJr03/gta-shortcuts), with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
@@ -48,7 +48,7 @@ Leonida Enhanced and ps5debug-NG have to be there. Without ViceTuner the pack go
 
 ## Status
 
-**Tested: pack 3.14 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) worked there too.
+**Tested: pack 3.14 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). The pack here is 3.15, which only changes the banner of GTA Replay's menu. [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) worked there too.
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
@@ -61,7 +61,7 @@ These VIModLoader mods work with the pack on a PS5. The first four were also tes
 | **Fight Club VI** | after 10 PM, go to one of its places on the map and talk to Abel | Works |
 | **Real Vehicles Pack** | replaces the game's cars by itself | Works |
 
-Versions: VIModLoader beta 0.35, GTA Replay 25, Malice on commit d82dfd8, GTA Shortcuts 1.5.0, GTA Sliders 8.
+Versions: VIModLoader beta 0.35, GTA Replay 26, Malice on commit d82dfd8, GTA Shortcuts 1.5.0, GTA Sliders 8.
 
 GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and GTA Sliders was called Body Sliders. Their folders on the PS5 keep the old names, so that your settings, favorites, presets and list stay.
 

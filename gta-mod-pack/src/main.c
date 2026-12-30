@@ -18,7 +18,7 @@
 
 #include <ps5/kernel.h>
 
-#define VERSION "3.14"
+#define VERSION "3.15"
 #define LOG_DIR "/data/gta-mod-pack"
 #define LOG_PATH LOG_DIR "/start.log"
 #define MODE_PATH "/data/vp_mode"
