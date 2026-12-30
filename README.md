@@ -16,7 +16,7 @@ Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), open the game when it tells yo
 | Game | GTA VI **PPSA38500**, version **01.003.001** only |
 | Console | Jailbroken PS5 with Payload Manager. Tested on firmware 14.42 |
 
-**[Set it up](#set-up-once)** · **[Start it each time](#each-time)** · **[GTA Reset](#gta-reset-play-again-without-restarting-the-ps5)** · **[If it stops](#if-it-stops)** · **[Releases](https://github.com/BrianJr03/gta-mod-pack-ps5/releases)**
+**[Set it up](#set-up-once)** · **[Start it each time](#each-time)** · **[GTA Reset](#gta-reset-play-again-without-restarting-the-ps5)** · **[If it stops](#if-it-stops)** · **[Releases](../../releases)**
 
 > For your own console and your own copy of the game, in single player. Back up your saves first.
 
