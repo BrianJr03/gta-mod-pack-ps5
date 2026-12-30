@@ -1,31 +1,53 @@
 # GTA Mod Pack PS5
 
-**Seven GTA VI mods for a jailbroken PS5, started in the right order by one file: [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf).**
-For PPSA38500 01.003.001 on firmware 14.42.
+**Run your GTA VI mods together on a jailbroken PS5, from one file.**
 
-## Mods included
+Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), open the game when it tells you to, and load your save. The pack starts up to seven mods in the order that lets them work side by side, waits for each one, and tells you if one didn't load.
+
+- **Replay missions** you finished, with strangers and side jobs, and keep your favorites.
+- **Change Lucia's and Jason's bodies** with sliders and presets.
+- **Use a mod menu**, and load mods such as Kerosene, SuperGTA, VI Emotes and Homestead.
+- **Raise the frame rate** and change the picture, camera and weather.
+- **See every mod's buttons** by holding L1.
+
+| Works with | |
+|---|---|
+| Game | GTA VI **PPSA38500**, version **01.003.001** only |
+| Console | Jailbroken PS5 with Payload Manager. Tested on firmware 14.42 |
+
+**[Set it up](#set-up-once)** · **[Start it each time](#each-time)** · **[If it stops](#if-it-stops)** · **[Releases](https://github.com/BrianJr03/gta-mod-pack-ps5/releases)**
+
+> For your own console and your own copy of the game, in single player. Back up your saves first.
+
+## Built in
 
 | Mod | What it adds | Open it with | Made by |
 |---|---|---|---|
-| **ViceTuner** * (optional) | Unlocks the frame rate, frame generation, VRR | its web page, port 6160 | [HSgod](https://github.com/HSgod/ViceTuner) |
-| **Leonida Enhanced** * | Higher frame rate, weather and rain fixes, own-music radio, camera and picture options | the **LEONIDA** tab in the game's settings | [lowbit](https://github.com/lowbit/leonida-enhanced-edition) |
-| **VIModLoader** | Loads mods such as **Kerosene**, **SuperGTA**, **VI Emotes** and **Homestead** | see [Status](#status) | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
 | **GTA Replay** | Plays finished story missions, strangers and side jobs again, with favorites. Can start unfinished ones early, after a warning. Sets a waypoint to a random event | **L1 + R3**, can be changed in its menu, or its web page, port 9896 | BrianJr03, built on [gta6-mission-replay](https://github.com/PhialsBasement/gta6-mission-replay) by PhialsBasement, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
-| **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
-| **GTA Shortcuts** | Shows every mod's buttons and web page on the weapon wheel, and draws the menu of GTA Sliders | hold **L1** | [BrianJr03](https://github.com/BrianJr03/gta-shortcuts), with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **GTA Sliders** | Body sliders and presets for Lucia and Jason | its web page, port 9897. **R1 + D-pad down** once "Menu in the game" is on there | [BrianJr03](https://github.com/BrianJr03/gta-sliders), with sliders and presets from [Kerosene](https://github.com/ACDevkit/Kerosene) and the [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor) |
+| **GTA Shortcuts** | Shows every mod's buttons and web page on the weapon wheel, and draws the menu of GTA Sliders | hold **L1** | [BrianJr03](https://github.com/BrianJr03/gta-shortcuts), with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
+| **VIModLoader** | Loads mods such as **Kerosene**, **SuperGTA**, **VI Emotes** and **Homestead** | see [Status](#status) | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
 
-\* The pack starts Leonida Enhanced, ps5debug-NG and ViceTuner from Payload Manager's list. The first two have to be there. Without ViceTuner the pack goes on. The other five mods are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
+Kerosene and the other mods that VIModLoader loads are [installed on the PS5 separately](#add-or-update-vimodloaders-mods).
+
+## Started from Payload Manager's list
+
+These are not in the file. Add them to Payload Manager yourself, and the pack starts them at the right moment.
+
+| Mod | What it adds | Open it with | Made by |
+|---|---|---|---|
+| **Leonida Enhanced** | Higher frame rate, weather and rain fixes, own-music radio, camera and picture options | the **LEONIDA** tab in the game's settings | [lowbit](https://github.com/lowbit/leonida-enhanced-edition) |
+| **ViceTuner** (optional) | Unlocks the frame rate, frame generation, VRR | its web page, port 6160 | [HSgod](https://github.com/HSgod/ViceTuner) |
+| **ps5debug-NG** | Nothing in the game. Malice Menu needs it to load | | OSR and Pharaoh2k |
+
+Leonida Enhanced and ps5debug-NG have to be there. Without ViceTuner the pack goes on.
 
 > Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open licence, so ask Bryce4643 before you share it or build on it. The licences of all parts are in [LICENSES.md](LICENSES.md).
-
-> For your own console and your own copy of the game, in single player. Back up your saves first.
 
 ## Status
 
 **Tested: pack 3.14 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#start-again-without-a-restart) worked there too.
-
-Up to pack 2, GTA Replay was sometimes too early with many VIModLoader mods and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no mod holds back the next. That was a matter of timing, so it takes more runs to be sure.
 
 These VIModLoader mods worked in the pack at the same time (pack 2):
 
