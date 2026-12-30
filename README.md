@@ -1,19 +1,21 @@
 # GTA Mod Pack PS5
 
-**Five GTA VI mods for a jailbroken PS5, started in the right order by one file: [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf).**
+**Seven GTA VI mods for a jailbroken PS5, started in the right order by one file: [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf).**
 For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Mods included
 
 | Mod | What it adds | Open it with | Made by |
 |---|---|---|---|
+| **ViceTuner** * (optional) | Unlocks the frame rate, frame generation, VRR | its web page, port 6160 | [HSgod](https://github.com/HSgod/ViceTuner) |
 | **Leonida Enhanced** * | Higher frame rate, weather and rain fixes, own-music radio, camera and picture options | the **LEONIDA** tab in the game's settings | [lowbit](https://github.com/lowbit/leonida-enhanced-edition) |
 | **VIModLoader** | Loads mods such as **Kerosene**, **SuperGTA**, **VI Emotes** and **Homestead** | see [Status](#status) | [flashierpeak](https://github.com/flashierpeak/VIModLoader), Kerosene by [ACDevkit](https://github.com/ACDevkit/Kerosene) |
-| **GTA Replay** | Plays finished story missions again | **L1 + R3**, can be changed in its menu | BrianJr03, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **GTA Replay** | Plays finished story missions, strangers and side jobs again, with favorites. Can start unfinished ones early, after a warning. Sets a waypoint to a random event | **L1 + R3**, can be changed in its menu, or its web page, port 9896 | BrianJr03, built on [gta6-mission-replay](https://github.com/PhialsBasement/gta6-mission-replay) by PhialsBasement, with menu code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
 | **Malice Menu** | Mod menu | **L3 + Square** | [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) |
-| **GTA Shortcuts** | Shows every mod's buttons on the weapon wheel, and draws the menu of GTA Sliders (a separate file) | hold **L1**; GTA Sliders: **R1 + D-pad down** | BrianJr03, with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **GTA Shortcuts** | Shows every mod's buttons and web page on the weapon wheel, and draws the menu of GTA Sliders | hold **L1** | [BrianJr03](https://github.com/BrianJr03/gta-shortcuts), with code from [OpenLeonidaMenu](https://github.com/jamesst20/OpenLeonidaMenu) |
+| **GTA Sliders** | Body sliders and presets for Lucia and Jason | its web page, port 9897. **R1 + D-pad down** once "Menu in the game" is on there | [BrianJr03](https://github.com/BrianJr03/gta-sliders), with sliders and presets from [Kerosene](https://github.com/ACDevkit/Kerosene) and the [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor) |
 
-\* The pack starts Leonida Enhanced and ps5debug-NG from Payload Manager's list, so both have to be there. The other four are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
+\* The pack starts Leonida Enhanced, ps5debug-NG and ViceTuner from Payload Manager's list. The first two have to be there. Without ViceTuner the pack goes on. The other five mods are in the file. Kerosene and other VIModLoader mods are installed on the PS5 separately.
 
 > Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open licence, so ask Bryce4643 before you share it or build on it. The licences of all parts are in [LICENSES.md](LICENSES.md).
 
@@ -21,7 +23,7 @@ For PPSA38500 01.003.001 on firmware 14.42.
 
 ## Status
 
-**Pack 3.3 has not been on a PS5 yet.** It is pack 3.2 with GTA Shortcuts 1.4.0, whose list shows the buttons that you set in your mods. [Pack 3.2](https://github.com/BrianJr03/gta-mod-pack-ps5/releases/tag/v3.2) ran on a PS5 on 2026-12-29 with all five mods, beside GTA Sliders 6 and its menu.
+**Tested: pack 3.14 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#start-again-without-a-restart) worked there too.
 
 Up to pack 2, GTA Replay was sometimes too early with many VIModLoader mods and refused, and then Malice and GTA Shortcuts were not started. Since pack 3 it waits for VIModLoader, and no mod holds back the next. That was a matter of timing, so it takes more runs to be sure.
 
@@ -35,24 +37,33 @@ These VIModLoader mods worked in the pack at the same time (pack 2):
 | **Homestead** | hold touchpad + Options | Works |
 | Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
 
-Versions: VIModLoader beta 0.35, GTA Replay 16, Malice on commit d82dfd8, GTA Shortcuts 1.4.0.
+Versions: VIModLoader beta 0.35, GTA Replay 25, Malice on commit d82dfd8, GTA Shortcuts 1.5.0, GTA Sliders 8.
 
-GTA Replay was called Mission Replay and GTA Shortcuts was called Mod Shortcuts. Their folders on the PS5 keep the old names, so that settings and your list stay.
+GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and GTA Sliders was called Body Sliders. Their folders on the PS5 keep the old names, so that your settings, favorites, presets and list stay.
 
 ## Set up, once
 
-1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list. They are not in this file.
-2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida may stay.
+1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list, and **ViceTuner** if you want it. They are not in this file.
+2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida and ViceTuner may stay.
 3. Download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
-1. Save by hand and close GTA VI. Restart the PS5 and jailbreak it, if any of the mods ran since the last restart.
+1. Save by hand and close GTA VI. If any of the mods ran since the last restart, [start GTA Reset](#start-again-without-a-restart) or restart the PS5 and jailbreak it.
 2. Start `GTA Mod Pack.elf` in Payload Manager.
-3. Wait for "Open GTA VI now and load your save".
+3. Wait for "Open GTA VI now and load your save". The PS5 beeps twice then, unless beeps are off in its settings.
 4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
 5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
+6. GTA Sliders comes last, some seconds later. One that runs already gives way to the pack's.
+
+## Start again without a restart
+
+[`GTA Reset.elf`](GTA%20Reset.elf) stops the mods that the pack leaves running, so that you can start the pack again. Save, close GTA VI, start it in Payload Manager and wait for "Done". It leaves Leonida, ps5debug-NG, ViceTuner and GTA Sliders running; the pack goes on with them. If it says that something is still running, restart the PS5 that time.
+
+## Unfinished missions in GTA Replay
+
+Turn on "Show unfinished missions" in its menu. An unfinished one starts only when you choose it a second time, after a warning. Quitting it puts your story back. **Finishing it counts**, and only a manual save from before takes that back, so make one in a separate slot first.
 
 ## Add or update VIModLoader's mods
 
@@ -72,7 +83,7 @@ The script adds and replaces files but deletes none. If VIModLoader's page then 
 
 Update one mod at a time. The set in [Status](#status) worked with the tested versions.
 
-**Not updated by the script:** Leonida, which has its own releases, and what is built into the pack: VIModLoader, GTA Replay, Malice and GTA Shortcuts. Those need a new build of the pack.
+**Not updated by the script:** Leonida, which has its own releases, and what is built into the pack: VIModLoader, GTA Replay, Malice, GTA Shortcuts and GTA Sliders. Those need a new build of the pack.
 
 ## If it stops
 
@@ -84,10 +95,12 @@ The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing
 | `/data/malice_loader.log` | Malice |
 | `/data/mission-replay/replay.log` | GTA Replay |
 | `/data/mod-shortcuts/loader.log` | GTA Shortcuts |
+| `/data/body-sliders/log.txt` | GTA Sliders |
+| `/data/gta-mod-pack/reset.log` | GTA Reset |
 
-`python3 tools/together.py --log` fetches all of these and VIModLoader's.
+`python3 tools/together.py --log` fetches the first four and VIModLoader's.
 
-A mod that does not go in never holds back the ones after it. At the end a message says which ones are missing: "Not loaded this time: ...". Malice gets up to four goes when the save is not loaded yet or the game is paused, and GTA Shortcuts always goes in last.
+A mod that does not go in never holds back the ones after it. At the end a message says which ones are missing: "Not loaded this time: ...". Malice gets up to four goes when the save is not loaded yet or the game is paused, and GTA Shortcuts and GTA Sliders always come last.
 
 GTA Replay waits for VIModLoader up to three minutes, and up to one minute when VIModLoader does nothing, for example with all its mods off.
 
@@ -105,8 +118,8 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 
 | Folder | Content |
 |---|---|
-| `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the four builds in it |
-| `source/` | how they differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. GTA Replay: `mission-replay-16.patch` on version 12 of Mission Replay. GTA Shortcuts (GPL-3.0): its whole source. VIModLoader (GPL-3.0): 32 bytes of beta 0.35 |
+| `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the five builds in it |
+| `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
 | `docs/` | what we learned about the game on this console |

@@ -3,7 +3,7 @@
 #define ORDER_H
 #include <stddef.h>
 enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, VIMOD_LOCK = 7441 };
-enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE, ELF_SHORTCUTS };
+enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE, ELF_SHORTCUTS, ELF_SLIDERS };
 /* The answer's body, 0-terminated, in a buffer that the next call uses again; NULL when it is not a 200. */
 const char *web(int port, int post, const char *path);
 int port_open(int port);
@@ -12,8 +12,10 @@ int game_open(void);
 /* By its log since start_elf(ELF_MALICE).  AGAIN: it could not begin yet and changed nothing. */
 enum { MALICE_WAITS, MALICE_READY, MALICE_AGAIN, MALICE_FAILED };
 int malice_state(void);
+int shortcuts_settled(void); /* by its log: it is in the game */
 int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
 void nap(int seconds);
+void beep(void); /* two short ones from the console */
 void tell(const char *text); /* the PS5's notification, and the log */
 void note(const char *text); /* the log only */
 int run_order(void);

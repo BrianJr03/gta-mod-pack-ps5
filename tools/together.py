@@ -31,7 +31,7 @@ from vimod import Problem
 STAGES = ["vimodloader", "replay", "all"]
 FILES = {
     "-vimodloader.elf": "798b1d6a221e275b8824c99adfa239a89f01dd7a3e1569a9aaba979de4a3799e",
-    "-mission-replay.elf": "ff750f8773475df20e20510d1210d383dbbee5c8e860aa62970a170a980690c6",
+    "-mission-replay.elf": "6318500835497337988d0877b819e66b182978914a8f1ac7531102bbb4861396",
     "-malice.elf": "0c0f3634b0600a6be206d9dad1fe360511c81c2af3ebdce498c13a707ad28989",
 }
 DEBUG_PORT = 744

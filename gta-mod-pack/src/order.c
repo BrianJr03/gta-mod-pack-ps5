@@ -1,6 +1,7 @@
 /*
- * Leonida, VIModLoader, GTA Replay, the game with a save loaded, ps5debug-NG, Malice, GTA Shortcuts: in this order,
- * with the waits between them that together.py has.  Leonida and ps5debug-NG are the ones in Payload Manager's list.
+ * ViceTuner, Leonida, VIModLoader, GTA Replay, the game with a save loaded, ps5debug-NG, Malice, GTA Shortcuts, GTA Sliders: in this
+ * order, with the waits between them that together.py has.  ViceTuner, Leonida and ps5debug-NG are the ones in Payload Manager's list;
+ * ViceTuner may be missing there.  It goes before Leonida, as Leonida's README asks.
  */
 #include "order.h"
 #include <ctype.h>
@@ -114,7 +115,8 @@ static int json_true(const char *json, const char *key)
 	return v && (!strncmp(v, "true", 4) || *v == '1' || !strncmp(v, "\"1\"", 3) || !strncmp(v, "\"true\"", 6));
 }
 
-static int start_listed(const char *slot, const char *name)
+/* `needed`: without it the pack stops, and says so. */
+static int start_listed(const char *slot, const char *name, int needed)
 {
 	char path[NAME * 3 + 32] = "/loadpayload:", line[NAME + 64];
 	size_t n = strlen(path);
@@ -123,8 +125,8 @@ static int start_listed(const char *slot, const char *name)
 		else n += (size_t)snprintf(path + n, sizeof(path) - n, "%%%02X", *c);
 	path[n] = 0;
 	int bad = !web(MANAGER, 1, path);
-	snprintf(line, sizeof(line), bad ? "Stopped: Payload Manager could not start %s." : "started %s", name);
-	(bad ? tell : note)(line);
+	snprintf(line, sizeof(line), !bad ? "started %s" : needed ? "Stopped: Payload Manager could not start %s." : "Payload Manager could not start %s", name);
+	(bad && needed ? tell : note)(line);
 	return bad;
 }
 static int start_ours(int which, const char *name)
@@ -200,10 +202,21 @@ static void wait_for_game(void)
 	nap(60);
 }
 
+/* GTA Sliders hooks nothing and waits for the world itself, so it could start at any time.  After "Ready" is how it was
+ * tested.  It is not held back for long when the game stays paused.  One that runs already gives way to it. */
+static int run_sliders(int after_shortcuts)
+{
+	if (after_shortcuts) {
+		nap(10); /* its new log */
+		for (int waited = 0; waited < 180 && game_open() && !shortcuts_settled(); waited += 3) nap(3);
+	}
+	return start_ours(ELF_SLIDERS, "GTA Sliders");
+}
+
 static int start_debugger(const char *slot, const char *name)
 {
 	if (port_open(DEBUGGER)) return 0;
-	if (start_listed(slot, name)) return -1;
+	if (start_listed(slot, name, 0)) return -1;
 	for (int i = 0; i < 15; ++i) {
 		nap(2);
 		if (port_open(DEBUGGER)) return 0;
@@ -233,11 +246,11 @@ static int run_malice(void)
 
 int run_order(void)
 {
-	char leonida[NAME], leonida_name[NAME], debug[NAME], debug_name[NAME], line[256];
+	char leonida[NAME], leonida_name[NAME], debug[NAME], debug_name[NAME], tuner[NAME], tuner_name[NAME], line[256];
 
 	/* All of this before anything is started. */
 	if (port_open(VIMOD_LOCK) || port_open(REPLAY)) {
-		tell("Stopped: VIModLoader or GTA Replay is running already. Restart the PS5 and jailbreak it first.");
+		tell("Stopped: VIModLoader or GTA Replay is running already. Start GTA Reset first, or restart the PS5.");
 		return 1;
 	}
 	if (game_open()) {
@@ -252,10 +265,11 @@ int run_order(void)
 	}
 	int leonidas = pick_payload(list, "leonida", leonida, sizeof(leonida), leonida_name, sizeof(leonida_name));
 	int debuggers = pick_payload(list, "ps5debug", debug, sizeof(debug), debug_name, sizeof(debug_name));
+	int tuners = pick_payload(list, "vicetuner", tuner, sizeof(tuner), tuner_name, sizeof(tuner_name));
 	const char *running = web(MANAGER, 0, "/processes_list");
-	int leonida_runs = running && has(running, "leonida");
+	int leonida_runs = running && has(running, "leonida"), tuner_runs = running && has(running, "vicetuner");
 	if (running && has(running, "shortcuts")) {
-		tell("Stopped: GTA Shortcuts is running already. Restart the PS5 and jailbreak it first.");
+		tell("Stopped: GTA Shortcuts is running already. Start GTA Reset first, or restart the PS5.");
 		return 1;
 	}
 	if ((!leonidas && !leonida_runs) || (!debuggers && !port_open(DEBUGGER))) {
@@ -263,19 +277,26 @@ int run_order(void)
 		tell(line);
 		return 1;
 	}
-	if (leonidas > 1 || debuggers > 1) note("more than one in the list: the newest name is used");
+	if (leonidas > 1 || debuggers > 1 || tuners > 1) note("more than one in the list: the newest name is used");
 	if (data_mode_on()) {
 		tell("Stopped: VIModLoader's \"datos\" setting could not be written.");
 		return 1;
 	}
 
 	tell("Starting the mods. Don't open GTA VI yet.");
+	g_missing[0] = 0;
+	if (tuner_runs) note("ViceTuner is running already");
+	else if (!tuners) note("ViceTuner is not in the list: without it");
+	else {
+		if (leonida_runs) note("ViceTuner goes after Leonida this time, because that runs already");
+		if (start_listed(tuner, tuner_name, 0)) missing("ViceTuner", "could not be started");
+		nap(5);
+	}
 	if (leonida_runs) note("Leonida is running already");
 	else {
-		if (start_listed(leonida, leonida_name)) return 1;
+		if (start_listed(leonida, leonida_name, 1)) return 1;
 		nap(8);
 	}
-	g_missing[0] = 0;
 	if (start_ours(ELF_VIMOD, "VIModLoader")) missing("VIModLoader", "could not be started");
 	nap(8);
 	int replay = -1;
@@ -285,6 +306,7 @@ int run_order(void)
 			replay = web(REPLAY, 0, "/state") ? 0 : -1;
 		}
 	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
+	beep();
 	if (!replay) replay = wait_for_replay();
 	if (replay) missing("GTA Replay", replay > 0 ? "did not go in" : "ended");
 	else note("GTA Replay is in the game");
@@ -292,17 +314,19 @@ int run_order(void)
 	nap(10);
 	int malice = start_debugger(debug, debug_name) ? 1 : run_malice();
 	if (malice < 0) {
-		tell("Stopped: GTA VI closed. Restart the PS5 before you try again.");
+		tell("Stopped: GTA VI closed. Start GTA Reset before you try again, or restart the PS5.");
 		return 1;
 	}
 	if (malice) missing("Malice", "did not get ready");
 	else note("Malice is ready");
-	if (start_ours(ELF_SHORTCUTS, "GTA Shortcuts")) missing("GTA Shortcuts", "could not be started");
+	int shortcuts = start_ours(ELF_SHORTCUTS, "GTA Shortcuts");
+	if (shortcuts) missing("GTA Shortcuts", "could not be started");
+	if (run_sliders(!shortcuts)) missing("GTA Sliders", "could not be started");
 	if (g_missing[0]) {
 		snprintf(line, sizeof(line), "Not loaded this time: %s.\nThe other mods keep running.", g_missing);
 		tell(line);
 		return 1;
 	}
-	note("done: GTA Shortcuts tells the rest itself");
+	note("done");
 	return 0;
 }

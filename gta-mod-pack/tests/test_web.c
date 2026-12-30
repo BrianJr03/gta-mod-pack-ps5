@@ -3,7 +3,7 @@
 #include "../src/main.c"
 #undef main
 #include <assert.h>
-const uint8_t elf_vimod[1], elf_vimod_end[1], elf_replay[1], elf_replay_end[1], elf_malice[1], elf_malice_end[1], elf_shortcuts[1], elf_shortcuts_end[1];
+const uint8_t elf_vimod[1], elf_vimod_end[1], elf_replay[1], elf_replay_end[1], elf_malice[1], elf_malice_end[1], elf_shortcuts[1], elf_shortcuts_end[1], elf_sliders[1], elf_sliders_end[1];
 int sceKernelSendNotificationRequest(int a, notify_request_t *b, size_t c, int d) { (void)a, (void)b, (void)c, (void)d; return 0; }
 int sceKernelGetAppInfo(pid_t a, void *b) { (void)a, (void)b; return -1; }
 int fake_sysctl(void *o, size_t *l) { (void)o, (void)l; return -1; }

@@ -16,11 +16,17 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <ps5/kernel.h>
+
+#define VERSION "3.14"
 #define LOG_DIR "/data/gta-mod-pack"
 #define LOG_PATH LOG_DIR "/start.log"
 #define MODE_PATH "/data/vp_mode"
 #ifndef MALICE_LOG
 #define MALICE_LOG "/data/malice_loader.log"
+#endif
+#ifndef SHORTCUTS_LOG
+#define SHORTCUTS_LOG "/data/mod-shortcuts/loader.log"
 #endif
 #define ELF_LOADER 9021
 #define LOCK 17446
@@ -33,7 +39,7 @@ int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 int sceKernelGetAppInfo(pid_t, void *);
 
 extern const uint8_t elf_vimod[], elf_vimod_end[], elf_replay[], elf_replay_end[], elf_malice[], elf_malice_end[],
-    elf_shortcuts[], elf_shortcuts_end[];
+    elf_shortcuts[], elf_shortcuts_end[], elf_sliders[], elf_sliders_end[];
 static time_t g_began;
 static struct stat g_malice_log; /* its log before this start */
 
@@ -48,11 +54,37 @@ void tell(const char *text)
 {
 	static notify_request_t request;
 	memset(&request, 0, sizeof(request));
-	snprintf(request.message, sizeof(request.message), "GTA Mod Pack\n%s", text);
+	snprintf(request.message, sizeof(request.message), "GTA Mod Pack (v" VERSION ")\n%s", text);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 	note(text);
 }
 void nap(int seconds) { sleep((unsigned)seconds); }
+
+/* The controller can only be made to vibrate by the program that is in front, so the console's own beeper it is.  Its
+ * call needs a system program's rights, which are given back at once.  Looked up here and not linked: a firmware
+ * without it only has no beep.  Nothing is heard when beeps are off in the PS5's settings. */
+void beep(void)
+{
+	static const uint8_t all[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+	uint8_t caps[16];
+	char line[96];
+	pid_t me = getpid();
+	intptr_t at = kernel_dynlib_dlsym(me, 1, "sceKernelIccSetBuzzer"); /* 1: libkernel */
+	uint64_t id = kernel_get_ucred_authid(me);
+	if (at <= 0x10000 || (uint64_t)at >> 47 || !id || kernel_get_ucred_caps(me, caps)) {
+		note("no beep: the console's call was not found");
+		return;
+	}
+	int bad = kernel_set_ucred_authid(me, 0x3800000000010003) || kernel_set_ucred_caps(me, all);
+	if (!bad)
+		for (int i = 0; i < 2 && !bad; ++i) {
+			if (i) usleep(350000);
+			bad = ((int (*)(int))at)(1);
+		}
+	int left = kernel_set_ucred_caps(me, caps) | kernel_set_ucred_authid(me, id);
+	snprintf(line, sizeof(line), "beep: %#x%s", (unsigned)bad, left ? ", rights not given back" : "");
+	note(line);
+}
 
 static int join(int port, int seconds)
 {
@@ -122,7 +154,7 @@ const char *web(int port, int post, const char *path)
 
 int start_elf(int which)
 {
-	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}, {elf_shortcuts, elf_shortcuts_end}};
+	static const uint8_t *const part[][2] = {{elf_vimod, elf_vimod_end}, {elf_replay, elf_replay_end}, {elf_malice, elf_malice_end}, {elf_shortcuts, elf_shortcuts_end}, {elf_sliders, elf_sliders_end}};
 	if (which == ELF_MALICE && stat(MALICE_LOG, &g_malice_log)) memset(&g_malice_log, 0, sizeof(g_malice_log));
 	int s = -1;
 	for (int i = 0; i < 20 && s < 0; ++i) { /* right after another start it may be busy */
@@ -154,6 +186,17 @@ int malice_state(void)
 	if (strstr(last, "not GTA VI 01.003.001") || strstr(last, "too big for the memory")) return MALICE_FAILED;
 	if (strstr(last, "nothing was changed") || strstr(last, "game not running")) return MALICE_AGAIN;
 	return !strncmp(last, "stopped:", 8) || strstr(last, "restart the game") ? MALICE_FAILED : MALICE_WAITS;
+}
+
+/* It begins a new log with each start. */
+int shortcuts_settled(void)
+{
+	static char text[0x10000];
+	FILE *f = fopen(SHORTCUTS_LOG, "rb");
+	if (!f) return 0;
+	text[fread(text, 1, sizeof(text) - 1, f)] = 0;
+	fclose(f);
+	return strstr(text, "hooks: render and controller in place") != NULL; /* "Ready" comes right after it, on the screen only */
 }
 
 static int is_gta(pid_t pid)
@@ -214,7 +257,7 @@ int main(void)
 		return 1;
 	}
 	unlink(LOG_PATH);
-	note("GTA Mod Pack 3.3");
+	note("GTA Mod Pack " VERSION);
 	int result = run_order();
 	close(lock);
 	return result;

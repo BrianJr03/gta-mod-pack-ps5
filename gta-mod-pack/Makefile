@@ -1,4 +1,4 @@
-# Needs ps5-payload-sdk of 2026-12-17 or newer (firmware 14.42), and the four files in parts/.
+# Needs ps5-payload-sdk of 2026-12-17 or newer (firmware 14.42), and the five files in parts/.
 ifndef PS5_PAYLOAD_SDK
 $(error PS5_PAYLOAD_SDK is undefined)
 endif
