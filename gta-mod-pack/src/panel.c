@@ -172,6 +172,15 @@ static int work(void *(*what)(void *))
 	return 0;
 }
 
+/* So that nobody is stuck with it: the page may be behind the game by now. */
+static void by_itself_is_on(void)
+{
+	char at[64], line[256];
+	if (my_address(at, sizeof(at))) snprintf(line, sizeof(line), "The mods start by themselves. To turn that off, open port %d of this PS5's address on your computer.", PANEL_PORT);
+	else snprintf(line, sizeof(line), "The mods start by themselves. To turn that off, open this on your computer:\nhttp://%s:%d", at, PANEL_PORT);
+	notify(line);
+}
+
 static const char *do_start(void)
 {
 	const char *no = NULL;
@@ -437,7 +446,9 @@ static int serve(int s, int from_here)
 		LOCKED(read_ids(body, g.on); bad = save());
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/by-itself")) {
-		LOCKED(g.by_itself = body[0] == '1'; bad = save());
+		int now = body[0] == '1', before;
+		LOCKED(before = g.by_itself; g.by_itself = now; bad = save());
+		if (now && !before && !bad) by_itself_is_on();
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
 	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
@@ -483,7 +494,7 @@ int panel_run(void)
 		if (g_has_worker) pthread_join(g_worker, NULL);
 		return no != NULL;
 	}
-	if (!left && g.by_itself) do_start();
+	if (!left && g.by_itself && !do_start()) by_itself_is_on();
 	open_page();
 	for (time_t last = 0;;) {
 		struct timeval second = {1, 0}, limit = {1, 0};

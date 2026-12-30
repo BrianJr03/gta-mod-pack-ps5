@@ -32,8 +32,13 @@ post /stop; until_phase idle
 touch /tmp/fake/malice-fails /tmp/fake/game; is "game open first" "$(post /start; sleep 1; get "d['phase'],'GTA VI is open' in d['says']")" "('idle', True)"
 rm /tmp/fake/game; post /start; sleep 1; touch /tmp/fake/game; until_phase running; is "one failed" "$(get "d['mods']['malice'],d['mods']['sliders'],d['says'][:28]")" "('failed', 'runs', 'Not loaded this time: Malice')"
 rm /tmp/fake/game /tmp/fake/malice-fails; post /stop; until_phase idle
-post /by-itself 1; post /on leonida; post /quit; wait $P; is "gives way" $? 0
+told() { grep -c "$1" /tmp/fake/notified; }
+is "no word of it before" "$(told 'by themselves\. To')" 0
+post /by-itself 1; post /by-itself 1; is "told once when switched on" "$(told 'start by themselves')/$(told '^http://192.0.2.7:9895$')" 1/1
+is "not on the page" "$(get "'themselves' in d['says']")" False
+post /by-itself 0; is "nothing when switched off" "$(told 'start by themselves')" 1; post /by-itself 1; rm /tmp/fake/notified; post /on leonida; post /quit; wait $P; is "gives way" $? 0
 start "$1"; until_phase running; is "by itself, last choices" "$(get "d['ran'],len(d['profiles'])")" "(['leonida'], 7)"
+is "told at the start" "$(told 'start by themselves')/$(told '^http://192.0.2.7:9895$')" 1/1
 printf 'POST /on HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999999\r\n\r\nx' | timeout 1 nc 127.0.0.1 9895; head -c 20000 /dev/urandom | timeout 1 nc 127.0.0.1 9895 >/dev/null 2>&1; is "still there" "$(get "d['on']")" "['leonida']"
 kill $P; wait $P 2>/dev/null; post /x >/dev/null
 printf 'on=\nby_itself=2\nprofile=|x\nprofile=\nzzz\n' > /tmp/fake/log/settings.txt; LEFT=1 start "$1"; is "odd settings, mods left" "$(get "d['on'],d['profiles'],d['phase']")" "([], [], 'left')"

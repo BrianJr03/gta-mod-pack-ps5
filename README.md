@@ -51,7 +51,7 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
-**Tested: pack 3.19 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV.
+**Tested: pack 3.19 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV. The pack here is 3.20, which only adds a notification that says how to turn off "Start by itself next time".
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
@@ -96,7 +96,7 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | The switches | Turn each mod on or off. ps5debug-NG follows Malice Menu. Changes made while the mods run apply the next time they start |
 | **Profiles** | "Everything" and "Only Replay and Sliders" are there already. You can save up to 8 of your own |
 | **Start** | Starts the mods that are on. Nothing starts before you press it |
-| **Start by itself next time** | The pack then starts your last choice without waiting for the button |
+| **Start by itself next time** | The pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again |
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
 

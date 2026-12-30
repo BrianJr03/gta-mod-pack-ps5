@@ -18,7 +18,9 @@ time_t g_began;
 static volatile int vimod, rep, sliders, debug, leonida, tuner, starts;
 static int file(const char *p) { struct stat s; return !stat(p, &s); }
 void note(const char *t) { FILE *f = fopen(LOG_PATH, "a"); if (!f) return; fprintf(f, "%5ld s  %s\n", (long)(time(NULL) - g_began), t); fclose(f); }
-void tell(const char *t) { note(t); panel_says(t); }
+void notify(const char *t) { note(t); FILE *f = fopen("/tmp/fake/notified", "a"); if (f) fprintf(f, "%s\n", t), fclose(f); }
+int my_address(char *o, size_t c) { return getenv("OFFLINE") ? -1 : (snprintf(o, c, "192.0.2.7"), 0); }
+void tell(const char *t) { notify(t); panel_says(t); }
 void nap(int s) { while (s-- > 0) { panel_may_end(); usleep(SLOW * 1000); } }
 int game_open(void) { return file("/tmp/fake/game"); }
 int data_mode_on(void) { return 0; }

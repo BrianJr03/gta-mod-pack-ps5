@@ -2,6 +2,7 @@
 #include "order.h"
 #include "panel.h"
 #include <arpa/inet.h>
+#include <ifaddrs.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <stdint.h>
@@ -43,14 +44,32 @@ void note(const char *text)
 	fprintf(f, "%5ld s  %s\n", (long)(time(NULL) - g_began), text);
 	fclose(f);
 }
-void tell(const char *text)
+void notify(const char *text)
 {
 	notify_request_t request; /* two threads may tell */
 	memset(&request, 0, sizeof(request));
 	snprintf(request.message, sizeof(request.message), "GTA Mod Pack (v" VERSION ")\n%s", text);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 	note(text);
+}
+void tell(const char *text)
+{
+	notify(text);
 	panel_says(text);
+}
+int my_address(char *out, size_t cap)
+{
+	struct ifaddrs *all, *a;
+	int bad = -1;
+	if (getifaddrs(&all)) return -1;
+	for (a = all; a && bad; a = a->ifa_next) {
+		if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET || !strncmp(a->ifa_name, "lo", 2)) continue;
+		struct in_addr at = ((struct sockaddr_in *)a->ifa_addr)->sin_addr;
+		if (at.s_addr == htonl(INADDR_ANY) || (ntohl(at.s_addr) >> 24) == 127) continue; /* 0.0.0.0: not connected yet */
+		bad = !inet_ntop(AF_INET, &at, out, (socklen_t)cap);
+	}
+	freeifaddrs(all);
+	return bad;
 }
 void nap(int seconds)
 {
