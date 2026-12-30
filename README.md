@@ -6,7 +6,7 @@ Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), open the game when it tells yo
 
 - **Replay missions** you finished, with strangers and side jobs, and keep your favorites.
 - **Change Lucia's and Jason's bodies** with sliders and presets.
-- **Use a mod menu**, and load mods such as Kerosene, SuperGTA, VI Emotes and Homestead.
+- **Use a mod menu**, and load mods such as Kerosene, SuperGTA, VI Emotes, Homestead, Fight Club VI and the Real Vehicles Pack.
 - **Raise the frame rate** and change the picture, camera and weather.
 - **See every mod's buttons** by holding L1.
 
@@ -49,7 +49,7 @@ Leonida Enhanced and ps5debug-NG have to be there. Without ViceTuner the pack go
 
 **Tested: pack 3.14 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#start-again-without-a-restart) worked there too.
 
-These VIModLoader mods worked in the pack at the same time (pack 2):
+These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
 | VIModLoader mod | Open it with | In the pack |
 |---|---|---|
@@ -57,7 +57,8 @@ These VIModLoader mods worked in the pack at the same time (pack 2):
 | **SuperGTA** (needs VISE) | R1 + D-pad up | Works |
 | **VI Emotes** (needs VISE) | hold D-pad left | Works |
 | **Homestead** | hold touchpad + Options | Works |
-| Fight Club VI, Real Vehicles Pack | | Not tested in the pack |
+| **Fight Club VI** | after 10 PM, go to one of its places on the map and talk to Abel | Works |
+| **Real Vehicles Pack** | replaces the game's cars by itself | Works |
 
 Versions: VIModLoader beta 0.35, GTA Replay 25, Malice on commit d82dfd8, GTA Shortcuts 1.5.0, GTA Sliders 8.
 
