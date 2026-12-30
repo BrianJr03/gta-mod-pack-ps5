@@ -15,7 +15,6 @@ int malice_state(void);
 int shortcuts_settled(void); /* by its log: it is in the game */
 int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
 void nap(int seconds);
-void beep(void); /* two short ones from the console */
 void tell(const char *text); /* the PS5's notification, and the log */
 void note(const char *text); /* the log only */
 int run_order(void);

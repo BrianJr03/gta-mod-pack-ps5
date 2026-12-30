@@ -7,8 +7,6 @@ static char g_did[4096], g_said[8192];
 static int g_time, g_vimod, g_replay, g_debug, g_game, g_world_at, g_end_at, g_fail, g_refuse, g_malice_at, g_malice_from, g_close_at;
 static const char *g_list, *g_config, *g_procs, *g_bad_path;
 static void did(const char *s) { strcat(strcat(g_did, s), " "); }
-static int g_beeps, g_beep_at;
-void beep(void) { ++g_beeps; g_beep_at = g_time; }
 void nap(int s) { g_time += s; assert(g_time < 1000000); }
 void note(const char *t) { strcat(strcat(g_said, t), "|"); }
 void tell(const char *t) { note(t); }
@@ -79,8 +77,6 @@ int main(void)
 	fresh(); g_close_at = 5050; stops("GTA VI closed", "datos /loadpayload:repo/leonida%402 vimod replay /loadpayload:repo/ps5debug%403 malice ");
 	/* GTA Sliders: after "Ready", but not held back for ever, nor by a mod that failed; one that runs already doesn't matter */
 	fresh(); assert(!go() && g_slid_at >= g_short_from + 60 && g_slid_at < g_short_from + 70);
-	fresh(); g_beeps = 0; assert(!go() && g_beeps == 1 && g_beep_at < 60);
-	fresh(); g_game = 1; g_beeps = 0; stops("GTA VI is open", ""); assert(!g_beeps);
 	fresh(); g_short_at = 100000; assert(!go() && g_slid_at <= g_short_from + 200);
 	fresh(); g_fail = ELF_SLIDERS; stops("Not loaded this time: GTA Sliders.", ALL);
 	fresh(); g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"gta-sliders.elf\"},{\"pid\":2,\"name\":\"leonida-ee.elf\"}]}"; g_debug = 1; assert(!go() && !strcmp(g_did, "datos vimod replay malice shortcuts sliders "));

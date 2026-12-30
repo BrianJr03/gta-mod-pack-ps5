@@ -16,9 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include <ps5/kernel.h>
-
-#define VERSION "3.15"
+#define VERSION "3.16"
 #define LOG_DIR "/data/gta-mod-pack"
 #define LOG_PATH LOG_DIR "/start.log"
 #define MODE_PATH "/data/vp_mode"
@@ -59,32 +57,6 @@ void tell(const char *text)
 	note(text);
 }
 void nap(int seconds) { sleep((unsigned)seconds); }
-
-/* The controller can only be made to vibrate by the program that is in front, so the console's own beeper it is.  Its
- * call needs a system program's rights, which are given back at once.  Looked up here and not linked: a firmware
- * without it only has no beep.  Nothing is heard when beeps are off in the PS5's settings. */
-void beep(void)
-{
-	static const uint8_t all[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
-	uint8_t caps[16];
-	char line[96];
-	pid_t me = getpid();
-	intptr_t at = kernel_dynlib_dlsym(me, 1, "sceKernelIccSetBuzzer"); /* 1: libkernel */
-	uint64_t id = kernel_get_ucred_authid(me);
-	if (at <= 0x10000 || (uint64_t)at >> 47 || !id || kernel_get_ucred_caps(me, caps)) {
-		note("no beep: the console's call was not found");
-		return;
-	}
-	int bad = kernel_set_ucred_authid(me, 0x3800000000010003) || kernel_set_ucred_caps(me, all);
-	if (!bad)
-		for (int i = 0; i < 2 && !bad; ++i) {
-			if (i) usleep(350000);
-			bad = ((int (*)(int))at)(1);
-		}
-	int left = kernel_set_ucred_caps(me, caps) | kernel_set_ucred_authid(me, id);
-	snprintf(line, sizeof(line), "beep: %#x%s", (unsigned)bad, left ? ", rights not given back" : "");
-	note(line);
-}
 
 static int join(int port, int seconds)
 {

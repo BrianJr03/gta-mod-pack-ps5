@@ -306,7 +306,6 @@ int run_order(void)
 			replay = web(REPLAY, 0, "/state") ? 0 : -1;
 		}
 	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
-	beep();
 	if (!replay) replay = wait_for_replay();
 	if (replay) missing("GTA Replay", replay > 0 ? "did not go in" : "ended");
 	else note("GTA Replay is in the game");
