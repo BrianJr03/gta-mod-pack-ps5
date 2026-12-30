@@ -48,7 +48,7 @@ Leonida Enhanced and ps5debug-NG have to be there. Without ViceTuner the pack go
 
 ## Status
 
-**Tested: pack 3.15 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). The pack here is 3.16, which only takes out the PS5's beep when it is time to open the game. [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) worked there too.
+**Tested: pack 3.16 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) worked there too.
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
