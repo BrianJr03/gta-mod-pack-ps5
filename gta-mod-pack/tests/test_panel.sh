@@ -21,6 +21,7 @@ is "added" "$(post /add local/my-mod)$(post /add local/my-mod)" "It is in the li
 is "its place" "$(post /on $'x0\nx0,tuner,sliders,x0'; get "d['order'][0],d['order'].count('x0'),d['profiles'][0]['order'][-1]")" "('x0', 1, 'x0')"
 is "another order" "$(post /on $'x0,replay\nmalice,vimod,game,replay,x0,malice,tuner,debug'; get "','.join(d['order'])")" "vimod,game,replay,x0,debug,malice,shortcuts,sliders,tuner,leonida"
 post /on $'x0\ntuner,leonida,vimod,replay,game,malice,shortcuts,sliders,x0'
+is "a port" "$(post /port "x0 8097"; post /port "x0 99999"; post /port "x9 1"; get "d['added'][0]['port']")" "A port is a number from 1 to 65535.There is no such mod.8097"
 is "removed" "$(post /remove x3; post /remove tuner; post /remove x0; get "len(d['order']),d['on'],d['added']")" "There is no such mod.There is no such mod.(9, [], [])"
 is "nine are too many" "$(post /profile $'p9\nreplay')" "There are 8 profiles already. Delete one first."
 post /drop p3; is "deleted" "$(get "len(d['profiles'])")" 7

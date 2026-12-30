@@ -103,11 +103,13 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | **Start** | Starts the mods that are on. Nothing starts before you press it |
 | **Start by itself next time** | The pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again |
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
+| **Open page** | Next to a mod that runs and has a web page: GTA Replay, GTA Sliders and ViceTuner. For a mod you added, choose it on a computer and type the port of its page |
+| **Settings** | On a computer, the pages of the mods can open by themselves in new tabs as the mods start. Off at first. Keep the manager open and allow pop-ups for it |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
 | **Reset** | On the Status page. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
 
-On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoader, such as Kerosene, are switched on its own page.
+On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoader, such as Kerosene, are switched on its own page, which opens on the PS5 only.
 
 The page has no password: anyone in your home network can open it. Don't forward its port to the internet.
 

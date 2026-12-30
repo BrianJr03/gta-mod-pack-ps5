@@ -31,7 +31,7 @@ static const char *const STATE[] = {"off", "next", "starting", "runs", "failed",
 enum { X0 = M_GAME + 1, ALL = X0 + ADDED, LISTED = 192 }; /* the added ones are X0, X0 + 1, ... */
 typedef struct { int on[ALL], order[ALL]; } Choice; /* order: ends with -1 */
 typedef struct { char name[NAME_LEN]; Choice c; } Profile;
-typedef struct { char slot[128], file[128], name[64]; } Added; /* no slot: free */
+typedef struct { char slot[128], file[128], name[64]; int port; } Added; /* no slot: free.  port: of its web page, 0 when nobody said */
 
 static struct {
 	Added added[ADDED];                    /* the settings */
@@ -177,6 +177,9 @@ static void load(void)
 			snprintf(g.added[i].slot, sizeof(g.added->slot), "%s", end);
 			snprintf(g.added[i].file, sizeof(g.added->file), "%s", file);
 			snprintf(g.added[i].name, sizeof(g.added->name), "%s", name);
+		} else if (!strncmp(line, "mod_port=", 9)) {
+			int i, port;
+			if (sscanf(line + 9, "%d|%d", &i, &port) == 2 && i >= 0 && i < ADDED && port > 0 && port < 65536) g.added[i].port = port;
 		} else if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.now.on);
 		else if (!strncmp(line, "order=", 6)) read_order(line + 6, g.now.order);
 		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
@@ -198,6 +201,8 @@ static int save(void)
 	if (!f) return -1;
 	for (int i = 0; i < ADDED; ++i)
 		if (g.added[i].slot[0]) fprintf(f, "mod=%d|%s|%s|%s\n", i, g.added[i].slot, g.added[i].file, g.added[i].name);
+	for (int i = 0; i < ADDED; ++i)
+		if (g.added[i].slot[0] && g.added[i].port) fprintf(f, "mod_port=%d|%d\n", i, g.added[i].port);
 	fprintf(f, "on=%s\n", write_ids(g.now.on, ids, sizeof(ids)));
 	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
 	for (int i = 0; i < g.profiles; ++i) {
@@ -251,6 +256,7 @@ static const char *add_mod(const char *slot)
 		memcpy(g.added[i].slot, all[at].slot, sizeof(g.added->slot));
 		memcpy(g.added[i].file, all[at].file, sizeof(g.added->file));
 		name_of(&all[at], g.added[i].name);
+		g.added[i].port = 0;
 		g.now.on[X0 + i] = 1;
 		g.listed[X0 + i] = 1;
 		tidy(&g.now);
@@ -259,6 +265,25 @@ static const char *add_mod(const char *slot)
 	}
 	pthread_mutex_unlock(&g_lock);
 	free(all);
+	return no;
+}
+/* "x0 8097"; without a number it has no page. */
+static const char *set_port(const char *text)
+{
+	const char *no = "There is no such mod.", *number = strchr(text, ' ');
+	char id[8] = "", *end = NULL;
+	const char *at = id;
+	long port = number ? strtol(number + 1, &end, 10) : 0;
+	if (!number || (size_t)(number - text) >= sizeof(id)) return no;
+	if (*end || port < 0 || port > 65535) return "A port is a number from 1 to 65535.";
+	memcpy(id, text, (size_t)(number - text));
+	pthread_mutex_lock(&g_lock);
+	int m = next_id(&at);
+	if (m >= X0) {
+		g.added[m - X0].port = (int)port;
+		no = save() ? "The settings could not be saved." : NULL;
+	}
+	pthread_mutex_unlock(&g_lock);
 	return no;
 }
 static const char *remove_mod(const char *id)
@@ -514,7 +539,7 @@ static size_t state(char *into, size_t cap)
 		put_text(&o, g.added[i].name);
 		put(&o, ",\"file\":");
 		put_text(&o, g.added[i].file);
-		put(&o, "}");
+		put(&o, ",\"port\":%d}", g.added[i].port);
 	}
 	put(&o, "]");
 	put(&o, ",\"profiles\":[");
@@ -744,6 +769,7 @@ static int serve(int s, int from_here)
 	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
 	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
 	else if (!strcmp(path, "/add")) said(s, add_mod(body));
+	else if (!strcmp(path, "/port")) said(s, set_port(body));
 	else if (!strcmp(path, "/remove")) said(s, remove_mod(body));
 	else if (!strcmp(path, "/start")) said(s, do_start());
 	else if (!strcmp(path, "/stop")) said(s, do_stop(0));
