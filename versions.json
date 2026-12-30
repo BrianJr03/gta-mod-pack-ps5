@@ -1,14 +1,15 @@
 {
  "versions": [
   {
-   "version": "3.23",
+   "version": "3.24",
    "size": 10835320,
-   "sha256": "61393dfd11ca418ef3dabe6741a321e50970347e97c79e05388ee753e5b63021",
-   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/v3.23/GTA%20Mod%20Pack.elf",
+   "sha256": "795d1f8c3487ae49c88277f1d72b154c0b4f3930c9b2be71cba49e0efe6f8313",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/v3.24/GTA%20Mod%20Pack.elf",
    "notes": [
     "Add your own mods, and choose when each one starts",
     "Move the pack's own mods too, with a way back to the standard order",
-    "Update the pack on its page, and go back to the version before"
+    "Update the pack on its page, and go back to the version before",
+    "Reset the mods on the Status page"
    ]
   }
  ]

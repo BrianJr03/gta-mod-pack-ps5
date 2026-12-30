@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <time.h>
 #ifndef VERSION
-#define VERSION "3.23"
+#define VERSION "3.24"
 #endif
 #ifndef LOG_DIR
 #define LOG_DIR "/data/gta-mod-pack"

@@ -52,7 +52,7 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
-**Pack 3.23 is not fully tested on a PS5 yet.** Installing an update from a file and moving mods worked there with 3.22.
+**Pack 3.24 is not tested on a PS5 yet.** With 3.22, installing an update from a file, moving mods and an added mod worked there.
 
 **Tested: pack 3.20 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV.
 
@@ -105,6 +105,7 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
+| **Reset** | On the Status page. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
 
 On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoader, such as Kerosene, are switched on its own page.
 
@@ -141,7 +142,7 @@ New versions are kept in `/data/gta-mod-pack/versions`. This works from 3.21 on.
 2. Press **Stop the mods** on the page. That takes about 10 to 60 seconds.
 3. Press **Start**, and open GTA VI when it says so.
 
-**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same from Payload Manager, without the page. Use it when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to stop the mods and leaves the page open. Use version 2, which is the one here: version 1 closes the pack and its page too.
+**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same from Payload Manager, without the page. The **Reset** button on the Status page does the same. Use the file when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to stop the mods and leaves the page open. Use version 2, which is the one here: version 1 closes the pack and its page too.
 
 | Stopped | Left running |
 |---|---|

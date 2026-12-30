@@ -84,7 +84,9 @@ mods(){
 status(){
  const rows=S.ran_order.filter(x=>S.mods[x]&&S.mods[x]!=='off');
  const T={runs:'Running',failed:'Did not load',starting:'Starting',next:'Next',stays:'Off, but still running until the PS5 restarts'};
- return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k==='next'?'wait':k==='failed'?'bad':''}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span></div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}</div>
+ return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k==='next'?'wait':k==='failed'?'bad':''}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span></div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}
+ <div class="row" style="margin-top:.6rem"><button class="btn" id="reset" data-a="ask" data-v="reset" ${S.phase==='stopping'?'disabled':''}>Reset</button></div>
+ <p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p></div>
  <aside style="position:static"><h3 style="margin:0">Log</h3><pre>${esc(S.log)}</pre></aside></div>`;
 },
 updates(){
@@ -101,6 +103,7 @@ updates(){
  <aside><h2>How each mod updates</h2><dl>${mods().map(m=>`<dt>${m.n}</dt><dd>${m.in?'With this pack':'In Payload Manager'}</dd>`).join('')}</dl><p class="soft">Kerosene and the other mods of VIModLoader are updated on its own page.</p></aside></div>`;
 }};
 const D={
+reset:()=>`<h2>Reset the mods?</h2><p>Save by hand and close GTA VI first. Reset searches the PS5 for all the mods of this pack and ends them, even when this page says that nothing is running. “Stop the mods” does the same, but that button is only there while this page knows that mods run.</p><p>Leonida, ViceTuner and ps5debug-NG keep running. Your settings and saves stay.</p><div class="row"><button class="btn main" id="d-yes" data-a="reset">GTA VI is closed, reset</button>`,
 reorder:()=>`<h2>Change the order of the pack’s mods?</h2><p>Only the standard order is tested. In another order a mod may not load, or GTA VI may crash. Save your game by hand before you try it.</p><p>“Standard order” on the Mods page puts it back.</p><div class="row"><button class="btn main" id="d-yes" data-a="reorder">Change the order</button>`,
 add:()=>`<h2>Add a mod</h2>${!offers?`<p>${offerWhy||'Reading Payload Manager’s list'}</p>`:offers.length?`<p>These are in Payload Manager’s list. Choose the one to add.</p><div class="pick">${offers.map((o,i)=>`<button class="btn" id="o-${i}" data-a="add" data-v="${i}">${esc(o.n)}<small>${esc(o.by||o.file)}</small></button>`).join('')}</div>`:'<p>There is nothing else in Payload Manager’s list. Add the mod’s .elf file there first, then come back.</p>'}<div class="row">`,
 remove:()=>`<h2>Remove ${by(sel).n}?</h2><p>It is taken out of this list and out of your profiles. It stays in Payload Manager.</p><div class="row"><button class="btn main" id="d-yes" data-a="remove">Remove</button>`,
@@ -238,6 +241,7 @@ close,
 save(){const n=$('pname').value.trim()||free();from='t-mods';close();send('/profile',n+'\n'+choice(),()=>{const i=profiles().findIndex(p=>p.n===n);$('p-'+i)?.focus()})},
 drop(){const p=profiles().find(p=>p.own&&isNow(p));from='t-mods';close();if(p)send('/drop',p.n)},
 start(){send('/start','',ok=>{if(ok)go('status','t-status')})},
+reset(){from='reset';close();send('/reset','',ok=>{if(ok)go('status','t-status')})},
 stop(){from='go';close();send('/stop','',ok=>{if(ok)go('status','go')})},
 check(){oops='';check();draw('t-updates')},
 update(){
