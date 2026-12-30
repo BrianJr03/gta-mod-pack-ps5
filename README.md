@@ -1,10 +1,12 @@
-# GTA Mod Pack PS5
+# GTA Mod Manager PS5
 
 **Run your GTA VI mods together on a jailbroken PS5, from one file.**
 
 Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), and a page opens on your TV. Choose your mods, press Start, open the game when it tells you to, and load your save. The pack starts up to seven mods, and more that you add yourself, in the order that lets them work side by side, waits for each one, and shows you if one didn't load.
 
-![The control page of GTA Mod Pack, with a switch for each mod](docs/control-page.png)
+The file keeps its old name, GTA Mod Pack.elf, so Payload Manager and auto start still find it.
+
+![The control page of GTA Mod Manager, with a switch for each mod](docs/control-page.png)
 
 - **Replay missions** you finished, with strangers and side jobs, and keep your favorites.
 - **Change Lucia's and Jason's bodies** with sliders and presets.
@@ -48,7 +50,7 @@ These are not in the file. Add them to Payload Manager yourself, and the pack st
 
 Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG while Malice Menu is. Without ViceTuner the pack goes on.
 
-> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open licence, so ask Bryce4643 before you share it or build on it. The licences of all parts are in [LICENSES.md](LICENSES.md).
+> Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open license, so ask Bryce4643 before you share it or build on it. The licenses of all parts are in [LICENSES.md](LICENSES.md).
 
 ## Status
 

@@ -230,7 +230,7 @@ const char *update_install(const char *file, size_t n, const char *sha256)
 	if (g_switched) return "The other version is being started already.";
 	sha256_hex(file, n, sum);
 	if (*sha256 && strcasecmp(sum, sha256)) return "The file did not arrive whole. Nothing was changed. Try again.";
-	if (n < 64 || memcmp(file, "\177ELF", 4) || version_in(file, n, version)) return "This is not a file of GTA Mod Pack 3.21 or newer. Nothing was changed.";
+	if (n < 64 || memcmp(file, "\177ELF", 4) || version_in(file, n, version)) return "This is not a file of GTA Mod Manager 3.21 or newer. Nothing was changed.";
 	if (!strcmp(version, VERSION)) return "This is the version that you have already.";
 	if (write_whole(path_of(version, path), file, n)) return "The file could not be saved. Is there space left on the PS5? Nothing was changed.";
 	memcpy(old[0], v.use, V_LEN);

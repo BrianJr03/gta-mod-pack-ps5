@@ -12,7 +12,7 @@ quit() { post /quit; sleep .5; }
 sum() { sha256sum $W/$1 | cut -d' ' -f1; }
 $W/a 2>>$W/err & on 3.21; is "first run" "$(get 'use before starter')" "3.21||3.21"
 is "no header" "$(curl -s -o /dev/null -w '%{http_code}' --data-binary x $U/install)" 403
-is "not the pack" "$(post /install @/bin/ls)" "This is not a file of GTA Mod Pack 3.21 or newer. Nothing was changed."
+is "not the pack" "$(post /install @/bin/ls)" "This is not a file of GTA Mod Manager 3.21 or newer. Nothing was changed."
 is "the wrong sum" "$(post /install @$W/b 00$(sum b | cut -c3-))" "The file did not arrive whole. Nothing was changed. Try again."
 is "the same one" "$(post /install @$W/a)" "This is the version that you have already."
 is "nothing to go to" "$(post /back)$(post /switch)" "There is no other version to go to.This version runs already."

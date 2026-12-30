@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GTA 6 Mod Manager</title><link rel="icon" href="data:,">
+<title>GTA Mod Manager</title><link rel="icon" href="data:,">
 <style>
 @font-face{font-family:Barlow;font-weight:500;src:url(/a.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:600;src:url(/b.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(/c.woff2) format('woff2')}
 :root{color-scheme:dark;--bg:#07333a;--deep:#04252b;--up:#0e454d;--line:#2b6871;--ink:#fff6e8;--soft:#b9d6d5;--hot:#ff6f61;--sun:#ffd166;font-size:clamp(16px,.55vw + 9.5px,30px)}
@@ -77,7 +77,7 @@ main{padding-top:.6rem;padding-bottom:.6rem;gap:.55rem}header{padding-top:.45rem
 .mod{min-height:2.4rem;padding-top:.05rem;padding-bottom:.05rem}.mod small{display:inline;margin-left:.9rem}.list{gap:.28rem;margin-bottom:.35rem}h3{font-size:1.05rem;margin:0 0 .15rem}
 .main .btn,main .btn{min-height:2.4rem}.bar{padding-top:.4rem;padding-bottom:.4rem}.big{min-height:2.9rem}aside{padding:1.1rem;gap:.7rem}.step{min-height:2.4rem}.sw{height:1.6rem}.sw::after{top:.13rem}aside pre{max-height:19rem}}
 </style></head><body>
-<header><h1>GTA 6 Mod Manager</h1><p id="state">Loading the script</p><nav role="tablist" id="tabs" aria-label="Pages"></nav></header>
+<header><h1>GTA Mod Manager</h1><p id="state">Loading the script</p><nav role="tablist" id="tabs" aria-label="Pages"></nav></header>
 <main id="main"><p id="first">Loading. If this stays, the script of this page does not run in this browser. Use the page on your computer: port 9895 of this PS5.</p></main>
 <div class="bar" id="bar"></div>
 <div id="dialog"></div>
@@ -126,7 +126,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     ];
     var TABS = [['mods', 'Mods'], ['status', 'Status'], ['updates', 'Updates'], ['settings', 'Settings']];
     /* The list of versions, newest first: {"versions":[{"version":"3.21","date":"2026-12-30","size":1,"sha256":"...","url":"...","notes":["..."]}]} */
-    var REPO = 'https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/', LIST = REPO + 'main/versions.json';
+    // Released packs only take the repo's old name, so versions.json keeps it; both are fine here.
+    var LIST = 'https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/versions.json', FROM = /^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(manager|pack)-ps5\//;
     var BUILT_IN = [{ n: 'Everything', on: null }, { n: 'Only Replay and Sliders', on: ['replay', 'sliders', 'shortcuts'] }];
     /* The added ones: x0, x1, ... */
     var extra = function () { return S.added.map(function (a) { return ({ id: a.id, n: esc(a.n), x: 1, o: place(a.id), file: a.file, web: a.port || '' }); }); }, mods = function () { return M.concat(extra()); };
@@ -216,7 +217,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
             var up = fresh(), n = load, wait = S.use !== S.version, idle = S.phase === 'idle', B = S.before && S.before !== S.version ? S.before : '', older = B && newer(S.use, B);
             var head = n ? "Installing ".concat(n.version === 'from your file' ? 'your file' : 'version ' + esc(n.version)) : wait ? "Version ".concat(esc(S.use), " is next") : up ? "Version ".concat(esc(up.version), " is ready") : found ? 'You have the newest version' : checking ? 'Looking for a new version' : 'Updates';
             var text = wait ? "You are on ".concat(S.version, " now. ").concat(S.use === S.starter ? 'Start GTA Mod Pack again in Payload Manager to change to it.' : idle ? '' : 'Stop the mods first, then change to it here. It is also used the next time you start GTA Mod Pack.')
-                : "You have GTA Mod Pack ".concat(S.version, ". ").concat(up ? 'The update replaces the whole pack. Your switches and profiles stay.' : found === null ? 'The list of versions on GitHub could not be read. Check the internet connection of ' + (onTv ? 'the PS5, or open this page on your computer.' : 'this computer.') : '');
+                : "You have GTA Mod Manager ".concat(S.version, ". ").concat(up ? 'The update replaces the whole pack. Your switches and profiles stay.' : found === null ? 'The list of versions on GitHub could not be read. Check the internet connection of ' + (onTv ? 'the PS5, or open this page on your computer.' : 'this computer.') : '');
             return "<div class=\"two\"><div style=\"display:grid;gap:1rem\"><h2>".concat(head, "</h2><p>").concat(text, "</p>\n ").concat(n ? "<div class=\"prog\" role=\"progressbar\" aria-label=\"Installing\"><i id=\"prog\" style=\"width:".concat(n.at, "%\"></i></div><p id=\"doing\" role=\"status\">").concat(n.doing, "</p>") :
                 "<div class=\"row\">".concat(wait && idle && S.use !== S.starter ? "<button class=\"btn main big\" id=\"switch\" data-a=\"switch\">Change to ".concat(esc(S.use), " now</button>") : '').concat(up ? "<button class=\"btn main big\" id=\"update\" data-a=\"ask\" data-v=\"update\">Update to ".concat(esc(up.version), "</button>") : "<button class=\"btn\" id=\"check\" data-a=\"check\" ".concat(checking ? 'disabled' : '', ">Check again</button>")).concat(wait ? "<button class=\"btn\" id=\"back\" data-a=\"back\">Stay on ".concat(S.version, "</button>") : B ? "<button class=\"btn\" id=\"back\" data-a=\"ask\" data-v=\"back\">".concat(older ? 'Go back to' : 'Change to', " ").concat(esc(B), "</button>") : '', "</div>\n ").concat(onTv ? '' : '<label class="file">Or install a file from this computer <input type="file" id="file" accept=".elf"></label>'), "\n ").concat(up && up.notes && up.notes.length ? "<h3>New in ".concat(esc(up.version), "</h3><ul>").concat(up.notes.map(function (x) { return "<li>".concat(esc(x), "</li>"); }).join(''), "</ul>") : '', "\n <p class=\"soft\">The version you had before is kept, so you can go back if a new one causes trouble.</p></div>\n <aside><h2>How each mod updates</h2><dl>").concat(mods().map(function (m) { return "<dt>".concat(m.n, "</dt><dd>").concat(m.in ? 'With this pack' : 'In Payload Manager', "</dd>"); }).join(''), "</dl><p class=\"soft\">Kerosene and the other mods of VIModLoader are updated on its own page.</p></aside></div>");
         }
@@ -247,7 +248,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
         }
         if (lost || !S) {
             $('tabs').innerHTML = $('bar').innerHTML = '';
-            $('main').innerHTML = lost ? "<h2>GTA Mod Pack has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style=\"color:var(--soft)\">What went wrong: ".concat(esc(why), "</p>") : '<p>Loading</p>';
+            $('main').innerHTML = lost ? "<h2>GTA Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style=\"color:var(--soft)\">What went wrong: ".concat(esc(why), "</p>") : '<p>Loading</p>';
             return;
         }
         $('tabs').innerHTML = TABS.map(function (_a) {
@@ -372,7 +373,7 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
         x.onload = function () {
             try {
                 var v = x.status === 200 && JSON.parse(x.responseText).versions[0];
-                if (v && /^[0-9.]{1,15}$/.test(v.version) && /^[0-9a-f]{64}$/i.test(v.sha256) && String(v.url).indexOf(REPO) === 0)
+                if (v && /^[0-9.]{1,15}$/.test(v.version) && /^[0-9a-f]{64}$/i.test(v.sha256) && FROM.test(String(v.url)))
                     found = v;
             }
             catch (e) { }
