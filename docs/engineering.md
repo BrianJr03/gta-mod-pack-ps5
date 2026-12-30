@@ -30,14 +30,14 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA Mod Pa
 - `gta-mod-pack/src/`: the C sources. `main.c` handles startup, the single-instance lock and the log. `panel.c` holds the HTTP server, state and settings. `order.c` handles the start order, `added.c` the user's own mods, `update.c` versions and SHA-256, `reset*.c` GTA Reset, and `parts.S` the embedded files.
 - `gta-mod-pack/parts/`: the five bundled ELFs, embedded byte for byte.
 - `gta-mod-pack/web/`: `page.in.html` (markup, CSS, early error reporter), `page.js` (the app, modern JS), `build.sh`, the generated `page.html`, and the Barlow fonts `a/b/c.woff2` (OFL).
-- `gta-mod-pack/tests/`: a fake PS5 host (`fake_ps5.c`, `host.c`, `server.py`, `loader.py`), C unit tests and headless browser tests.
+- `gta-mod-pack/tests/`: a fake PS5 host (`fake_ps5.c`, `host.c`, `server.py`, `loader.py`), C unit tests, headless browser tests, and `docker.sh` with its `Dockerfile` to run them.
 - `tools/`: Python helpers for the computer (`vimod.py`, `together.py`). `source/`: source archives and patches for the bundled mods. Also `docs/`, `licenses/`, `versions.json`, and the release ELFs at the root.
 
 ## 2. Build
 
 - **Page:** `gta-mod-pack/web/build.sh <dir>` needs `typescript@5` in `<dir>/node_modules`. It compiles `page.js` to ES5 (`build.sh:6`), refuses output that contains `</script`, syntax-checks it with `new Function`, and puts it in the `@SCRIPT@` slot of `page.in.html`. **Always rebuild and commit `page.html`**, because the ELF embeds it, not the sources.
 - **ELF:** run `make` in `gta-mod-pack/` with `PS5_PAYLOAD_SDK` set (SDK 2026-12-17 or newer, firmware 14.42). The one target, `gta-mod-pack.elf`, depends on `web/*` and `parts/*.elf` (`Makefile:6`).
-- **Embedding:** `parts.S` `.incbin`s the five ELFs, `page.html` and the three fonts into `.rodata` (`parts.S:2-28`). Its `.section` directives are ELF-style, so it does not assemble on macOS. Build and run the fake host on Linux.
+- **Embedding:** `parts.S` `.incbin`s the five ELFs, `page.html` and the three fonts into `.rodata` (`parts.S:2-28`). Its `.section` directives are ELF-style, so it does not assemble on macOS. Use `tests/docker.sh` (see [Testing](#6-testing)).
 
 ## 3. The HTTP API
 
@@ -173,27 +173,41 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
 
-### Setup and run (Linux)
+### Setup and run (Docker)
+
+`src/parts.S` uses ELF sections, so the fake PS5 only builds on Linux. `tests/docker.sh` does it all in a container (image `gta-fakeps5`, from `tests/Dockerfile`: Playwright's image plus gcc, make, python3, curl, netcat and procps). Start Docker first.
 
 ```sh
-S=~/scratch/gta-tests        # any folder outside the repo
-mkdir -p "$S" && (cd "$S" && npm i playwright typescript@5 && npx playwright install chromium)
-gta-mod-pack/web/build.sh "$S"   # from the repo root
-cd gta-mod-pack
+gta-mod-pack/tests/docker.sh         # build the page and the fake PS5, run every test: pass / FAIL / skip
+gta-mod-pack/tests/docker.sh serve   # the fake PS5 on port 9895, to try by hand
+```
+
+The full run takes about 3 minutes. It rebuilds `page.html` from the sources, so a stale `page.html` shows up in `git status`. A failing test prints its last lines. `test_lost.cjs` is skipped, because it needs a computer build of GTA Reset (see [Open items](#9-open-items)).
+
+**Trying it by hand** (`serve`):
+
+- **TV:** open `http://localhost:9895` in a 1540 × 700 window. The arrow keys are the D-pad and a click is Cross.
+- **Laptop:** open `http://<this computer's IP>:9895`. The server only accepts `localhost` or an IP address as the host.
+- **Open or close the game after Start:** `docker exec fakeps5 touch /tmp/fake/game`, then `rm` the same file.
+- **Make Malice Menu fail:** `docker exec fakeps5 touch /tmp/fake/malice-fails`.
+- **Settings and logs:** they're in `/tmp/fake/log`. A command sent by hand needs the header `X-GTA-Mod-Pack: 1`.
+- **Stop it:** `docker rm -f fakeps5`. Stop it before a full run, which needs the same ports.
+
+**Without the script** (on Linux, inside the container), build the fake PS5 and run the tests one at a time, in this order:
+
+```sh
 cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined '-DLOG_DIR="/tmp/fake/log"' \
   -o /tmp/fake_ps5 tests/fake_ps5.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/parts.S -lpthread
-
-tests/test_panel.sh /tmp/fake_ps5
-NODE_PATH="$S/node_modules" tests/page.sh /tmp/fake_ps5
-NODE_PATH="$S/node_modules" node tests/test_added.cjs /tmp/fake_ps5
-NODE_PATH="$S/node_modules" node tests/test_pages.cjs /tmp/fake_ps5
-NODE_PATH="$S/node_modules" node tests/test_lost.cjs /tmp/fake_ps5 <reset>
-tests/test_update.sh && NODE_PATH="$S/node_modules" node tests/test_switch.cjs
+bash tests/test_panel.sh /tmp/fake_ps5
+bash tests/page.sh /tmp/fake_ps5
+node tests/test_added.cjs /tmp/fake_ps5
+node tests/test_pages.cjs /tmp/fake_ps5
+bash tests/test_update.sh && node tests/test_switch.cjs
 ```
 
 - Rebuild `/tmp/fake_ps5` after every page change, because it embeds `page.html`.
-- `page.sh` looks for Playwright in `npm root -g`, so set `NODE_PATH` first.
-- Each test prints `... all ok`. Any `ERR` line is a page error.
+- `page.sh` looks for Playwright in `npm root -g`, so it must be installed globally (the image does that). The `.sh` tests aren't executable: run them with `bash`. `test_switch` needs `test_update` to run first.
+- A pass is `... all ok` with no `BAD`, `ERR`, assertion or sanitizer line. Don't go by the exit code alone.
 - **Sizes:** TV 1540 × 700 at `127.0.0.1`, laptop 1300 × 800 at `127.0.0.2`, and phone width 390 px with no sideways scroll on any tab.
 - **One run at a time:** the tests use ports 9895, 9021 and 18999, wipe `/tmp/fake` and `/tmp/e2e`, and write screenshots to `/tmp/*.png`.
 - **Element ids:** the tests rely on the ids in [Redraws and focus](#redraws-and-focus), the `.box` and `.veil` classes, `aria-selected`, `aria-pressed`, `aria-checked`, and the title `GTA 6 Mod Manager`. A redesign keeps them or updates the tests in the same change.
@@ -226,7 +240,6 @@ The owner picked these after comparing three flow concepts (see [design.md](desi
 
 ## 9. Open items
 
-- The `fake_ps5` compile command above is derived from `test_update.sh`, not recorded in the repo. Run it once on Linux, then record it in the Makefile.
 - `test_lost.cjs` needs a host build of GTA Reset (`<reset>`), and the repo has no recipe for it yet.
 - The four C unit tests have no recorded commands.
 - **Bug:** the stopped screen gives the D-pad nothing to focus, and the fallback at `page.js:333` throws there. Add a focusable button (for example "Try again") with a stable id.

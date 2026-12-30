@@ -12,7 +12,7 @@ One PS5 payload, `GTA Mod Pack.elf`, that starts the GTA VI mods in order and se
 
 - Board: **#8** "GTA 6 Mod Manager" (owner `BrianJr03`), https://github.com/users/BrianJr03/projects/8.
 - Base branch: `main`, with PRs for squad work.
-- Build + test: `gta-mod-pack/web/build.sh <folder with typescript@5>` for the page; the fake-PS5 and Playwright tests in engineering.md § Testing need Linux (`parts.S` doesn't assemble on macOS). On macOS, check C with `cc -fsyntax-only`.
+- Build + test: `gta-mod-pack/tests/docker.sh` (Docker Desktop must be running; ask the user to start it if not). It rebuilds `page.html`, builds the fake PS5 and runs every test. `docker.sh serve` runs the fake PS5 on port 9895 to try by hand. Report each test as passed, failed or skipped; if one fails on a branch, run it on `main` too.
 - Builds: the ELF needs `PS5_PAYLOAD_SDK` (2026-12-17 or newer); if it isn't set, say so instead of building.
 - Verification: every page change is checked on the real PS5 by the user (couch view, D-pad walk-through, no blank screen). Use `ps5-status` first; send a payload with `ps5-send-payload` only after the user says yes. Give the user the checklist from engineering.md § On a real PS5.
 - Angle tweaks: Aloy covers D-pad focus and the PS5 browser engine; Peach and Talanah design for both the TV (1540 x 700) and the laptop.
