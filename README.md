@@ -213,7 +213,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
-| `docs/` | what we learned about the game on this console |
+| `docs/` | what we learned about the game on this console, and [how the control page was built](docs/mod-manager-page.md) |
 
 Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA Mod Pack.elf` here. It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
 
