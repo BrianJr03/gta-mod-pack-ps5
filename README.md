@@ -51,7 +51,7 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
-**Tested: pack 3.19 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV. The pack here is 3.20, which only adds a notification that says how to turn off "Start by itself next time".
+**Tested: pack 3.20 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV.
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
