@@ -1,0 +1,41 @@
+#!/bin/bash
+# The page's requests, against tests/fake_ps5.c.  $1: the program
+set -u; rm -rf /tmp/fake; mkdir -p /tmp/fake
+U=http://127.0.0.1:9895; fail=0
+start() { "$@" > /tmp/fake/out 2>>/tmp/fake/err & P=$!; for i in $(seq 25); do curl -s -m 1 $U/state >/dev/null && return; sleep .1; done; echo "BAD  did not start"; exit 1; }
+post() { curl -s -m 5 -H 'X-GTA-Mod-Pack: 1' --data-binary "${2-}" $U$1; }
+get() { curl -s -m 5 $U/state | python3 -I -c "import json,sys; d=json.load(sys.stdin); print(($1))"; }
+is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "BAD  $1: '$2' not '$3'"; fail=1; fi; }
+until_phase() { for i in $(seq 60); do [ "$(get "d['phase']")" = "$1" ] && return; sleep .2; done; echo "BAD  never $1"; fail=1; }
+start "$1"
+is "nothing starts by itself" "$(get "d['phase'],len(d['on'])")" "('idle', 8)"
+is "no header" "$(curl -s -o /dev/null -w '%{http_code}' -d x $U/start)" 403
+is "other name" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:9895' $U/state)" 403
+is "ViceTuner not listed" "$(get "d['unlisted']")" "['tuner']"
+post /on sliders,malice,nonsense; is "debug follows Malice" "$(get "d['on']")" "['sliders', 'malice', 'debug']"
+post /profile $'A "b" <i>|\u00e9\nreplay,malice'; is "profile" "$(get "d['profiles']")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
+for i in 1 2 3 4 5 6 7; do post /profile "p$i"$'\nreplay'; done
+is "nine are too many" "$(post /profile $'p9\nreplay')" "There are 8 profiles already. Delete one first."
+post /drop p3; is "deleted" "$(get "len(d['profiles'])")" 7
+is "long name" "$(post /profile "$(head -c 90 /dev/zero | tr '\0' x)"$'\nreplay')" "That name can't be used."
+post /on ""; is "none on" "$(post /start)" "No mods are switched on."
+post /on replay,sliders,shortcuts,vimod,malice,leonida,tuner
+is "start" "$(post /start)" ""; is "second start refused" "$(post /start)" "The mods are being started already, or they run."
+sleep 2; is "waits for the game" "$(get "d['mods']['game'],d['mods']['replay'],d['mods']['tuner']")" "('starting', 'starting', 'off')"
+is "stop while it waits" "$(post /stop)" ""; until_phase idle; is "all off" "$(get "set(d['mods'].values())")" "{'off'}"
+is "sent once each" "$(sort /tmp/fake/out | uniq -c | tr -s ' \n' ' ')" " 1 page 1 start 0 1 start 1 "
+post /start; sleep 1.5; touch /tmp/fake/game; until_phase running; is "all run" "$(get "sorted(set(d['mods'].values())),d['says']")" "(['off', 'runs'], '')"
+is "not while the game is open" "$(post /stop)" "GTA VI is open. Save by hand, close the game, then stop the mods."
+is "no quit while they run" "$(post /quit)" "not now"
+sleep 4; rm /tmp/fake/game; until_phase left; is "told of the closed game" "$(get "'Malice Menu ended' in d['says']")" True
+post /stop; until_phase idle
+touch /tmp/fake/malice-fails /tmp/fake/game; is "game open first" "$(post /start; sleep 1; get "d['phase'],'GTA VI is open' in d['says']")" "('idle', True)"
+rm /tmp/fake/game; post /start; sleep 1; touch /tmp/fake/game; until_phase running; is "one failed" "$(get "d['mods']['malice'],d['mods']['sliders'],d['says'][:28]")" "('failed', 'runs', 'Not loaded this time: Malice')"
+rm /tmp/fake/game /tmp/fake/malice-fails; post /stop; until_phase idle
+post /by-itself 1; post /on leonida; post /quit; wait $P; is "gives way" $? 0
+start "$1"; until_phase running; is "by itself, last choices" "$(get "d['ran'],len(d['profiles'])")" "(['leonida'], 7)"
+printf 'POST /on HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999999\r\n\r\nx' | timeout 1 nc 127.0.0.1 9895; head -c 20000 /dev/urandom | timeout 1 nc 127.0.0.1 9895 >/dev/null 2>&1; is "still there" "$(get "d['on']")" "['leonida']"
+kill $P; wait $P 2>/dev/null; post /x >/dev/null
+printf 'on=\nby_itself=2\nprofile=|x\nprofile=\nzzz\n' > /tmp/fake/log/settings.txt; LEFT=1 start "$1"; is "odd settings, mods left" "$(get "d['on'],d['profiles'],d['phase']")" "([], [], 'left')"
+is "no start then" "$(post /start)" "The mods are being started already, or they run."; post /stop; until_phase idle; kill $P; wait $P 2>/dev/null
+grep -E "ERROR|WARNING|runtime error" /tmp/fake/err && fail=1; [ $fail = 0 ] && echo "panel: all ok"

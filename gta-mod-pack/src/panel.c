@@ -1,0 +1,512 @@
+/*
+ * The control page on port 9895, for the PS5's own browser and for a computer.  This thread answers the page.  A second
+ * one starts the mods (order.c) or stops them (reset.c), only one at a time.  All that the page shows is kept here, so
+ * loading it again changes nothing, and a second "Start" is refused.
+ */
+#include "panel.h"
+#include "order.h"
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+int run_reset(int inside); /* reset.h */
+
+#define NAMES 8
+#define NAME_LEN 64
+enum { IDLE, STARTING, RUNNING, STOPPING, LEFTOVER, PHASES };
+static const char *const PHASE[PHASES] = {"idle", "starting", "running", "stopping", "left"};
+static const char *const ID[MODS + 1] = {"replay", "sliders", "shortcuts", "vimod", "malice", "leonida", "tuner", "debug", "game"};
+static const char *const STATE[] = {"off", "next", "starting", "runs", "failed", "stays"};
+typedef struct { char name[NAME_LEN]; int on[MODS]; } Profile;
+
+static struct {
+	int on[MODS], by_itself, profiles;     /* the settings */
+	Profile profile[NAMES];
+	int phase, state[MODS + 1], listed[MODS + 1], ran[MODS];
+	char says[512];
+} g;
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t g_worker;
+static int g_has_worker;
+static _Atomic int g_end;
+static __thread int g_is_worker;
+#define LOCKED(what) do { pthread_mutex_lock(&g_lock); what; pthread_mutex_unlock(&g_lock); } while (0)
+
+void panel_says(const char *text) { LOCKED(snprintf(g.says, sizeof(g.says), "%s", text)); }
+void mod_is(int mod, int state) { LOCKED(g.state[mod] = state); }
+void panel_may_end(void)
+{
+	if (g_is_worker && g_end) pthread_exit(NULL);
+}
+
+/* ---- settings */
+
+static void read_ids(const char *text, int *on)
+{
+	size_t n;
+	memset(on, 0, sizeof(int) * MODS);
+	for (; *text; text += n + (text[n] == ',')) {
+		n = strcspn(text, ",");
+		for (int m = 0; m < MODS; ++m)
+			if (n == strlen(ID[m]) && !strncmp(text, ID[m], n)) on[m] = 1;
+	}
+	on[M_DEBUG] = on[M_MALICE]; /* it is there for Malice only */
+}
+static const char *write_ids(const int *on, char *out, size_t cap)
+{
+	size_t n = 0;
+	out[0] = 0;
+	for (int m = 0; m < MODS; ++m)
+		if (on[m] && n < cap) n += (size_t)snprintf(out + n, cap - n, "%s%s", n ? "," : "", ID[m]);
+	return out;
+}
+static void load(void)
+{
+	char line[512];
+	for (int m = 0; m < MODS; ++m) g.on[m] = 1;
+	FILE *f = fopen(SETTINGS, "r");
+	if (!f) return;
+	while (fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		char *bar;
+		if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.on);
+		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
+		else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
+			*bar = 0;
+			snprintf(g.profile[g.profiles].name, NAME_LEN, "%s", line + 8);
+			read_ids(bar + 1, g.profile[g.profiles++].on);
+		}
+	}
+	fclose(f);
+}
+/* Written whole and then put in place, so that it is never half. */
+static int save(void)
+{
+	char ids[128];
+	FILE *f = fopen(SETTINGS ".new", "w");
+	if (!f) return -1;
+	fprintf(f, "on=%s\nby_itself=%d\n", write_ids(g.on, ids, sizeof(ids)), g.by_itself);
+	for (int i = 0; i < g.profiles; ++i) fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].on, ids, sizeof(ids)));
+	int bad = ferror(f);
+	return fclose(f) || bad || rename(SETTINGS ".new", SETTINGS) ? -1 : 0;
+}
+
+/* ---- the other thread */
+
+static int leftovers(void) { return port_open(VIMOD_LOCK) || port_open(REPLAY); }
+
+static void look(void) /* which of the three are in Payload Manager's list */
+{
+	static const struct { int mod; const char *word; } THREE[] = {{M_LEONIDA, "leonida"}, {M_TUNER, "vicetuner"}, {M_DEBUG, "ps5debug"}};
+	char slot[512], name[512];
+	const char *list = web(MANAGER, 0, "/list_payloads");
+	for (int i = 0; i < 3; ++i) {
+		int is = !list ? -1 : pick_payload(list, THREE[i].word, slot, sizeof(slot), name, sizeof(name)) > 0;
+		LOCKED(g.listed[THREE[i].mod] = is);
+	}
+}
+static void *start_mods(void *old)
+{
+	int on[MODS];
+	if (old) pthread_join(*(pthread_t *)old, NULL);
+	free(old);
+	g_is_worker = 1;
+	panel_may_end();
+	LOCKED(memcpy(on, g.ran, sizeof(on)));
+	int how = run_order(on);
+	pthread_mutex_lock(&g_lock);
+	if (how == REFUSED || how == LEFT) {
+		g.phase = how == LEFT ? LEFTOVER : IDLE;
+		memset(g.state, 0, sizeof(g.state));
+	} else {
+		g.phase = how == CLOSED ? LEFTOVER : RUNNING;
+		if (how == DONE) g.says[0] = 0;
+	}
+	pthread_mutex_unlock(&g_lock);
+	return NULL;
+}
+static void *stop_mods(void *old)
+{
+	if (old) pthread_join(*(pthread_t *)old, NULL);
+	free(old);
+	g_end = 0;
+	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
+	int bad = run_reset(1);
+	pthread_mutex_lock(&g_lock);
+	g.phase = bad ? LEFTOVER : IDLE;
+	if (!bad) memset(g.state, 0, sizeof(g.state));
+	pthread_mutex_unlock(&g_lock);
+	return NULL;
+}
+static void *look_first(void *old)
+{
+	(void)old;
+	look();
+	return NULL;
+}
+/* It waits for the one before it by itself, so the page goes on. */
+static int work(void *(*what)(void *))
+{
+	pthread_t *old = NULL;
+	pthread_attr_t attr;
+	if (g_has_worker && (old = malloc(sizeof(*old)))) *old = g_worker;
+	pthread_attr_init(&attr);
+	pthread_attr_setstacksize(&attr, 0x100000);
+	int bad = pthread_create(&g_worker, &attr, what, old);
+	pthread_attr_destroy(&attr);
+	if (bad) {
+		if (old) g_worker = *old;
+		free(old);
+		return -1;
+	}
+	g_has_worker = 1;
+	return 0;
+}
+
+static const char *do_start(void)
+{
+	const char *no = NULL;
+	int any = 0;
+	pthread_mutex_lock(&g_lock);
+	for (int m = 0; m < MODS; ++m) any |= g.on[m];
+	if (g.phase != IDLE) no = "The mods are being started already, or they run.";
+	else if (!any) no = "No mods are switched on.";
+	else {
+		g.phase = STARTING;
+		g.says[0] = 0;
+		memcpy(g.ran, g.on, sizeof(g.ran));
+		for (int m = 0; m < MODS; ++m) g.state[m] = g.on[m] ? S_NEXT : S_OFF;
+		g.state[M_GAME] = g.on[M_REPLAY] || g.on[M_MALICE] || g.on[M_SHORTCUTS] || g.on[M_SLIDERS] ? S_NEXT : S_OFF;
+	}
+	pthread_mutex_unlock(&g_lock);
+	if (no) return no;
+	g_began = time(NULL);
+	unlink(LOG_PATH);
+	note("GTA Mod Pack " VERSION);
+	if (work(start_mods)) {
+		LOCKED(g.phase = IDLE);
+		return "It could not be started. Try again.";
+	}
+	return NULL;
+}
+/* `anyway`: GTA Reset asks, which also clears mods away that the page knows nothing of. */
+static const char *do_stop(int anyway)
+{
+	int phase;
+	LOCKED(phase = g.phase);
+	if (phase == IDLE && !anyway) return "Nothing is running.";
+	if (phase == STOPPING) return "The mods are being stopped already.";
+	if (game_open()) return "GTA VI is open. Save by hand, close the game, then stop the mods.";
+	LOCKED(g.phase = STOPPING; g.says[0] = 0);
+	g_end = 1;
+	if (work(stop_mods)) {
+		LOCKED(g.phase = LEFTOVER);
+		return "It could not be done. Try again.";
+	}
+	return NULL;
+}
+
+/* Malice ends with the game, so the mods have to be stopped and started for the next time. */
+static void watch_game(void)
+{
+	static int was_open;
+	int phase, malice;
+	LOCKED(phase = g.phase; malice = g.state[M_MALICE] == S_RUNS);
+	if (phase != RUNNING || !malice) {
+		was_open = 0;
+		return;
+	}
+	int open = game_open();
+	if (was_open && !open) {
+		tell("GTA VI was closed, and Malice Menu ended with it. Stop the mods and start them again before you play.");
+		LOCKED(g.phase = LEFTOVER);
+	}
+	was_open = open;
+}
+
+/* ---- the page */
+
+extern const char web_page[], web_page_end[], web_a[], web_a_end[], web_b[], web_b_end[], web_c[], web_c_end[];
+typedef struct { char *at; size_t n, cap; } Out;
+static void put(Out *o, const char *how, ...)
+{
+	va_list list;
+	va_start(list, how);
+	int k = o->n < o->cap ? vsnprintf(o->at + o->n, o->cap - o->n, how, list) : 0;
+	va_end(list);
+	if (k > 0) o->n += (size_t)k;
+	if (o->n >= o->cap) o->n = o->cap - 1;
+}
+static void put_text(Out *o, const char *text)
+{
+	put(o, "\"");
+	for (const unsigned char *c = (const unsigned char *)text; *c; ++c)
+		if (*c == '"' || *c == '\\') put(o, "\\%c", *c);
+		else if (*c < ' ' || *c == '<') put(o, "\\u%04x", *c);
+		else put(o, "%c", *c);
+	put(o, "\"");
+}
+static void put_ids(Out *o, const int *on)
+{
+	int n = 0;
+	put(o, "[");
+	for (int m = 0; m < MODS; ++m)
+		if (on[m]) put(o, "%s\"%s\"", n++ ? "," : "", ID[m]);
+	put(o, "]");
+}
+static size_t state(char *into, size_t cap)
+{
+	static char log[0x2000];
+	Out o = {into, 0, cap};
+	FILE *f = fopen(LOG_PATH, "rb");
+	size_t n = 0;
+	if (f) {
+		if (!fseek(f, 0, SEEK_END) && ftell(f) >= (long)sizeof(log)) fseek(f, 1 - (long)sizeof(log), SEEK_END);
+		else rewind(f);
+		n = fread(log, 1, sizeof(log) - 1, f);
+		fclose(f);
+	}
+	log[n] = 0;
+	pthread_mutex_lock(&g_lock);
+	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s,\"on\":", PHASE[g.phase], g.by_itself ? "true" : "false");
+	put_ids(&o, g.on);
+	put(&o, ",\"ran\":");
+	put_ids(&o, g.ran);
+	put(&o, ",\"profiles\":[");
+	for (int i = 0; i < g.profiles; ++i) {
+		put(&o, "%s{\"n\":", i ? "," : "");
+		put_text(&o, g.profile[i].name);
+		put(&o, ",\"on\":");
+		put_ids(&o, g.profile[i].on);
+		put(&o, "}");
+	}
+	put(&o, "],\"mods\":{");
+	for (int m = 0; m <= MODS; ++m) put(&o, "%s\"%s\":\"%s\"", m ? "," : "", ID[m], STATE[g.state[m]]);
+	put(&o, "},\"unlisted\":[");
+	for (int m = 0, k = 0; m < MODS; ++m)
+		if (!g.listed[m]) put(&o, "%s\"%s\"", k++ ? "," : "", ID[m]);
+	put(&o, "],\"says\":");
+	put_text(&o, g.says);
+	pthread_mutex_unlock(&g_lock);
+	put(&o, ",\"log\":");
+	put_text(&o, log);
+	put(&o, "}");
+	return o.n;
+}
+
+static int g_notes;
+static void send_all(int s, const char *p, size_t n)
+{
+	while (n) {
+		ssize_t k = send(s, p, n, 0);
+		if (k <= 0) return;
+		p += k, n -= (size_t)k;
+	}
+}
+static void answer(int s, const char *status, const char *type, const char *body, size_t n)
+{
+	char head[512];
+	int h = snprintf(head, sizeof(head), "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: %s\r\n"
+	    "X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
+	    status, type, n, strstr(type, "font") ? "max-age=86400" : "no-store");
+	send_all(s, head, (size_t)h);
+	send_all(s, body, n);
+}
+/* 200 with nothing, or why not. */
+static void said(int s, const char *no) { answer(s, no ? "409 Conflict" : "200 OK", "text/plain; charset=utf-8", no ? no : "", no ? strlen(no) : 0); }
+
+/* The value of a header, up to its line's end; 0 when it is not there. */
+static int header(const char *ask, const char *name, char *out, size_t cap)
+{
+	for (const char *line = strstr(ask, "\r\n"); line && line[2] && line[2] != '\r'; line = strstr(line + 2, "\r\n")) {
+		size_t n = strlen(name);
+		if (strncasecmp(line + 2, name, n) || line[2 + n] != ':') continue;
+		const char *v = line + 3 + n;
+		v += strspn(v, " \t");
+		snprintf(out, cap, "%.*s", (int)strcspn(v, "\r\n"), v);
+		return 1;
+	}
+	return 0;
+}
+/* Only by address: a website that points its own name at this PS5 gets nothing. */
+static int host_ok(const char *ask)
+{
+	char host[128];
+	if (!header(ask, "Host", host, sizeof(host))) return 0;
+	host[strcspn(host, ":")] = 0;
+	return !strcmp(host, "localhost") || (host[0] && strspn(host, "0123456789.") == strlen(host));
+}
+
+static const char *add_profile(char *body)
+{
+	const char *no = NULL;
+	char *ids = strchr(body, '\n');
+	if (!ids) return "That name can't be used.";
+	*ids++ = 0;
+	for (char *c = body; *c; ++c)
+		if ((unsigned char)*c < ' ' || *c == '|') *c = ' ';
+	body += strspn(body, " ");
+	if (!*body || strlen(body) >= NAME_LEN) return "That name can't be used.";
+	pthread_mutex_lock(&g_lock);
+	int i = 0;
+	while (i < g.profiles && strcmp(g.profile[i].name, body)) ++i; /* the same name: replaced */
+	if (i == NAMES) no = "There are 8 profiles already. Delete one first.";
+	else {
+		snprintf(g.profile[i].name, NAME_LEN, "%s", body);
+		read_ids(ids, g.profile[i].on);
+		if (i == g.profiles) ++g.profiles;
+		if (save()) no = "The settings could not be saved.";
+	}
+	pthread_mutex_unlock(&g_lock);
+	return no;
+}
+static const char *drop_profile(const char *name)
+{
+	const char *no = "There is no such profile.";
+	pthread_mutex_lock(&g_lock);
+	for (int i = 0; i < g.profiles; ++i)
+		if (!strcmp(g.profile[i].name, name)) {
+			memmove(g.profile + i, g.profile + i + 1, sizeof(Profile) * (size_t)(g.profiles - i - 1));
+			--g.profiles;
+			no = save() ? "The settings could not be saved." : NULL;
+			break;
+		}
+	pthread_mutex_unlock(&g_lock);
+	return no;
+}
+
+/* 1: this program ends, for a newer one. */
+static int serve(int s, int from_here)
+{
+	static char ask[0x2000], out[0x10000];
+	char value[32];
+	size_t have = 0, need = 0;
+	char *body = NULL;
+	while (have + 1 < sizeof(ask)) {
+		ssize_t k = recv(s, ask + have, sizeof(ask) - 1 - have, 0);
+		if (k <= 0) return 0;
+		have += (size_t)k;
+		ask[have] = 0;
+		if (!body && (body = strstr(ask, "\r\n\r\n"))) {
+			body[2] = 0; /* the headers end here */
+			body += 4;
+			if (header(ask, "Content-Length", value, sizeof(value))) need = strtoul(value, NULL, 10);
+			if (need >= sizeof(ask) - (size_t)(body - ask)) return 0;
+		}
+		if (body && have - (size_t)(body - ask) >= need) break;
+	}
+	if (!body || strlen(body) != need) return 0;
+	char how[8] = "", path[64] = "";
+	if (sscanf(ask, "%7s %63s", how, path) != 2) return 0;
+	if (!host_ok(ask)) {
+		answer(s, "403 Forbidden", "text/plain", "", 0);
+		return 0;
+	}
+	if (!strcmp(how, "GET")) {
+		if (!strcmp(path, "/")) answer(s, "200 OK", "text/html; charset=utf-8", web_page, (size_t)(web_page_end - web_page));
+		else if (!strncmp(path, "/state", 6)) answer(s, "200 OK", "application/json", out, state(out, sizeof(out)));
+		else if (!strcmp(path, "/a.woff2")) answer(s, "200 OK", "font/woff2", web_a, (size_t)(web_a_end - web_a));
+		else if (!strcmp(path, "/b.woff2")) answer(s, "200 OK", "font/woff2", web_b, (size_t)(web_b_end - web_b));
+		else if (!strcmp(path, "/c.woff2")) answer(s, "200 OK", "font/woff2", web_c, (size_t)(web_c_end - web_c));
+		else answer(s, "404 Not Found", "text/plain", "", 0);
+		return 0;
+	}
+	/* another website can't send this header from its page */
+	if (strcmp(how, "POST") || !header(ask, "X-GTA-Mod-Pack", value, sizeof(value))) {
+		answer(s, "403 Forbidden", "text/plain", "", 0);
+		return 0;
+	}
+	int bad = 0;
+	if (!strcmp(path, "/note")) { /* the page's own report, for the log */
+		char line[400];
+		snprintf(line, sizeof(line), "page%s: %.360s", from_here ? " on the PS5" : "", body);
+		for (char *c = line; *c; ++c)
+			if ((unsigned char)*c < ' ') *c = ' ';
+		if (++g_notes < 60) note(line);
+		said(s, NULL);
+	} else if (!strcmp(path, "/on")) {
+		LOCKED(read_ids(body, g.on); bad = save());
+		said(s, bad ? "The settings could not be saved." : NULL);
+	} else if (!strcmp(path, "/by-itself")) {
+		LOCKED(g.by_itself = body[0] == '1'; bad = save());
+		said(s, bad ? "The settings could not be saved." : NULL);
+	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
+	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
+	else if (!strcmp(path, "/start")) said(s, do_start());
+	else if (!strcmp(path, "/stop")) said(s, do_stop(0));
+	else if (!strcmp(path, "/reset")) said(s, do_stop(1));
+	else if (!strcmp(path, "/quit")) {
+		int idle;
+		LOCKED(idle = g.phase == IDLE);
+		said(s, from_here && idle ? NULL : "not now");
+		return from_here && idle;
+	} else answer(s, "404 Not Found", "text/plain", "", 0);
+	return 0;
+}
+
+static int listen_here(void)
+{
+	struct sockaddr_in sa = {0};
+	int one = 1, s = socket(AF_INET, SOCK_STREAM, 0);
+	if (s < 0) return -1;
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(PANEL_PORT);
+	sa.sin_addr.s_addr = htonl(INADDR_ANY);
+	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	if (!bind(s, (struct sockaddr *)&sa, sizeof(sa)) && !listen(s, 16)) return s;
+	close(s);
+	return -1;
+}
+
+int panel_run(void)
+{
+	for (int m = 0; m <= MODS; ++m) g.listed[m] = -1;
+	load();
+	int door = listen_here(), left = leftovers();
+	if (left) {
+		g.phase = LEFTOVER;
+		panel_says("Mods are still running from before. Stop them first.");
+	} else work(look_first);
+	if (door < 0) { /* without the page it works as it did before there was one */
+		tell("The page could not be opened. Starting the mods with your last choices.");
+		const char *no = do_start();
+		if (no) tell(no);
+		if (g_has_worker) pthread_join(g_worker, NULL);
+		return no != NULL;
+	}
+	if (!left && g.by_itself) do_start();
+	open_page();
+	for (time_t last = 0;;) {
+		struct timeval second = {1, 0}, limit = {1, 0};
+		fd_set set;
+		FD_ZERO(&set);
+		FD_SET(door, &set);
+		if (select(door + 1, &set, NULL, NULL, &second) > 0) {
+			struct sockaddr_in who = {0};
+			socklen_t size = sizeof(who);
+			int s = accept(door, (struct sockaddr *)&who, &size), end = 0;
+			if (s >= 0) {
+				setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+				setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
+				end = serve(s, who.sin_addr.s_addr == htonl(INADDR_LOOPBACK));
+				close(s);
+			}
+			if (end) break;
+		}
+		if (time(NULL) - last >= 3) {
+			last = time(NULL);
+			watch_game();
+		}
+	}
+	close(door);
+	return 0;
+}

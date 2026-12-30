@@ -1,4 +1,5 @@
 /* main.c's web() against a plain web server on this computer. */
+#define TEST_WEB
 #define main console_main
 #include "../src/main.c"
 #undef main
@@ -7,7 +8,10 @@ const uint8_t elf_vimod[1], elf_vimod_end[1], elf_replay[1], elf_replay_end[1], 
 int sceKernelSendNotificationRequest(int a, notify_request_t *b, size_t c, int d) { (void)a, (void)b, (void)c, (void)d; return 0; }
 int sceKernelGetAppInfo(pid_t a, void *b) { (void)a, (void)b; return -1; }
 int fake_sysctl(void *o, size_t *l) { (void)o, (void)l; return -1; }
-int run_order(void) { return 0; }
+void panel_says(const char *t) { (void)t; }
+void panel_may_end(void) {}
+int game_open(void) { return 0; }
+int panel_run(void) { return 0; }
 int main(int c, char **v)
 {
 	(void)c;

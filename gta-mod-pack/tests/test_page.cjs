@@ -1,0 +1,27 @@
+// The page at the size of the PS5's browser, with arrow keys for the D-pad and a click of a pointer that lies elsewhere for Cross.
+const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert');
+(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1540,height:700}});p.setDefaultTimeout(4000);
+p.on('pageerror',e=>{console.log('ERR',e.message);process.exitCode=1});
+const U='http://127.0.0.1:9895/',f=()=>p.evaluate(()=>document.activeElement.id),S=()=>p.evaluate(async()=>(await fetch('/state')).json()),w=t=>p.waitForTimeout(t);
+const pad=async k=>{for(const x of k.split(' ')){await p.keyboard.press('Arrow'+{U:'Up',D:'Down',L:'Left',R:'Right'}[x])}};
+const cross=async()=>{await p.mouse.down();await p.mouse.up();await w(250)};
+await p.mouse.move(1500,690);await p.goto(U);await w(600);await p.screenshot({path:'/tmp/p1.png'});
+console.log('needs scrolling:',await p.evaluate(()=>document.documentElement.scrollHeight-innerHeight));
+await pad('D');const start=await f();assert(start==='m-replay',start);
+await pad('D D D D');assert(await f()==='m-malice');await cross();let s=await S();assert(!s.on.includes('malice')&&!s.on.includes('debug')&&s.phase==='idle');assert(await f()==='m-malice');
+await pad('R');assert(await f()==='src');assert((await p.textContent('#src')).includes('Bryce4643'));assert((await p.getAttribute('#src','href')).endsWith('Malice-Menu-and-QoL-Enhancements'));
+await pad('L');assert(await f()==='m-malice');
+await pad('U U U U U');console.log('above the list:',await f());
+await p.reload();await w(500);s=await S();assert(!s.on.includes('malice'));                                  // Triangle: nothing lost
+const reach=new Set();for(const k of['D','D','D','D','D','D','D','D','D','D','R','L','U','U','U','U','U','U','U','U','U','U','R','R','U','R','R']){await pad(k);reach.add(await f())}console.log('reached:',[...reach].join(' '));
+await p.focus('#save');await pad('R');await p.focus('#save');await pad('L');await p.focus('#save');await cross();assert(await f()==='d-yes');await cross();s=await S();assert(s.profiles.length===1&&s.profiles[0].n==='My profile 1');
+await pad('D D D D D D D D D D D');console.log('bottom:',await f());await p.focus('#go');await cross();s=await S();assert(s.phase==='starting');await w(300);
+await cross();await cross();assert((await S()).phase==='starting');                                             // again and again: nothing twice
+await w(900);await p.screenshot({path:'/tmp/p2.png'});await p.reload();await w(600);assert((await S()).phase==='starting');assert(await p.getAttribute('#t-status','aria-selected')==='true');
+await p.click('#go');await w(100);assert(await f()==='d-no');await p.screenshot({path:'/tmp/p3.png'});await p.goBack();await w(300);assert(!await p.$('.veil'));assert(p.url()===U);   // L1 closes the box
+await p.click('#t-status');await p.goBack();await w(300);assert(await p.getAttribute('#t-mods','aria-selected')==='true'&&p.url()===U);
+fs.writeFileSync('/tmp/fake/malice-fails','');await p.click('#p-0');await w(300);await p.screenshot({path:'/tmp/p4.png'});
+await p.click('#t-status');await p.click('#go');await p.click('#d-yes');await w(2200);assert((await S()).phase==='idle');
+await p.click('#go');await w(600);fs.writeFileSync('/tmp/fake/game','');await w(3500);await p.screenshot({path:'/tmp/p5.png'});assert((await S()).phase==='running');
+await p.setViewportSize({width:390,height:800});await p.click('#t-mods');await w(200);assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=390);await p.screenshot({path:'/tmp/p6.png'});
+console.log('page: all ok');await b.close()})().catch(e=>{console.log(e.message.slice(0,400),e.stack.split('\n')[1]);process.exit(1)})

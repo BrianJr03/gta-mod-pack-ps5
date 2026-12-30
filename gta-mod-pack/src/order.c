@@ -162,8 +162,9 @@ static int in_the_way(void)
 
 /* What a mod that does not go in is called at the end.  It never stops the ones after it. */
 static char g_missing[128];
-static void missing(const char *name, const char *why)
+static void missing(int mod, const char *name, const char *why)
 {
+	mod_is(mod, S_FAILED);
 	char line[256];
 	size_t n = strlen(g_missing);
 	snprintf(line, sizeof(line), "%s: %s", name, why);
@@ -244,24 +245,34 @@ static int run_malice(void)
 	return 1;
 }
 
-int run_order(void)
+/* Switched off, but it runs. */
+static void stays(int mod, const char *name)
+{
+	char line[128];
+	snprintf(line, sizeof(line), "%s is switched off, but runs since before", name);
+	note(line);
+	mod_is(mod, S_STAYS);
+}
+
+int run_order(const int *on)
 {
 	char leonida[NAME], leonida_name[NAME], debug[NAME], debug_name[NAME], tuner[NAME], tuner_name[NAME], line[256];
+	int follow = on[M_REPLAY] || on[M_MALICE] || on[M_SHORTCUTS] || on[M_SLIDERS]; /* these go in after the save is loaded */
 
 	/* All of this before anything is started. */
 	if (port_open(VIMOD_LOCK) || port_open(REPLAY)) {
-		tell("Stopped: VIModLoader or GTA Replay is running already. Start GTA Reset first, or restart the PS5.");
-		return 1;
+		tell("Stopped: VIModLoader or GTA Replay is running already. Stop the mods first.");
+		return LEFT;
 	}
 	if (game_open()) {
-		tell("Stopped: GTA VI is open. Save, close it and start this again.");
-		return 1;
+		tell("Stopped: GTA VI is open. Save, close it and start the mods again.");
+		return REFUSED;
 	}
-	if (in_the_way()) return 1;
+	if (in_the_way()) return REFUSED;
 	const char *list = web(MANAGER, 0, "/list_payloads");
 	if (!list) {
-		tell("Stopped: Payload Manager's list could not be read. Open it and start this again.");
-		return 1;
+		tell("Stopped: Payload Manager's list could not be read. Open it and start the mods again.");
+		return REFUSED;
 	}
 	int leonidas = pick_payload(list, "leonida", leonida, sizeof(leonida), leonida_name, sizeof(leonida_name));
 	int debuggers = pick_payload(list, "ps5debug", debug, sizeof(debug), debug_name, sizeof(debug_name));
@@ -269,63 +280,121 @@ int run_order(void)
 	const char *running = web(MANAGER, 0, "/processes_list");
 	int leonida_runs = running && has(running, "leonida"), tuner_runs = running && has(running, "vicetuner");
 	if (running && has(running, "shortcuts")) {
-		tell("Stopped: GTA Shortcuts is running already. Start GTA Reset first, or restart the PS5.");
-		return 1;
+		tell("Stopped: GTA Shortcuts is running already. Stop the mods first.");
+		return LEFT;
 	}
-	if ((!leonidas && !leonida_runs) || (!debuggers && !port_open(DEBUGGER))) {
-		snprintf(line, sizeof(line), "Stopped: %s is not in Payload Manager's list. Add it there first.", !leonidas && !leonida_runs ? "Leonida" : "ps5debug-NG");
+	int no_leonida = on[M_LEONIDA] && !leonidas && !leonida_runs, no_debug = on[M_MALICE] && !debuggers && !port_open(DEBUGGER);
+	if (no_leonida || no_debug) {
+		snprintf(line, sizeof(line), "Stopped: %s is not in Payload Manager's list. Add it there first, or switch %s off.", no_leonida ? "Leonida" : "ps5debug-NG", no_leonida ? "Leonida" : "Malice Menu");
 		tell(line);
-		return 1;
+		return REFUSED;
 	}
 	if (leonidas > 1 || debuggers > 1 || tuners > 1) note("more than one in the list: the newest name is used");
-	if (data_mode_on()) {
+	if (on[M_VIMOD] && data_mode_on()) {
 		tell("Stopped: VIModLoader's \"datos\" setting could not be written.");
-		return 1;
+		return REFUSED;
 	}
 
 	tell("Starting the mods. Don't open GTA VI yet.");
 	g_missing[0] = 0;
-	if (tuner_runs) note("ViceTuner is running already");
-	else if (!tuners) note("ViceTuner is not in the list: without it");
-	else {
+	if (!on[M_TUNER]) {
+		if (tuner_runs) stays(M_TUNER, "ViceTuner");
+	} else if (tuner_runs) {
+		note("ViceTuner is running already");
+		mod_is(M_TUNER, S_RUNS);
+	} else if (!tuners) {
+		note("ViceTuner is not in the list: without it");
+		mod_is(M_TUNER, S_OFF);
+	} else {
 		if (leonida_runs) note("ViceTuner goes after Leonida this time, because that runs already");
-		if (start_listed(tuner, tuner_name, 0)) missing("ViceTuner", "could not be started");
+		mod_is(M_TUNER, S_STARTING);
+		if (start_listed(tuner, tuner_name, 0)) missing(M_TUNER, "ViceTuner", "could not be started");
+		else mod_is(M_TUNER, S_RUNS);
 		nap(5);
 	}
-	if (leonida_runs) note("Leonida is running already");
-	else {
-		if (start_listed(leonida, leonida_name, 1)) return 1;
+	if (!on[M_LEONIDA]) {
+		if (leonida_runs) stays(M_LEONIDA, "Leonida");
+	} else if (leonida_runs) {
+		note("Leonida is running already");
+		mod_is(M_LEONIDA, S_RUNS);
+	} else {
+		mod_is(M_LEONIDA, S_STARTING);
+		if (start_listed(leonida, leonida_name, 1)) {
+			mod_is(M_LEONIDA, S_FAILED);
+			return REFUSED;
+		}
+		nap(8);
+		mod_is(M_LEONIDA, S_RUNS);
+	}
+	if (on[M_VIMOD]) {
+		mod_is(M_VIMOD, S_STARTING);
+		if (start_ours(ELF_VIMOD, "VIModLoader")) missing(M_VIMOD, "VIModLoader", "could not be started");
+		else mod_is(M_VIMOD, S_RUNS);
 		nap(8);
 	}
-	if (start_ours(ELF_VIMOD, "VIModLoader")) missing("VIModLoader", "could not be started");
-	nap(8);
+	if (!on[M_SLIDERS] && port_open(SLIDERS_PAGE)) {
+		note("GTA Sliders is switched off, but runs since before: asked it to stop");
+		web(SLIDERS_PAGE, 1, "/stop");
+	}
 	int replay = -1;
-	if (!start_ours(ELF_REPLAY, "GTA Replay"))
-		for (int i = 0; i < 15 && replay; ++i) {
-			nap(2);
-			replay = web(REPLAY, 0, "/state") ? 0 : -1;
-		}
-	tell("Open GTA VI now and load your save.\nMalice and GTA Shortcuts follow by themselves.");
+	if (on[M_REPLAY]) {
+		mod_is(M_REPLAY, S_STARTING);
+		if (!start_ours(ELF_REPLAY, "GTA Replay"))
+			for (int i = 0; i < 15 && replay; ++i) {
+				nap(2);
+				replay = web(REPLAY, 0, "/state") ? 0 : -1;
+			}
+	}
+	if (!follow) {
+		tell("Open GTA VI now.");
+		note("done");
+		return g_missing[0] ? PART : DONE;
+	}
+	mod_is(M_GAME, S_STARTING);
+	tell("Open GTA VI now and load your save.\nThe other mods follow by themselves.");
 	if (!replay) replay = wait_for_replay();
-	if (replay) missing("GTA Replay", replay > 0 ? "did not go in" : "ended");
-	else note("GTA Replay is in the game");
+	if (on[M_REPLAY] && replay) missing(M_REPLAY, "GTA Replay", replay > 0 ? "did not go in" : "ended");
+	else if (on[M_REPLAY]) {
+		note("GTA Replay is in the game");
+		mod_is(M_REPLAY, S_RUNS);
+	}
 	if (replay < 0) wait_for_game();
 	nap(10);
-	int malice = start_debugger(debug, debug_name) ? 1 : run_malice();
-	if (malice < 0) {
-		tell("Stopped: GTA VI closed. Start GTA Reset before you try again, or restart the PS5.");
-		return 1;
+	mod_is(M_GAME, S_RUNS);
+	if (on[M_MALICE]) {
+		mod_is(M_DEBUG, S_STARTING);
+		int bad = start_debugger(debug, debug_name);
+		mod_is(M_DEBUG, bad ? S_FAILED : S_RUNS);
+		if (!bad) mod_is(M_MALICE, S_STARTING);
+		int malice = bad ? 1 : run_malice();
+		if (malice < 0) {
+			mod_is(M_MALICE, S_FAILED);
+			tell("Stopped: GTA VI closed. Stop the mods before you try again.");
+			return CLOSED;
+		}
+		if (malice) missing(M_MALICE, "Malice", "did not get ready");
+		else {
+			note("Malice is ready");
+			mod_is(M_MALICE, S_RUNS);
+		}
 	}
-	if (malice) missing("Malice", "did not get ready");
-	else note("Malice is ready");
-	int shortcuts = start_ours(ELF_SHORTCUTS, "GTA Shortcuts");
-	if (shortcuts) missing("GTA Shortcuts", "could not be started");
-	if (run_sliders(!shortcuts)) missing("GTA Sliders", "could not be started");
+	int shortcuts = 1;
+	if (on[M_SHORTCUTS]) {
+		mod_is(M_SHORTCUTS, S_STARTING);
+		shortcuts = start_ours(ELF_SHORTCUTS, "GTA Shortcuts");
+		if (shortcuts) missing(M_SHORTCUTS, "GTA Shortcuts", "could not be started");
+	}
+	if (on[M_SLIDERS]) {
+		mod_is(M_SLIDERS, S_NEXT);
+		if (run_sliders(!shortcuts)) missing(M_SLIDERS, "GTA Sliders", "could not be started");
+		else mod_is(M_SLIDERS, S_RUNS);
+	}
+	if (!shortcuts) mod_is(M_SHORTCUTS, S_RUNS); /* it says "Ready" on the screen itself */
 	if (g_missing[0]) {
 		snprintf(line, sizeof(line), "Not loaded this time: %s.\nThe other mods keep running.", g_missing);
 		tell(line);
-		return 1;
+		return PART;
 	}
 	note("done");
-	return 0;
+	return DONE;
 }

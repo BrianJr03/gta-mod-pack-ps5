@@ -3,5 +3,5 @@ ifndef PS5_PAYLOAD_SDK
 $(error PS5_PAYLOAD_SDK is undefined)
 endif
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
-gta-mod-pack.elf: src/main.c src/order.c src/order.h src/parts.S $(wildcard parts/*.elf)
-	$(CC) -std=gnu17 -O2 -Wall -Wextra -o $@ src/main.c src/order.c src/parts.S
+gta-mod-pack.elf: src/main.c src/order.c src/order.h src/panel.c src/panel.h src/reset.c src/reset.h src/reset_ps5.c src/parts.S $(wildcard web/*) $(wildcard parts/*.elf)
+	$(CC) -std=gnu17 -O2 -Wall -Wextra -o $@ src/main.c src/order.c src/panel.c src/reset.c src/reset_ps5.c src/parts.S -lSceUserService -lSceSystemService

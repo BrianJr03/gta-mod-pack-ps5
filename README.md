@@ -2,21 +2,24 @@
 
 **Run your GTA VI mods together on a jailbroken PS5, from one file.**
 
-Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), open the game when it tells you to, and load your save. The pack starts up to seven mods in the order that lets them work side by side, waits for each one, and tells you if one didn't load.
+Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), and a page opens on your TV. Choose your mods, press Start, open the game when it tells you to, and load your save. The pack starts up to seven mods in the order that lets them work side by side, waits for each one, and shows you if one didn't load.
+
+![The control page of GTA Mod Pack, with a switch for each mod](docs/control-page.png)
 
 - **Replay missions** you finished, with strangers and side jobs, and keep your favorites.
 - **Change Lucia's and Jason's bodies** with sliders and presets.
 - **Use a mod menu**, and load mods such as Kerosene, SuperGTA, VI Emotes, Homestead, Fight Club VI and the Real Vehicles Pack.
 - **Raise the frame rate** and change the picture, camera and weather.
 - **See every mod's buttons** by holding L1.
-- **Play again without restarting the PS5**, with [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5).
+- **Switch mods on and off** from the TV or your computer, and save your choices as [profiles](#the-control-page).
+- **Play again without restarting the PS5**, with [Stop the mods](#play-again-without-restarting-the-ps5).
 
 | Works with | |
 |---|---|
 | Game | GTA VI **PPSA38500**, version **01.003.001** only |
 | Console | Jailbroken PS5 with Payload Manager. Tested on firmware 14.42 |
 
-**[Set it up](#set-up-once)** · **[Start it each time](#each-time)** · **[GTA Reset](#gta-reset-play-again-without-restarting-the-ps5)** · **[If it stops](#if-it-stops)** · **[Releases](../../releases)**
+**[Set it up](#set-up-once)** · **[Start it each time](#each-time)** · **[The control page](#the-control-page)** · **[Play again](#play-again-without-restarting-the-ps5)** · **[If it stops](#if-it-stops)** · **[Releases](../../releases)**
 
 > For your own console and your own copy of the game, in single player. Back up your saves first.
 
@@ -42,13 +45,13 @@ These are not in the file. Add them to Payload Manager yourself, and the pack st
 | **ViceTuner** (optional) | Unlocks the frame rate, frame generation, VRR | its web page, port 6160 | [HSgod](https://github.com/HSgod/ViceTuner) |
 | **ps5debug-NG** | Nothing in the game. Malice Menu needs it to load | | OSR and Pharaoh2k |
 
-Leonida Enhanced and ps5debug-NG have to be there. Without ViceTuner the pack goes on.
+Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG while Malice Menu is. Without ViceTuner the pack goes on.
 
 > Malice Menu is made by [Bryce4643](https://github.com/Bryce4643/Malice-Menu-and-QoL-Enhancements) and is included with the author's permission. It has no open licence, so ask Bryce4643 before you share it or build on it. The licences of all parts are in [LICENSES.md](LICENSES.md).
 
 ## Status
 
-**Tested: pack 3.16 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42). [GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) worked there too.
+**Tested: pack 3.19 and [GTA Reset 2](#play-again-without-restarting-the-ps5) ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV.
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
 
@@ -67,39 +70,59 @@ GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and
 
 ## Set up, once
 
-1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list, and **ViceTuner** if you want it. They are not in this file.
+1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list, and **ViceTuner** if you want it. They are not in this file. Leonida Enhanced or Malice Menu can also be [switched off](#the-control-page) instead.
 2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida and ViceTuner may stay.
 3. Download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
-1. Save by hand and close GTA VI. If any of the mods ran since the last restart, [start GTA Reset](#gta-reset-play-again-without-restarting-the-ps5) or restart the PS5 and jailbreak it.
-2. Start `GTA Mod Pack.elf` in Payload Manager.
-3. Wait for "Open GTA VI now and load your save".
-4. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
-5. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
-6. GTA Sliders comes last, some seconds later. One that runs already gives way to the pack's.
+1. Save by hand and close GTA VI.
+2. Start `GTA Mod Pack.elf` in Payload Manager. Its page opens on the TV.
+3. Choose your mods and press **Start**. The pack remembers your choice for the next time.
+4. Wait for "Open GTA VI now and load your save".
+5. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
+6. About 45 seconds of play later GTA Shortcuts says "Ready". It waits while the game is paused.
+7. GTA Sliders comes last, some seconds later. One that runs already gives way to the pack's.
 
-## GTA Reset: play again without restarting the PS5
+If the page says "Stop the mods first", some are still running from before. Press **Stop the mods**, then Start.
 
-[`GTA Reset.elf`](GTA%20Reset.elf) is a small file of its own that comes with the pack.
+## The control page
 
-**When you need it:** you closed GTA VI, or it crashed, and you want to play with the mods again. Malice Menu goes into the game once and ends when the game closes. The other mods stay and wait, and the pack doesn't start a second time while they run, so Malice Menu would be missing. GTA Reset clears them away. Without it you would have to restart the PS5 and jailbreak it again. It also helps when you want to switch to a newer pack.
+It opens on the TV by itself. On a computer or phone in the same network, go to port 9895 of your PS5, for example `http://192.168.1.50:9895`.
 
-1. Save by hand and close GTA VI completely. GTA Reset does nothing while the game is open.
-2. Start `GTA Reset.elf` in Payload Manager and wait for "Done". That takes about 10 to 60 seconds.
-3. Start `GTA Mod Pack.elf`, and open GTA VI when it says so.
-
-| It stops | It leaves running |
+| On the page | What it does |
 |---|---|
-| GTA Mod Pack, VIModLoader, GTA Replay, Malice Menu, GTA Shortcuts | Leonida Enhanced, ps5debug-NG, ViceTuner, GTA Sliders, and everything that is not from the pack |
+| The switches | Turn each mod on or off. ps5debug-NG follows Malice Menu. Changes made while the mods run apply the next time they start |
+| **Profiles** | "Everything" and "Only Replay and Sliders" are there already. You can save up to 8 of your own |
+| **Start** | Starts the mods that are on. Nothing starts before you press it |
+| **Start by itself next time** | The pack then starts your last choice without waiting for the button |
+| **Status** | Shows each mod as it loads, which ones did not load, and the log |
+| **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
 
-The pack goes on with the ones that still run, and replaces GTA Sliders with its own. Your settings, favorites and saves are not touched.
+On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoader, such as Kerosene, are switched on its own page.
 
-**You still have to restart the PS5** when GTA Reset says that something is still running, or when the console itself crashed or turned off. Its log is `/data/gta-mod-pack/reset.log`.
+The page has no password: anyone in your home network can open it. Don't forward its port to the internet.
 
-It is confirmed on a PS5 on firmware 14.42. Its source is in [`source/gta-reset-1-source.tar.gz`](source/gta-reset-1-source.tar.gz).
+If the page does not open, go to `127.0.0.1:9895` in the PS5's browser. If it says that the pack has stopped, start `GTA Mod Pack.elf` again and it comes back by itself. Your choices are kept in `/data/gta-mod-pack/settings.txt`.
+
+## Play again without restarting the PS5
+
+**When you need it:** you closed GTA VI, or it crashed, and you want to play with the mods again. Malice Menu goes into the game once and ends when the game closes. The other mods stay and wait, so they have to be cleared away before Malice Menu can load again.
+
+1. Save by hand and close GTA VI completely. Nothing is stopped while the game is open.
+2. Press **Stop the mods** on the page. That takes about 10 to 60 seconds.
+3. Press **Start**, and open GTA VI when it says so.
+
+**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same from Payload Manager, without the page. Use it when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to stop the mods and leaves the page open. Use version 2, which is the one here: version 1 closes the pack and its page too.
+
+| Stopped | Left running |
+|---|---|
+| VIModLoader, GTA Replay, Malice Menu, GTA Shortcuts, GTA Sliders | Leonida Enhanced, ps5debug-NG, ViceTuner, and everything that is not from the pack |
+
+Without the page, GTA Reset stops the pack too and leaves GTA Sliders running. The pack goes on with the ones that still run. Your settings, favorites and saves are not touched.
+
+**You still have to restart the PS5** when you are told that something is still running, or when the console itself crashed or turned off. The log of GTA Reset is `/data/gta-mod-pack/reset.log`.
 
 ## Unfinished missions in GTA Replay
 
@@ -127,11 +150,11 @@ Update one mod at a time. The set in [Status](#status) worked with the tested ve
 
 ## If it stops
 
-The PS5 shows a message that starts with "Stopped:" and says what to do. Nothing has been started yet when it is about Payload Manager's list or Autoload, an open game or mods that run already.
+The PS5 and the page show a message that starts with "Stopped:" and says what to do. Nothing has been started yet when it is about Payload Manager's list or Autoload, an open game or mods that run already.
 
 | Log | From |
 |---|---|
-| `/data/gta-mod-pack/start.log` | this file: what it started, and when |
+| `/data/gta-mod-pack/start.log` | this file: what it started, and when. Also on the page, under Status |
 | `/data/malice_loader.log` | Malice |
 | `/data/mission-replay/replay.log` | GTA Replay |
 | `/data/mod-shortcuts/loader.log` | GTA Shortcuts |
@@ -158,7 +181,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 
 | Folder | Content |
 |---|---|
-| `gta-mod-pack/` | source of the single file, its tests, and in `parts/` the five builds in it |
+| `gta-mod-pack/` | source of the single file, its page in `web/`, its tests, and in `parts/` the five builds in it |
 | `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |

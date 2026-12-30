@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 static char g_did[4096], g_said[8192];
-static int g_time, g_vimod, g_replay, g_debug, g_game, g_world_at, g_end_at, g_fail, g_refuse, g_malice_at, g_malice_from, g_close_at;
+static int g_old_sliders, g_time, g_vimod, g_replay, g_debug, g_game, g_world_at, g_end_at, g_fail, g_refuse, g_malice_at, g_malice_from, g_close_at;
 static const char *g_list, *g_config, *g_procs, *g_bad_path;
 static void did(const char *s) { strcat(strcat(g_did, s), " "); }
 void nap(int s) { g_time += s; assert(g_time < 1000000); }
@@ -17,10 +17,11 @@ int malice_state(void) { assert(g_malice_from); if (g_malice_bad) return MALICE_
 static int g_short_from, g_short_at, g_slid_at;
 int shortcuts_settled(void) { return g_time >= g_short_from + g_short_at; }
 int data_mode_on(void) { did("datos"); return 0; }
-int port_open(int p) { return p == VIMOD_LOCK ? g_vimod : p == REPLAY ? g_replay : g_debug; }
+int port_open(int p) { return p == VIMOD_LOCK ? g_vimod : p == REPLAY ? g_replay : p == SLIDERS_PAGE ? g_old_sliders : g_debug; }
 int start_elf(int w) { did(w == ELF_VIMOD ? "vimod" : w == ELF_REPLAY ? "replay" : w == ELF_MALICE ? "malice" : w == ELF_SHORTCUTS ? "shortcuts" : "sliders"); if (w == g_fail) return -1; if (w == ELF_SHORTCUTS) g_short_from = g_time; if (w == ELF_SLIDERS) g_slid_at = g_time; if (w == ELF_REPLAY) g_replay = 1; if (w == ELF_MALICE) g_malice_from = g_time, ++g_malice_goes; return 0; }
 const char *web(int port, int post, const char *path)
 {
+	if (port == SLIDERS_PAGE) { assert(post && !strcmp(path, "/stop")); did("stop-sliders"); return ""; }
 	if (port == REPLAY) {
 		assert(!post && !strcmp(path, "/state"));
 		if (!g_replay || (g_end_at && g_time >= g_end_at)) return NULL;
@@ -33,10 +34,13 @@ const char *web(int port, int post, const char *path)
 }
 #define LIST "{\"items\": [ {\"slot\":\"repo/openleonida@9\",\"filename\":\"OpenLeonidaMenu.elf\"},{\"slot\":\"local/-leonida\",\"filename\":\"-leonida.elf\"}," \
 	"{ \"slot\": \"repo/leo nida@1\", \"meta\":{\"a\":[1,2]}, \"filename\": \"Leonida-3.9.0.elf\"},{\"slot\":\"repo/leonida@2\",\"filename\":\"leonida-3.10.0.elf\"},{\"slot\":\"repo/ps5debug@3\",\"filename\":\"ps5debug-NG.elf\"}]}"
-static int go(void) { g_did[0] = g_said[0] = 0; g_time = 0; return run_order(); }
-static void fresh(void) { g_bad_path = NULL; g_vimod = g_replay = g_debug = g_game = g_end_at = g_refuse = g_malice_from = g_close_at = g_malice_bad = g_malice_goes = g_malice_begins = g_no_debug = g_opens = 0; g_malice_at = 90; g_short_at = 60; g_fail = -1; g_world_at = 5000; g_list = LIST; g_config = "{\"AUTOLOAD_ENABLED\":false,\"AUTOLOAD_LIST\":\"malice.elf\"}"; g_procs = "{\"processes\":[]}"; }
+static int g_on[MODS], g_is[MODS + 1];
+void mod_is(int m, int s) { g_is[m] = s; }
+static int go(void) { memset(g_is, 0, sizeof(g_is)); g_did[0] = g_said[0] = 0; g_time = 0; return run_order(g_on); }
+static void only(const char *ids) { static const char *const N[] = {"replay", "sliders", "shortcuts", "vimod", "malice", "leonida", "tuner"}; for (int m = 0; m < M_DEBUG; ++m) g_on[m] = strstr(ids, N[m]) != NULL; g_on[M_DEBUG] = g_on[M_MALICE]; }
+static void fresh(void) { for (int m = 0; m < MODS; ++m) g_on[m] = 1; g_old_sliders = 0; g_bad_path = NULL; g_vimod = g_replay = g_debug = g_game = g_end_at = g_refuse = g_malice_from = g_close_at = g_malice_bad = g_malice_goes = g_malice_begins = g_no_debug = g_opens = 0; g_malice_at = 90; g_short_at = 60; g_fail = -1; g_world_at = 5000; g_list = LIST; g_config = "{\"AUTOLOAD_ENABLED\":false,\"AUTOLOAD_LIST\":\"malice.elf\"}"; g_procs = "{\"processes\":[]}"; }
 #define ALL "datos /loadpayload:repo/leonida%402 vimod replay /loadpayload:repo/ps5debug%403 malice shortcuts sliders "
-static void stops(const char *with, const char *started) { assert(go() == 1); assert(strstr(g_said, with)); assert(!strcmp(g_did, started)); }
+static void stops(const char *with, const char *started) { assert(go() > 0); assert(strstr(g_said, with)); assert(!strcmp(g_did, started)); }
 int main(void)
 {
 	char slot[64], name[64];
@@ -80,5 +84,24 @@ int main(void)
 	fresh(); g_short_at = 100000; assert(!go() && g_slid_at <= g_short_from + 200);
 	fresh(); g_fail = ELF_SLIDERS; stops("Not loaded this time: GTA Sliders.", ALL);
 	fresh(); g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"gta-sliders.elf\"},{\"pid\":2,\"name\":\"leonida-ee.elf\"}]}"; g_debug = 1; assert(!go() && !strcmp(g_did, "datos vimod replay malice shortcuts sliders "));
+	/* what the page shows, and what the answer means */
+	fresh(); assert(go() == DONE); for (int m = 0; m <= MODS; ++m) assert(g_is[m] == (m == M_TUNER ? S_OFF : S_RUNS));
+	fresh(); g_malice_bad = 1; assert(go() == PART && g_is[M_MALICE] == S_FAILED && g_is[M_SLIDERS] == S_RUNS);
+	fresh(); g_game = 1; assert(go() == REFUSED);
+	fresh(); g_vimod = 1; assert(go() == LEFT);
+	fresh(); g_close_at = 5050; assert(go() == CLOSED && g_is[M_MALICE] == S_FAILED);
+	/* some switched off */
+	fresh(); only("replay sliders shortcuts"); assert(go() == DONE && !strcmp(g_did, "replay shortcuts sliders ") && g_is[M_MALICE] == S_OFF && g_is[M_DEBUG] == S_OFF);
+	fresh(); only("replay sliders"); g_list = "{\"items\":[]}"; assert(go() == DONE && !strcmp(g_did, "replay sliders "));
+	fresh(); only("malice"); g_opens = 100; assert(go() == DONE && !strcmp(g_did, "/loadpayload:repo/ps5debug%403 malice ") && g_malice_from >= 160);
+	fresh(); only("malice"); g_opens = 100; g_malice_begins = 600; assert(go() == DONE || g_malice_goes == 4);
+	fresh(); only("shortcuts"); g_opens = 100; assert(go() == DONE && !strcmp(g_did, "shortcuts ") && g_time >= 160);
+	fresh(); only("sliders"); g_opens = 100; assert(go() == DONE && !strcmp(g_did, "sliders "));
+	fresh(); only("leonida"); assert(go() == DONE && !strcmp(g_did, "/loadpayload:repo/leonida%402 ") && g_time < 60 && g_is[M_GAME] == S_OFF); /* nothing to wait for */
+	fresh(); only("vimod"); assert(go() == DONE && !strcmp(g_did, "datos vimod "));
+	fresh(); only("vimod replay sliders shortcuts malice"); assert(go() == DONE && !strcmp(g_did, "datos vimod replay /loadpayload:repo/ps5debug%403 malice shortcuts sliders "));
+	/* switched off, but there since before */
+	fresh(); only("replay"); g_old_sliders = 1; g_procs = "{\"processes\":[{\"pid\":1,\"name\":\"ViceTuner.elf\"},{\"pid\":2,\"name\":\"leonida-ee.elf\"}]}";
+	assert(go() == DONE && !strcmp(g_did, "stop-sliders replay ") && g_is[M_LEONIDA] == S_STAYS && g_is[M_TUNER] == S_STAYS);
 	puts("order: all ok");
 }

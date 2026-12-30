@@ -2,7 +2,7 @@
 #ifndef ORDER_H
 #define ORDER_H
 #include <stddef.h>
-enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, VIMOD_LOCK = 7441 };
+enum { MANAGER = 8084, REPLAY = 9896, DEBUGGER = 744, SLIDERS_PAGE = 9897, VIMOD_LOCK = 7441 };
 enum { ELF_VIMOD, ELF_REPLAY, ELF_MALICE, ELF_SHORTCUTS, ELF_SLIDERS };
 /* The answer's body, 0-terminated, in a buffer that the next call uses again; NULL when it is not a 200. */
 const char *web(int port, int post, const char *path);
@@ -17,7 +17,14 @@ int data_mode_on(void); /* 0: /data/vp_mode says "datos" */
 void nap(int seconds);
 void tell(const char *text); /* the PS5's notification, and the log */
 void note(const char *text); /* the log only */
-int run_order(void);
+/* What can be switched on and off.  GAME is not a mod: it is the wait for the person to open it. */
+enum { M_REPLAY, M_SLIDERS, M_SHORTCUTS, M_VIMOD, M_MALICE, M_LEONIDA, M_TUNER, M_DEBUG, MODS, M_GAME = MODS };
+/* STAYS: switched off, but it runs since before and only a restart of the PS5 ends it. */
+enum { S_OFF, S_NEXT, S_STARTING, S_RUNS, S_FAILED, S_STAYS };
+void mod_is(int mod, int state); /* for the page */
+/* PART: some did not load.  REFUSED: nothing was started.  LEFT: mods run since before.  CLOSED: the game was closed. */
+enum { DONE, PART, REFUSED, LEFT, CLOSED };
+int run_order(const int *on); /* on[MODS]; ps5debug-NG follows Malice */
 
 /* for the test */
 int pick_payload(const char *json, const char *word, char *slot, size_t slot_cap, char *name, size_t name_cap);

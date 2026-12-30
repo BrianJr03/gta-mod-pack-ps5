@@ -1,5 +1,6 @@
-/* The console's side of order.c. */
+/* The console's side of order.c, and the start of it all.  The page is panel.c's. */
 #include "order.h"
+#include "panel.h"
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <signal.h>
@@ -9,16 +10,11 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/types.h>
-#include <sys/user.h>
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "3.16"
-#define LOG_DIR "/data/gta-mod-pack"
-#define LOG_PATH LOG_DIR "/start.log"
 #define MODE_PATH "/data/vp_mode"
 #ifndef MALICE_LOG
 #define MALICE_LOG "/data/malice_loader.log"
@@ -34,11 +30,10 @@ typedef struct {
 	char message[3075];
 } notify_request_t;
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
-int sceKernelGetAppInfo(pid_t, void *);
 
 extern const uint8_t elf_vimod[], elf_vimod_end[], elf_replay[], elf_replay_end[], elf_malice[], elf_malice_end[],
     elf_shortcuts[], elf_shortcuts_end[], elf_sliders[], elf_sliders_end[];
-static time_t g_began;
+time_t g_began;
 static struct stat g_malice_log; /* its log before this start */
 
 void note(const char *text)
@@ -50,13 +45,20 @@ void note(const char *text)
 }
 void tell(const char *text)
 {
-	static notify_request_t request;
+	notify_request_t request; /* two threads may tell */
 	memset(&request, 0, sizeof(request));
 	snprintf(request.message, sizeof(request.message), "GTA Mod Pack (v" VERSION ")\n%s", text);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 	note(text);
+	panel_says(text);
 }
-void nap(int seconds) { sleep((unsigned)seconds); }
+void nap(int seconds)
+{
+	while (seconds-- > 0) {
+		panel_may_end(); /* "Stop the mods" while they are being started; nothing is held at a nap */
+		sleep(1);
+	}
+}
 
 static int join(int port, int seconds)
 {
@@ -94,7 +96,7 @@ const char *web(int port, int post, const char *path)
 	static char answer[0x100000];
 	char ask[2048];
 	int s = join(port, port == MANAGER ? 60 : 5), n = snprintf(ask, sizeof(ask),
-	    "%s %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\nX-PLDMGR-Request: 1\r\nX-Mission-Replay: 1\r\n%s\r\n",
+	    "%s %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\nX-PLDMGR-Request: 1\r\nX-Mission-Replay: 1\r\nX-Body-Sliders: 1\r\n" PANEL_MARK "\r\n%s\r\n",
 	    post ? "POST" : "GET", path, port, post ? "Content-Type: application/octet-stream\r\nContent-Length: 0\r\n" : "");
 	if (s < 0) return NULL;
 	size_t have = 0;
@@ -171,32 +173,6 @@ int shortcuts_settled(void)
 	return strstr(text, "hooks: render and controller in place") != NULL; /* "Ready" comes right after it, on the screen only */
 }
 
-static int is_gta(pid_t pid)
-{
-	uint8_t info[0x200] = {0};
-	if (pid <= 0 || sceKernelGetAppInfo(pid, info) != 0) return 0;
-	for (int i = 0; i < 0x80; ++i)
-		if (!memcmp(info + i, "PPSA38500", 9) || !memcmp(info + i, "PPSA01547", 9)) return 1;
-	return 0;
-}
-int game_open(void)
-{
-	int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}, found = 0;
-	size_t len = 0;
-	if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || !len) return 0;
-	len += len >> 2;
-	uint8_t *all = malloc(len);
-	if (all && sysctl(mib, 4, all, &len, NULL, 0) == 0)
-		for (size_t at = 0; !found && at + sizeof(struct kinfo_proc) <= len;) {
-			const struct kinfo_proc *p = (const struct kinfo_proc *)(all + at);
-			if (p->ki_structsize <= 0) break;
-			found = !strcmp(p->ki_comm, "eboot.bin") && is_gta(p->ki_pid);
-			at += (size_t)p->ki_structsize;
-		}
-	free(all);
-	return found;
-}
-
 int data_mode_on(void)
 {
 	char now[16] = "";
@@ -212,6 +188,33 @@ int data_mode_on(void)
 	return fclose(f) || bad ? -1 : 0;
 }
 
+#ifndef TEST_WEB
+int sceUserServiceInitialize(int *);
+int sceSystemServiceLaunchWebBrowser(const char *);
+void open_page(void)
+{
+	int priority = 256;
+	if (game_open()) { /* not in front of the game */
+		tell("The page is on port 9895 of this PS5, for your computer.");
+		return;
+	}
+	sceUserServiceInitialize(&priority); /* fails when it is ready already */
+	int bad = sceSystemServiceLaunchWebBrowser("http://127.0.0.1:9895/");
+	if (!bad) return;
+	char line[128];
+	snprintf(line, sizeof(line), "the browser did not open: 0x%08x", (unsigned)bad);
+	note(line);
+	tell("The page did not open. Go to 127.0.0.1:9895 in the PS5's browser, or to port 9895 of this PS5 on your computer.");
+}
+
+static int take_lock(int lock)
+{
+	struct sockaddr_in sa = {0};
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(LOCK);
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	return bind(lock, (struct sockaddr *)&sa, sizeof(sa)) || listen(lock, 1);
+}
 int main(void)
 {
 	signal(SIGPIPE, SIG_IGN);
@@ -219,18 +222,23 @@ int main(void)
 	g_began = time(NULL);
 	mkdir(LOG_DIR, 0777);
 	/* a second one would start everything twice */
-	struct sockaddr_in sa = {0};
 	int lock = socket(AF_INET, SOCK_STREAM, 0);
-	sa.sin_family = AF_INET;
-	sa.sin_port = htons(LOCK);
-	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-	if (lock < 0 || bind(lock, (struct sockaddr *)&sa, sizeof(sa)) || listen(lock, 1)) {
-		tell("The mods are being started already.");
-		return 1;
+	if (lock < 0) return 1;
+	if (take_lock(lock)) {
+		/* One that has started nothing gives way, as this may be a newer version.  Any other one shows its page. */
+		int gives_way = web(PANEL_PORT, 1, "/quit") != NULL, bad = 1;
+		for (int i = 0; gives_way && bad && i < 20; ++i) {
+			usleep(250000);
+			bad = take_lock(lock);
+		}
+		if (bad) {
+			tell("The mods are being started already, or they run. Opening the page.");
+			if (web(PANEL_PORT, 0, "/state")) open_page();
+			return 1;
+		}
 	}
 	unlink(LOG_PATH);
 	note("GTA Mod Pack " VERSION);
-	int result = run_order();
-	close(lock);
-	return result;
+	return panel_run();
 }
+#endif
