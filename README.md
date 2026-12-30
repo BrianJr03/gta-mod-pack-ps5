@@ -2,9 +2,9 @@
 
 **Run your GTA VI mods together on a jailbroken PS5, from one file.**
 
-Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), and a page opens on your TV. Choose your mods, press Start, open the game when it tells you to, and load your save. The pack starts up to seven mods, and more that you add yourself, in the order that lets them work side by side, waits for each one, and shows you if one didn't load.
+Start [`GTA6 MM.elf`](GTA6%20MM.elf), and a page opens on your TV. Choose your mods, press Start, open the game when it tells you to, and load your save. The pack starts up to seven mods, and more that you add yourself, in the order that lets them work side by side, waits for each one, and shows you if one didn't load.
 
-The file keeps its old name, GTA Mod Pack.elf, so Payload Manager and auto start still find it.
+From 3.25 the file is called `GTA6 MM.elf`. Up to 3.24 it was `GTA Mod Pack.elf`: an entry you already have under that name keeps working, and the pack recognizes both names.
 
 ![The control page of GTA 6 Mod Manager, with a switch for each mod](docs/control-page.png)
 
@@ -77,13 +77,13 @@ GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and
 2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida and ViceTuner may stay.
 3. Add GTA 6 Mod Manager to Payload Manager, either way:
    - **From its source, to get updates in Payload Manager:** in Settings, turn on **Multiple Payload Sources**. In **Manage Sources**, select **Add Source** and enter `https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/repo.json`. Then install **GTA 6 Mod Manager** from that source.
-   - **By hand:** download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
+   - **By hand:** download [`GTA6 MM.elf`](GTA6%20MM.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
 1. Save by hand and close GTA VI.
-2. Start `GTA Mod Pack.elf` in Payload Manager. Its page opens on the TV.
+2. Start GTA 6 Mod Manager (`GTA6 MM.elf`) in Payload Manager. Its page opens on the TV.
 3. Choose your mods and press **Start**. The pack remembers your choice for the next time.
 4. Wait for "Open GTA VI now and load your save".
 5. Stay in the world, not paused, until "Malice Menu is ready". That takes about 30 to 60 seconds, longer with many VIModLoader mods. You can play from then on.
@@ -115,7 +115,7 @@ On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoa
 
 The page has no password: anyone in your home network can open it. Don't forward its port to the internet.
 
-If the page does not open, go to `127.0.0.1:9895` in the PS5's browser. If it says that the pack has stopped, start `GTA Mod Pack.elf` again and it comes back by itself. Your choices are kept in `/data/gta-mod-pack/settings.txt`.
+If the page does not open, go to `127.0.0.1:9895` in the PS5's browser. If it says that the pack has stopped, start `GTA6 MM.elf` again and it comes back by itself. Your choices are kept in `/data/gta-mod-pack/settings.txt`.
 
 ### Your own mods and the order
 
@@ -219,7 +219,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
 | `docs/` | what we learned about the game on this console, [how the control page was built](docs/mod-manager-page.md), and guides for working on it: [design](docs/design.md) and [engineering](docs/engineering.md) |
 
-Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA Mod Pack.elf` here. It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
+Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA6 MM.elf` here (`GTA Mod Pack.elf` up to 3.24). It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
 
 The version without VIModLoader, malice-beside-3.elf, is in the history: commit c428eff.
 

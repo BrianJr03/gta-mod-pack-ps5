@@ -9,7 +9,7 @@ let list={status:404,body:'404'},file=Buffer.from('nothing');
 await p.route('https://raw.githubusercontent.com/**',r=>r.request().url().includes('versions.json')?r.fulfill({...list,headers:{'access-control-allow-origin':'*'}}):r.fulfill({body:file,headers:{'access-control-allow-origin':'*'}}));
 await w(500);await p.mouse.move(1500,690);await p.goto('http://127.0.0.1:9895/');await w(600);assert(await p.title()==='GTA 6 Mod Manager');
 // add two, with the D-pad
-await pad('D');await p.focus('#add');await pad('U');await p.focus('#add');await cross();assert(await f()==='o-0',await f());const box=await T('.box');assert(box.includes('My Mod_v1.2')&&box.includes('FPS <Counter>')&&!box.includes('GTA Mod Pack')&&!box.includes('leonida'),box);
+await pad('D');await p.focus('#add');await pad('U');await p.focus('#add');await cross();assert(await f()==='o-0',await f());const box=await T('.box');assert(box.includes('My Mod_v1.2')&&box.includes('FPS <Counter>')&&!box.includes('GTA Mod Pack')&&!box.includes('GTA6 MM')&&!box.includes('GTA 6 Mod Manager')&&!box.includes('leonida'),box);
 await p.screenshot({path:'/tmp/a1.png'});await cross();assert(await f()==='m-x0',await f());let s=await S();assert(s.on.includes('x0')&&s.order.join().endsWith('sliders,x0'));
 await w(700);await p.mouse.move(700,300);await w(50);await p.mouse.move(400,200);await p.click('#add');await w(300);await p.click('#o-0');await w(400);s=await S();assert(s.added.length===2&&s.added[1].n==='FPS <Counter>');
 await p.click('#add');await w(300);assert((await T('.box')).includes('nothing else'));await p.click('#d-no');
@@ -50,8 +50,8 @@ list={status:200,body:JSON.stringify({versions:[{...v,url:'https://evil.example/
 list={status:200,body:JSON.stringify({versions:[{...v,url:v.url.replace('mod-manager','mod-pack')}]})};await p.click('#check');await w(300);assert(await p.$('#update'));
 /* an update is on offer now, so Check again is gone: reload to check the new name */list={status:200,body:JSON.stringify({versions:[v]})};await p.reload();await w(1500);await p.click('#t-updates');await w(300);assert((await T('#t-updates')).includes('(1)')&&(await T('#main')).includes('One <thing>'));await p.screenshot({path:'/tmp/a5.png'});
 await p.click('#update');await p.screenshot({path:'/tmp/a6.png'});const good=file;file=Buffer.concat([good.subarray(0,99),good.subarray(100)]);await p.click('#d-yes');await p.waitForFunction(()=>document.body.innerText.includes('did not arrive whole'),null,{timeout:9000});
-file=good;await p.click('#update');await p.click('#d-yes');await p.waitForSelector('#switch',{timeout:12000});await w(500);s=await S();assert(s.use==='9.10'&&s.before==='3.24');
+file=good;await p.click('#update');await p.click('#d-yes');await p.waitForSelector('#switch',{timeout:12000});await w(500);s=await S();assert(s.use==='9.10'&&s.before==='3.25');
 /* this made-up pack has no ELF loader, so it stays */assert((await T('#main')).includes('ELF loader does not answer')&&await p.$('#switch'),await T('#main'));await p.screenshot({path:'/tmp/a7.png'});
-await p.click('#back');await w(400);assert((await S()).use==='3.24');assert((await T('#main')).includes('Change to 9.10'));
+await p.click('#back');await w(400);assert((await S()).use==='3.25');assert((await T('#main')).includes('Change to 9.10'));
 await p.setViewportSize({width:390,height:800});await w(200);assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=390);await p.click('#t-mods');await w(200);assert(await p.evaluate(()=>document.documentElement.scrollWidth)<=390);
 assert(!/ERROR|runtime error/.test(fs.readFileSync('/tmp/fake/err','utf8')));console.log('added, updates: all ok');P.kill();await b.close()})().catch(e=>{console.log(e.stack.slice(0,900));P&&P.kill();process.exit(1)})

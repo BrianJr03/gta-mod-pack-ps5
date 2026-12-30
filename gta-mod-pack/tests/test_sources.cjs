@@ -8,7 +8,8 @@ assert(repo.name==='GTA 6 Mod Manager'&&repo.payloads.length===1,'one payload, n
 const p=repo.payloads[0];
 assert.strictEqual(p.id,'gta6-mod-manager','the id never changes: Autoload and Favorites keep it');
 assert.strictEqual(p.name,'GTA 6 Mod Manager');
-assert.strictEqual(p.filename,'GTA Mod Pack.elf','the file keeps its old name');
+// 3.24 and older know themselves only as "mod pack": they must keep the old file name.
+assert.strictEqual(p.filename,newer(p.version,'3.24')?'GTA6 MM.elf':'GTA Mod Pack.elf','file name for '+p.version);
 assert.strictEqual(p.version,top.version,'repo.json offers '+p.version+', versions.json has '+top.version);
 assert.strictEqual(p.checksum,top.sha256);
 const at=u=>u.replace(/^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(pack|manager)-ps5\//,'');

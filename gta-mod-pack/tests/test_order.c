@@ -115,7 +115,7 @@ int main(void)
 	Listed all[16]; int n = read_payloads(list, all, 16);
 	assert(n == 8 && !strcmp(all[6].name, "Bee") && !strcmp(all[6].author, "C") && !all[7].name[0]);
 	assert(find_listed(all, n, "local/a", "zzz") == 5 && find_listed(all, n, "gone", "A MOD-2.elf") == 7 && find_listed(all, n, "gone", "A.elf") == -1 && read_payloads("{\"items\":[{\"slot\":\"a", all, 16) == 0 && read_payloads(list, all, 2) == 2);
-	assert(is_ours("GTA Mod Pack.elf") && is_ours("Leonida-3.elf") && !is_ours("fps.elf"));
+	assert(is_ours("GTA Mod Pack.elf") && is_ours("GTA6 MM.elf") && is_ours("GTA 6 Mod Manager.elf") && is_ours("Leonida-3.elf") && !is_ours("fps.elf") && !is_ours("mm.elf"));
 	static const int AT[] = {-1, M_TUNER, M_LEONIDA, M_VIMOD, M_REPLAY, M_GAME, M_MALICE, M_SHORTCUTS, M_SLIDERS};
 	static const char *const BEFORE[] = {"datos ", "datos ", "leonida%402 ", "vimod ", "replay ", "replay ", "malice ", "shortcuts ", "sliders "};
 	for (int k = 0; k < 9; ++k) {

@@ -28,7 +28,7 @@ is "a broken one" "$(post /install @$W/broken)$(post /switch)" ""; sleep 8; is "
 post /back; quit; $W/a 2>>$W/err & on 3.21; is "the starter goes on without it" "$(get 'version use before')" "3.21|3.21|3.23"
 post /install @$W/b; quit; echo "3.22 $(($(date +%s)-50)) start" > $D/handover.txt; $W/a 2>>$W/err & on 3.21; is "it never came up last time" "$(get 'use before')" "3.21|3.22"
 post /back; quit; $W/c 2>>$W/err & on 3.24; is "a newer file by hand wins" "$(get 'use before starter')" "3.24|3.22|3.24"
-post /back; post /switch; on 3.22; sleep .5; is "back to the starter" "$(post /back; post /switch)" "Start GTA Mod Pack again in Payload Manager to change to it."
+post /back; post /switch; on 3.22; sleep .5; is "back to the starter" "$(post /back; post /switch)" "Start GTA 6 Mod Manager again in Payload Manager to change to it."
 $W/c 2>>$W/err & on 3.24; is "and it is" "$(get 'use before')" "3.24|3.22"
 quit; rm $D/versions/*; printf 'starter=3.24\nuse=../x\nbefore=3.99\n' > $D/version.txt; $W/c 2>>$W/err & on 3.24; is "odd choice" "$(get use)" 3.24; is "its file is gone" "$(post /back)" "There is no other version to go to."
 printf 'POST /install HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999\r\n\r\nx' | timeout 1 nc -q0 127.0.0.1 9895 | tail -1; echo; is "broken off" "$(get version)" 3.24

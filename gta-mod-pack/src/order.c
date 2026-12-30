@@ -150,7 +150,7 @@ int find_listed(const Listed *all, int n, const char *slot, const char *file)
 }
 int is_ours(const char *file)
 {
-	static const char *const OURS[] = {"mod pack", "mod-pack", "mod_pack", "modpack", "gta reset", "gta-reset", "gta_reset", "leonida", "vicetuner", "ps5debug", "vimod", "malice", "mission-replay", "gta replay", "gta-replay",
+	static const char *const OURS[] = {"mod pack", "mod-pack", "mod_pack", "modpack", "gta6 mm", "gta6-mm", "gta6_mm", "gta6mm", "gta 6 mm", "mod manager", "mod-manager", "gta reset", "gta-reset", "gta_reset", "leonida", "vicetuner", "ps5debug", "vimod", "malice", "mission-replay", "gta replay", "gta-replay",
 	    "shortcuts", "sliders", "elfldr", "pldmgr", "payload-manager", "kstuff"};
 	for (size_t i = 0; i < sizeof(OURS) / sizeof(*OURS); ++i)
 		if (has(file, OURS[i])) return 1;

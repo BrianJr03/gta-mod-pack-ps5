@@ -8,7 +8,7 @@ Line references are to the `chore/rename-gta-mod-manager` branch and drift as th
 
 ## 1. The system
 
-GTA 6 Mod Manager is one PS5 payload, `GTA Mod Pack.elf`. It starts the bundled mods in order and runs a small web server on port **9895**. The same page is opened in two places:
+GTA 6 Mod Manager is one PS5 payload, `GTA6 MM.elf` (`GTA Mod Pack.elf` up to 3.24). It starts the bundled mods in order and runs a small web server on port **9895**. The same page is opened in two places:
 
 | Where | Address | Input | Gets |
 |---|---|---|---|
@@ -18,7 +18,7 @@ GTA 6 Mod Manager is one PS5 payload, `GTA Mod Pack.elf`. It starts the bundled 
 The pack owns all state. The page keeps none of its own: it polls `/state` and redraws.
 
 ```
-page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA Mod Pack.elf
+page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.elf
                                                                         |
                          PS5 browser / laptop <--- HTTP :9895 ---- panel.c
                                                                         |
@@ -131,7 +131,7 @@ Each rule protects people who already run the pack.
 
 The product is called **GTA 6 Mod Manager** wherever people read it. These internal names stay as they are:
 
-- **`GTA Mod Pack.elf`:** release URLs and users' Payload Manager entries use it, and `is_ours()` (`src/order.c:151`) recognizes the pack by the text "mod pack" in the file name. Without that, Add could offer the pack itself and the pack could start itself. Text that tells people to "start GTA Mod Pack in Payload Manager" names this entry, so it stays too.
+- **The file name:** `GTA6 MM.elf` from 3.25, `GTA Mod Pack.elf` up to 3.24. `is_ours()` (`src/order.c:151`) recognizes the pack by its file name ("mod pack", "gta6 mm", "mod manager"). Without that, Add could offer the pack itself and the pack could start itself. Keep the old names in that list: users' existing Payload Manager entries and old release URLs use `GTA Mod Pack.elf`. 3.24 and older know only "mod pack", so a file for them must keep the old name (`repo.json` for 3.24, `tests/test_sources.cjs`).
 - **`/data/gta-mod-pack/`** (`src/panel.h:10`): it holds settings, profiles, the kept versions and `start.log`. Renaming it would wipe everyone's setup.
 - **The strings GTA Reset looks for** (`src/reset.c:20`): `"The mods are being started already"` and `/data/gta-mod-pack/start.log`. Change either and Reset stops finding the pack.
 
@@ -216,7 +216,7 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 ### On a real PS5
 
 1. `ps5-status`: the console answers and the ELF loader is up.
-2. Build `GTA Mod Pack.elf` with `make`.
+2. Build with `make` and copy `gta-mod-pack.elf` to `GTA6 MM.elf` at the root.
 3. `ps5-send-payload`, only after the owner says yes.
 4. Open `127.0.0.1:9895` in the PS5 browser and check the page isn't blank.
 5. Walk it with the controller: the D-pad reaches every control, Cross acts on the highlighted one, L1 closes dialogs, Triangle reloads safely, focus is easy to see, and start and stop work with the game open and closed.
@@ -226,7 +226,7 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 
 - **Keep a change small.** Visual work (CSS, markup, the icon) ships apart from flow changes, so a TV problem points at one cause.
 - **Update in this order:** `page.js` / `page.in.html`, then `build.sh`, then commit `page.html`, then `make`, then the tests, then the PS5 run.
-- **Release:** bump the version, add the user-facing changes to the release notes, attach `GTA Mod Pack.elf`, and add the entry to `versions.json` **with an old-name (`gta6-mod-pack-ps5`) URL** for as long as 3.24 users are expected to update from the page. Point `repo.json` at the same version with a new-name (`gta6-mod-manager-ps5`) URL to the same commit's file; `tests/test_sources.cjs` checks they match. Its `id` (`gta6-mod-manager`) never changes.
+- **Release:** bump the version, add the user-facing changes to the release notes, attach `GTA6 MM.elf`, and add the entry to `versions.json` **with an old-name (`gta6-mod-pack-ps5`) URL** for as long as 3.24 users are expected to update from the page. Point `repo.json` at the same version with a new-name (`gta6-mod-manager-ps5`) URL to the same commit's file; `tests/test_sources.cjs` checks they match. Its `id` (`gta6-mod-manager`) never changes.
 - The `ps5-release` skill publishes the release and checks hashes, visibility and tags.
 
 ## 8. Planned work

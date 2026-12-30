@@ -259,11 +259,11 @@ const char *update_switch(void)
 	char path[256];
 	if (g_switched) return "The other version is being started already.";
 	if (!strcmp(g_versions.use, VERSION)) return "This version runs already.";
-	if (!have(g_versions.use)) return "Start GTA Mod Pack again in Payload Manager to change to it.";
+	if (!have(g_versions.use)) return "Start GTA 6 Mod Manager again in Payload Manager to change to it.";
 	if (handover(g_versions.use, "switch")) return "The choice could not be saved. Try again.";
 	if (start_file(path_of(g_versions.use, path))) {
 		unlink(HANDOVER);
-		return "The PS5's ELF loader does not answer. Start GTA Mod Pack again in Payload Manager.";
+		return "The PS5's ELF loader does not answer. Start GTA 6 Mod Manager again in Payload Manager.";
 	}
 	g_switched = time(NULL);
 	return NULL;

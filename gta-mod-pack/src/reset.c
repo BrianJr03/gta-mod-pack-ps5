@@ -1,5 +1,5 @@
 /*
- * Ends the programs that GTA Mod Pack leaves running, so that it can be started again without a restart of the PS5.
+ * Ends the programs that GTA 6 Mod Manager leaves running, so that it can be started again without a restart of the PS5.
  *
  * The ELF loader calls nearly everything it starts "payload.elf", so the name says too little.  A program is one of
  * ours only when two texts of that mod stand in its own image.  Leonida and ps5debug-NG are left alone: they work for
@@ -40,7 +40,7 @@ static int has(const char *text, const char *word)
 static int may_be_ours(const char *name)
 {
 	static const char *const STAYS[] = {"elfldr", "pldmgr", "payload-manager", "syscore", "leonida-ee", "ps5debug", "kstuff"};
-	static const char *const OURS[] = {".elf", "vimod", "malice", "replay", "shortcuts", "mod pack", "mod-pack"};
+	static const char *const OURS[] = {".elf", "vimod", "malice", "replay", "shortcuts", "mod pack", "mod-pack", "gta6 mm", "mod manager"};
 	for (size_t i = 0; i < sizeof(STAYS) / sizeof(*STAYS); ++i)
 		if (has(name, STAYS[i])) return 0;
 	for (size_t i = 0; i < sizeof(OURS) / sizeof(*OURS); ++i)
@@ -169,7 +169,7 @@ int run_reset(int inside)
 		tell("The mods are stopped. You can start them again.");
 		return 0;
 	}
-	snprintf(line, sizeof(line), "%s\nStart GTA Mod Pack now, and open GTA VI when it says so.", stopped ? "Done." : "None of the pack's mods were running.");
+	snprintf(line, sizeof(line), "%s\nStart GTA 6 Mod Manager now, and open GTA VI when it says so.", stopped ? "Done." : "None of the pack's mods were running.");
 	tell(line);
 	return 0;
 }
