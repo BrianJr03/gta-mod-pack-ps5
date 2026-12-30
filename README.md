@@ -75,7 +75,9 @@ GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and
 
 1. In Payload Manager, have **Leonida Enhanced** and **ps5debug-NG** (1.3.5 or newer) in the list, and **ViceTuner** if you want it. They are not in this file. Leonida Enhanced or Malice Menu can also be [switched off](#the-control-page) instead.
 2. In its Autoload tab, take out VIModLoader, Mission Replay, Malice and Mod Shortcuts. Leonida and ViceTuner may stay.
-3. Download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
+3. Add GTA 6 Mod Manager to Payload Manager, either way:
+   - **From its source, to get updates in Payload Manager:** in Settings, turn on **Multiple Payload Sources**. In **Manage Sources**, select **Add Source** and enter `https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/repo.json`. Then install **GTA 6 Mod Manager** from that source.
+   - **By hand:** download [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf) and add it to Payload Manager.
 4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
@@ -131,7 +133,7 @@ The pack's own mods can be moved as well, after a warning. **Only the standard o
 
 - **Go back** returns to the version you had before.
 - If a new version does not start, the one before goes on by itself.
-- The file in Payload Manager stays as it is and starts the version you chose. If you put a different version there yourself, that one is used.
+- The file in Payload Manager stays as it is and starts the version you chose. If you put a different version there yourself, or Payload Manager updates it from the source, that one is used.
 - To check for a new version, the page asks GitHub each time it is opened.
 
 New versions are kept in `/data/gta-mod-pack/versions`. This works from 3.21 on. Put this version into Payload Manager yourself once if you have an older one.

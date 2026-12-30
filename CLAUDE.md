@@ -21,7 +21,7 @@ One PS5 payload, `GTA Mod Pack.elf`, that starts the GTA VI mods in order and se
 
 - Ships from: `main`.
 - Cut: the global `ps5-release` skill ("release ps5 mod"): tag `v<VERSION>`, title `GTA 6 Mod Manager <VERSION>`, asset `GTA Mod Pack.elf` from the top of `main`, SHA-256 in the notes.
-- Version: `#define VERSION` in `gta-mod-pack/src/panel.h`. Bump it, rebuild the ELF, commit `GTA Mod Pack.elf` at the repo root, and add the entry to `versions.json` with `version`, `size`, `sha256`, an old-name `url` to that commit's file, and `notes`.
+- Version: `#define VERSION` in `gta-mod-pack/src/panel.h`. Bump it, rebuild the ELF, commit `GTA Mod Pack.elf` at the repo root, and add the entry to `versions.json` with `version`, `size`, `sha256`, an old-name `url` to that commit's file, and `notes`. Then point `repo.json` (Payload Manager's source) at the same version: `version`, `checksum`, `last_update`, and a **new-name** `url` to the same commit's file. `tests/test_sources.cjs` checks that the two match. Keep its `id`, `gta6-mod-manager`, forever: Autoload and Favorites follow it.
 - Hotfix: not set up (ship a new version: a page that has 3.21 or newer updates itself from `versions.json`).
 - Install: the user tests on the PS5; `ps5-send-payload` with their yes, or the page's Updates tab once released.
 

@@ -1,0 +1,19 @@
+{
+ "name": "GTA 6 Mod Manager",
+ "payloads": [
+  {
+   "id": "gta6-mod-manager",
+   "name": "GTA 6 Mod Manager",
+   "filename": "GTA Mod Pack.elf",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/1b2ceeeadcf2bdada5065dc4a4dc80a300c7391b/GTA%20Mod%20Pack.elf",
+   "version": "3.24",
+   "last_update": "2026-12-30",
+   "checksum": "e817e35e47960005acfc28babd4c185da39a4273c933370c81c2e0d16014dd95",
+   "description": "Starts the GTA VI mods in order and serves the GTA 6 Mod Manager page on port 9895.",
+   "category": "Game Mods",
+   "author": "BrianJr03",
+   "source": "https://github.com/BrianJr03/gta6-mod-manager-ps5",
+   "details_url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/README.md"
+  }
+ ]
+}

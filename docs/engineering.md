@@ -31,7 +31,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA Mod Pa
 - `gta-mod-pack/parts/`: the five bundled ELFs, embedded byte for byte.
 - `gta-mod-pack/web/`: `page.in.html` (markup, CSS, early error reporter), `page.js` (the app, modern JS), `build.sh`, the generated `page.html`, and the Barlow fonts `a/b/c.woff2` (OFL).
 - `gta-mod-pack/tests/`: a fake PS5 host (`fake_ps5.c`, `host.c`, `server.py`, `loader.py`), C unit tests, headless browser tests, and `docker.sh` with its `Dockerfile` to run them.
-- `tools/`: Python helpers for the computer (`vimod.py`, `together.py`). `source/`: source archives and patches for the bundled mods. Also `docs/`, `licenses/`, `versions.json`, and the release ELFs at the root.
+- `tools/`: Python helpers for the computer (`vimod.py`, `together.py`). `source/`: source archives and patches for the bundled mods. Also `docs/`, `licenses/`, `versions.json`, `repo.json` (the Payload Manager source), and the release ELFs at the root.
 
 ## 2. Build
 
@@ -226,7 +226,7 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 
 - **Keep a change small.** Visual work (CSS, markup, the icon) ships apart from flow changes, so a TV problem points at one cause.
 - **Update in this order:** `page.js` / `page.in.html`, then `build.sh`, then commit `page.html`, then `make`, then the tests, then the PS5 run.
-- **Release:** bump the version, add the user-facing changes to the release notes, attach `GTA Mod Pack.elf`, and add the entry to `versions.json` **with an old-name (`gta6-mod-pack-ps5`) URL** for as long as 3.24 users are expected to update from the page.
+- **Release:** bump the version, add the user-facing changes to the release notes, attach `GTA Mod Pack.elf`, and add the entry to `versions.json` **with an old-name (`gta6-mod-pack-ps5`) URL** for as long as 3.24 users are expected to update from the page. Point `repo.json` at the same version with a new-name (`gta6-mod-manager-ps5`) URL to the same commit's file; `tests/test_sources.cjs` checks they match. Its `id` (`gta6-mod-manager`) never changes.
 - The `ps5-release` skill publishes the release and checks hashes, visibility and tags.
 
 ## 8. Planned work
