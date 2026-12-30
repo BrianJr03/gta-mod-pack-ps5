@@ -435,7 +435,7 @@ static const char *do_start(void)
 	if (no) return no;
 	g_began = time(NULL);
 	unlink(LOG_PATH);
-	note("GTA Mod Manager " VERSION);
+	note("GTA 6 Mod Manager " VERSION);
 	if (work(start_mods)) {
 		LOCKED(g.phase = IDLE);
 		return "It could not be started. Try again.";
@@ -684,7 +684,7 @@ static const char *take_file(int s, const char *ask, const char *body, size_t ha
 	char sum[80] = "";
 	struct timeval limit = {10, 0};
 	header(ask, "X-SHA256", sum, sizeof(sum));
-	if (!need || need > PACK_MOST) return "This is not a file of GTA Mod Manager.";
+	if (!need || need > PACK_MOST) return "This is not a file of GTA 6 Mod Manager.";
 	char *file = have <= need ? malloc(need) : NULL;
 	if (!file) return "The PS5 has no memory free for it. Try again.";
 	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));

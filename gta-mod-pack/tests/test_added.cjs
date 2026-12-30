@@ -7,7 +7,7 @@ p.setDefaultTimeout(4000);p.on('pageerror',e=>{console.log('ERR',e.message);proc
 const pad=async k=>{for(const x of k.split(' ')){await p.keyboard.press('Arrow'+{U:'Up',D:'Down',L:'Left',R:'Right'}[x])}},cross=async()=>{await p.mouse.down();await p.mouse.up();await w(300)};
 let list={status:404,body:'404'},file=Buffer.from('nothing');
 await p.route('https://raw.githubusercontent.com/**',r=>r.request().url().includes('versions.json')?r.fulfill({...list,headers:{'access-control-allow-origin':'*'}}):r.fulfill({body:file,headers:{'access-control-allow-origin':'*'}}));
-await w(500);await p.mouse.move(1500,690);await p.goto('http://127.0.0.1:9895/');await w(600);assert(await p.title()==='GTA Mod Manager');
+await w(500);await p.mouse.move(1500,690);await p.goto('http://127.0.0.1:9895/');await w(600);assert(await p.title()==='GTA 6 Mod Manager');
 // add two, with the D-pad
 await pad('D');await p.focus('#add');await pad('U');await p.focus('#add');await cross();assert(await f()==='o-0',await f());const box=await T('.box');assert(box.includes('My Mod_v1.2')&&box.includes('FPS <Counter>')&&!box.includes('GTA Mod Pack')&&!box.includes('leonida'),box);
 await p.screenshot({path:'/tmp/a1.png'});await cross();assert(await f()==='m-x0',await f());let s=await S();assert(s.on.includes('x0')&&s.order.join().endsWith('sliders,x0'));

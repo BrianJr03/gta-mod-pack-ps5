@@ -105,7 +105,7 @@ updates(){
  const up=fresh(),n=load,wait=S.use!==S.version,idle=S.phase==='idle',B=S.before&&S.before!==S.version?S.before:'',older=B&&newer(S.use,B);
  const head=n?`Installing ${n.version==='from your file'?'your file':'version '+esc(n.version)}`:wait?`Version ${esc(S.use)} is next`:up?`Version ${esc(up.version)} is ready`:found?'You have the newest version':checking?'Looking for a new version':'Updates';
  const text=wait?`You are on ${S.version} now. ${S.use===S.starter?'Start GTA Mod Pack again in Payload Manager to change to it.':idle?'':'Stop the mods first, then change to it here. It is also used the next time you start GTA Mod Pack.'}`
-  :`You have GTA Mod Manager ${S.version}. ${up?'The update replaces the whole pack. Your switches and profiles stay.':found===null?'The list of versions on GitHub could not be read. Check the internet connection of '+(onTv?'the PS5, or open this page on your computer.':'this computer.'):''}`;
+  :`You have GTA 6 Mod Manager ${S.version}. ${up?'The update replaces the whole pack. Your switches and profiles stay.':found===null?'The list of versions on GitHub could not be read. Check the internet connection of '+(onTv?'the PS5, or open this page on your computer.':'this computer.'):''}`;
  return`<div class="two"><div style="display:grid;gap:1rem"><h2>${head}</h2><p>${text}</p>
  ${n?`<div class="prog" role="progressbar" aria-label="Installing"><i id="prog" style="width:${n.at}%"></i></div><p id="doing" role="status">${n.doing}</p>`:
  `<div class="row">${wait&&idle&&S.use!==S.starter?`<button class="btn main big" id="switch" data-a="switch">Change to ${esc(S.use)} now</button>`:''}${up?`<button class="btn main big" id="update" data-a="ask" data-v="update">Update to ${esc(up.version)}</button>`:`<button class="btn" id="check" data-a="check" ${checking?'disabled':''}>Check again</button>`}${wait?`<button class="btn" id="back" data-a="back">Stay on ${S.version}</button>`:B?`<button class="btn" id="back" data-a="ask" data-v="back">${older?'Go back to':'Change to'} ${esc(B)}</button>`:''}</div>
@@ -131,7 +131,7 @@ function draw(focus){
  $('state').textContent=going?'Changing the version':lost?'Stopped':S?`${S.version} · ${status()}`:'';
  if(going){$('tabs').innerHTML=$('bar').innerHTML='';$('main').innerHTML=`<h2>Changing to version ${esc(going)}</h2><p>This page comes back by itself, in about half a minute at most.</p>`;return}
  if(lost||!S){$('tabs').innerHTML=$('bar').innerHTML='';
-  $('main').innerHTML=lost?`<h2>GTA Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p>`:'<p>Loading</p>';return}
+  $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p>`:'<p>Loading</p>';return}
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" id="t-${k}" aria-selected="${tab===k}" data-a="tab" data-v="${k}">${n}${k==='updates'&&fresh()?' (1)':''}</button>`).join('');
  $('main').innerHTML=(oops?`<p class="bad-line" role="alert">${esc(oops)}</p>`:S.says?`<p class="say" role="status" style="white-space:pre-line">${esc(S.says)}</p>`:'')+blockedNote()+V[tab]();
  const n=S.on.length;

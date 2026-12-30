@@ -1,6 +1,6 @@
 # Building one mod manager for the PS5 browser and a laptop
 
-One page can serve both screens, but the TV and the laptop need different controls and different features. This describes GTA Mod Manager as of pack 3.24. Its source is in [`gta-mod-pack/web/`](../gta-mod-pack/web) and [`gta-mod-pack/src/panel.c`](../gta-mod-pack/src/panel.c).
+One page can serve both screens, but the TV and the laptop need different controls and different features. This describes GTA 6 Mod Manager as of pack 3.24. Its source is in [`gta-mod-pack/web/`](../gta-mod-pack/web) and [`gta-mod-pack/src/panel.c`](../gta-mod-pack/src/panel.c).
 
 ## UI and UX lessons
 

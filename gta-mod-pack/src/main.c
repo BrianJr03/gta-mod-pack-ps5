@@ -49,7 +49,7 @@ void notify(const char *text)
 {
 	notify_request_t request; /* two threads may tell */
 	memset(&request, 0, sizeof(request));
-	snprintf(request.message, sizeof(request.message), "GTA Mod Manager (v" VERSION ")\n%s", text);
+	snprintf(request.message, sizeof(request.message), "GTA 6 Mod Manager (v" VERSION ")\n%s", text);
 	sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 	note(text);
 }
@@ -281,7 +281,7 @@ int main(void)
 		}
 	}
 	unlink(LOG_PATH);
-	note("GTA Mod Manager " VERSION);
+	note("GTA 6 Mod Manager " VERSION);
 	return panel_run();
 }
 #endif

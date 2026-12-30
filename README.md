@@ -1,4 +1,4 @@
-# GTA Mod Manager PS5
+# GTA 6 Mod Manager PS5
 
 **Run your GTA VI mods together on a jailbroken PS5, from one file.**
 
@@ -6,7 +6,7 @@ Start [`GTA Mod Pack.elf`](GTA%20Mod%20Pack.elf), and a page opens on your TV. C
 
 The file keeps its old name, GTA Mod Pack.elf, so Payload Manager and auto start still find it.
 
-![The control page of GTA Mod Manager, with a switch for each mod](docs/control-page.png)
+![The control page of GTA 6 Mod Manager, with a switch for each mod](docs/control-page.png)
 
 - **Replay missions** you finished, with strangers and side jobs, and keep your favorites.
 - **Change Lucia's and Jason's bodies** with sliders and presets.
