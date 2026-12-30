@@ -2,6 +2,8 @@
 
 One page can serve both screens, but the TV and the laptop need different controls and different features. This describes GTA 6 Mod Manager as of pack 3.24. Its source is in [`gta-mod-pack/web/`](../gta-mod-pack/web) and [`gta-mod-pack/src/panel.c`](../gta-mod-pack/src/panel.c).
 
+Starting work on the page? Designers read [design.md](design.md), and programmers read [engineering.md](engineering.md).
+
 ## UI and UX lessons
 
 **PS5 browser**
@@ -39,6 +41,18 @@ One page can serve both screens, but the TV and the laptop need different contro
 - **Updates go through the browser.** It downloads the file from GitHub, and the pack checks its SHA-256 before using it. The previous version is kept.
 - **Protected against other websites.** They can't send commands to the pack through your browser. There is no password, so anyone on the home network can open the page.
 
+## What the redesign review found
+
+Found by the designers while reviewing pack 3.24, before the redesign:
+
+- **Nothing stood out.** Coral filled the header, every switch and Start, so the eye had no single place to land. Coral is now kept for Start, focus and "on".
+- **The highlight was too thin.** A 0.2rem yellow outline is hard to see from the couch. The new highlight lightens the row, adds a coral ring and a bar on the left, and nudges it right.
+- **Start was 9 presses away.** The first press lands on the first mod, then it's down the whole list to the bottom bar. Both new layouts put focus on Start when the page opens.
+- **Rows didn't line up.** A row without arrows (ps5debug-NG) shifted its switch. Missing arrows now keep their space.
+- **The row and its hint could disagree.** A mod that is switched on but missing from Payload Manager's list showed "On" next to "left out". It needs its own "Missing" state.
+- **Invisible controls trap the D-pad.** It skips only elements removed from the layout, so a control hidden with `visibility` or `opacity` still takes focus while unseen.
+- **Leaving for a mod's page is a dead end on the TV.** "Open page" replaces the manager in the same tab, and only L1 brings it back. The page should say so.
+
 ## Testing
 
-Test on a real PS5. The blank TV screen never showed up in tests on a computer.
+Test on a real PS5. The blank TV screen never showed up in tests on a computer. The computer tests and the PS5 checklist are in [engineering.md](engineering.md#6-testing).

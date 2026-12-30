@@ -202,7 +202,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 - Malice goes in after the first three and in three stages, a few seconds apart. The build that did it all at once crashed the game.
 - With several versions of Leonida or ps5debug in the list, the newest name is used.
 - It turns on VIModLoader's "datos" setting (`/data/vp_mode`), which this copy of the game needs.
-- Grey in this Malice: FOV, camera shake, the picture options, dead bodies, dismemberment, explosions, prone, smooth steering, Malice Radio, friendly fire, X in the Story Recap, skipping the intro logos. Leonida has nearly all of them.
+- Gray in this Malice: FOV, camera shake, the picture options, dead bodies, dismemberment, explosions, prone, smooth steering, Malice Radio, friendly fire, X in the Story Recap, skipping the intro logos. Leonida has nearly all of them.
 - Use only one mod at a time for weather, time of day, clothing, FOV and vehicles.
 - The list of GTA Shortcuts is `/data/mod-shortcuts/shortcuts.txt`; edit it over FTP.
 - Replay missions with GTA Replay. Malice's own replay has the locked door problem in Coffee Break.
@@ -215,8 +215,12 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
-| `docs/` | what we learned about the game on this console, and [how the control page was built](docs/mod-manager-page.md) |
+| `docs/` | what we learned about the game on this console, [how the control page was built](docs/mod-manager-page.md), and guides for working on it: [design](docs/design.md) and [engineering](docs/engineering.md) |
 
 Build: `make PS5_PAYLOAD_SDK=...` in `gta-mod-pack/` makes `gta-mod-pack.elf`, which is `GTA Mod Pack.elf` here. It needs ps5-payload-sdk of 2026-12-17 or newer. An older one does not know firmware 14.42.
 
 The version without VIModLoader, malice-beside-3.elf, is in the history: commit c428eff.
+
+## Working on the manager
+
+Designers start with [docs/design.md](docs/design.md), programmers with [docs/engineering.md](docs/engineering.md). Test every change of the page on a real PS5: the blank TV screen never shows on a computer.

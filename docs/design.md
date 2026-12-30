@@ -1,0 +1,167 @@
+# GTA 6 Mod Manager: design guide
+
+Everything a designer needs to work on the GTA 6 Mod Manager page: who uses it and where, the look, the components, the flows, and the limits of the PS5 browser. The code-level detail behind each rule is in [engineering.md](engineering.md). How the page came to be is in [mod-manager-page.md](mod-manager-page.md).
+
+**Contents:** [1. Who and where](#1-who-and-where) · [2. Principles](#2-principles) · [3. The look](#3-the-look) · [4. Components](#4-components) · [5. Flows](#5-flows) · [6. Themes](#6-themes) · [7. Limits to design within](#7-limits-to-design-within) · [8. Handing off and checking](#8-handing-off-and-checking)
+
+## 1. Who and where
+
+The page runs inside the pack on the PS5 and is opened in two places. Every screen is designed for both.
+
+| | TV (PS5 browser) | Laptop (computer on the home network) |
+|---|---|---|
+| Address | `127.0.0.1:9895` | `<PS5's IP>:9895` |
+| Viewport | about **1540 × 700**, from the couch | 1280 to 1440 wide, down to phone width (390 px) |
+| Input | D-pad (arrow keys), Cross (a click), L1 (back), Triangle (reload) | mouse and keyboard |
+| Tab bar | none, so the tab icon doesn't show | yes |
+| Gets | the core: switches, order, profiles, Start, Status | everything, plus ports, installing from a file, auto open |
+
+The core job: **open the page, press Start, play.** Everything else is secondary.
+
+## 2. Principles
+
+From Peach (UI) and Talanah (UX), learned on 3.16 to 3.24:
+
+- **Focus is the hero on the TV.** The highlighted item must be the most obvious thing on screen from across the room. Cross acts on the highlighted item, never on where the pointer sits.
+- **One screen on the TV.** The core controls fit in 1540 × 700 without scrolling.
+- **Fewest presses to the goal.** Start is the first thing focused. Anything that adds presses before Start has to earn it.
+- **Controls where people look.** Put an action on the thing it changes (on the row, not in a side panel).
+- **One accent, used with meaning.** Coral marks only the primary action, focus and "on". Everything else is neutral.
+- **Values over labels.** A switch already shows "on"; don't repeat it in words next to it.
+- **Hover never changes things.** On the laptop the details panel follows a row only after the pointer rests on it for 180 ms.
+- **No dead ends.** Every state says what happened and what to do next: loading, empty, error, connection lost, done.
+- **Warn, then offer a way back.** Risky actions get a warning and an undo or reset (Standard order, Go back, how to turn off auto start).
+- **Show errors on the page.** The TV has no developer tools, so a visible message beats a blank screen.
+- **End on a high.** Starting mods ends with a clear "done, go play" moment, not a list that just stops.
+
+## 3. The look
+
+Night blue-teal surfaces with one coral accent, in Barlow and Barlow Condensed (already served by the pack). All of it lives as CSS custom properties on `:root` in `gta-mod-pack/web/page.in.html`. Components use only these tokens, which is also what makes [themes](#6-themes) possible.
+
+### Color
+
+| Token | Value | Use |
+|---|---|---|
+| `--surface-0` | `#071a20` | page background |
+| `--surface-1` | `#0c252d` | header, bottom bar, panels |
+| `--surface-2` | `#13333c` | rows, buttons |
+| `--surface-3` | `#1d4652` | focused or selected row |
+| `--line` | `#28535e` | borders, dividers |
+| `--ink` | `#f5efe4` | text |
+| `--ink-muted` | `#a3c3c4` | hints, labels, off state |
+| `--accent` | `#ff6f61` | Start, focus ring, "on" switch, active tab |
+| `--accent-ink` | `#2a0805` | text and icons on the accent |
+| `--ok` | `#4fd18b` | running |
+| `--warn` | `#ffc24d` | reconnecting, the "GTA VI opens" divider |
+| `--danger` | pick in the first build, check 4.5:1 | failed step, Reset |
+
+Contrast: text at least 4.5:1, UI parts (switches, focus ring) at least 3:1. State is never shown by color alone: pair it with an icon or a word.
+
+### Type
+
+Four sizes and two weights. Sizes at the TV's 1540 px width; in code they're `rem` on the existing `clamp()` root.
+
+| Token | Size | Font, weight | Use |
+|---|---|---|---|
+| `--fs-title` | 34 px | Barlow Condensed 700 | details heading |
+| `--fs-lg` | 26 px | Barlow Condensed 700 | page title "GTA 6 Mod Manager", Start label |
+| `--fs-md` | 18 px | Barlow 600 | mod names, buttons |
+| `--fs-sm` | 14 px | Barlow 500 to 600 | hints, labels, key caps |
+
+### Space, shape, depth, motion
+
+- **Spacing:** a 4/8 scale, `--sp-1` (4) to `--sp-6` (32). Related items sit close; groups get clearly more space between them than inside them.
+- **Radius:** `--r-sm` 6 px (key caps), `--r-md` 10 px (rows, buttons), 14 px (panels), `--r-pill` (status pill).
+- **Elevation:** soft, tinted toward the surface, never gray on color.
+- **Motion:** `--t-fast` 120 ms, `--t-med` 200 ms. Animate only `transform` and `opacity`. Turn transitions off under `prefers-reduced-motion`, and keep even full motion under 200 ms, because the PS5 may ignore that setting.
+
+### The tab icon
+
+An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as inline SVG and served as a data URI favicon, with `<meta name="theme-color">`. No Rockstar or GTA logo styling (no Pricedown-style lettering, no "VI" mark). It shows on the laptop. The PS5 browser has no tab bar.
+
+## 4. Components
+
+| Component | Spec |
+|---|---|
+| **Header** | Slim `--surface-1` bar with the icon, "GTA 6 Mod Manager", a status pill (dot plus text: "Nothing running", "Running 8", "Reconnecting…") and the tabs as text with a 3 px coral underline on the active one. |
+| **Mod row** | Fixed grid so every row lines up: index · name and hint · switch · Earlier/Later segment. The name is `--fs-md` and the hint is muted `--fs-sm`. An off mod drops to about 55% opacity. A pinned mod (ps5debug-NG, needed by Malice Menu) shows a lock and "Pinned" in the arrow column, so its switch stays aligned. |
+| **Earlier/Later** | One joined two-button segment, 48 × 48 px each. An arrow that can't move is hidden but keeps its space, so columns don't shift. |
+| **Divider** | "GTA VI opens, your save loads" in `--warn`, between the mods that start before the game and those that start after the save loads. |
+| **Details panel** | `--surface-1` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
+| **Start** | The one coral button: 54 px tall in the bar (Start first: 96 px card). Loading and done states; after success, one short check-mark fade. |
+| **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Launcher* they become big tiles. |
+| **Key hints** | TV only: caps for "D-pad move", "Cross choose", "L1 back". |
+| **Banners** | Reconnecting: an amber strip under the header with text and a spinner. Failed: a danger tint with an icon. |
+| **"Computer only" badge** | Marks laptop-only controls (port field, update from a file, auto open). |
+
+### D-pad focus
+
+On `.pad :focus` and `:focus-visible`: the row goes to `--surface-3`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--surface-0`.
+
+### States to design
+
+Loading, empty (with a next action), error, connection lost and reconnecting, "Missing" (a mod switched on but not in Payload Manager's list, which today contradicts itself as "On" plus "left out"), running, failed, done. Every state also has a focus target for the D-pad.
+
+## 5. Flows
+
+Three concepts were compared side by side, each with a TV and a laptop screen. **A · Refresh** (today's layout, restyled: 9 presses to Start) gave the look. **B and C both ship, and the user chooses their home layout in Settings.** They share the rows, switches, actions and ids. Only the arrangement and the starting focus differ.
+
+### Start first
+
+Start is one press away, and everything else is out of the way.
+
+1. Open the page. Start already has focus (0 presses).
+2. Press Cross. To change a mod first, press Up into the list, which is split into **Before GTA VI** and **After your save loads**, one focus stop (the switch) per row.
+3. Status says "Now open GTA VI and load your save."
+4. Load the save. Status ends with "All 8 running. Have fun."
+
+"Change order" shows the Earlier/Later arrows and its warning once. "Add a mod" sits next to it. "Start by itself" and Reset (under Troubleshooting) move to Settings, away from Start and Stop. On the laptop each tab has its own link (`#status`) and the page title follows it ("Status · GTA 6 Mod Manager").
+
+*Pros:* fastest start, a calm list, a clear ending. *Cons:* reordering is one step deeper, and Start by itself moves.
+
+### Launcher
+
+Profiles are home. Pick a setup, then play.
+
+1. Open the page. Profile tiles show (Everything, Only Replay and Sliders, the user's own, "+ New profile"), with the last used one highlighted.
+2. Focus starts on "Start <profile>" (0 presses). For another profile, Left/Right then Cross on its tile (2 presses).
+3. Press Cross on Start. Status shows each mod loading, then "Have fun."
+
+"Customize mods" opens the full list with switches and order. A strip at the bottom shows the last run. On the laptop, the tiles sit in a grid at left and the selected profile's editable list at right, with the Updates card below the tiles.
+
+*Pros:* simplest for casual players, and it makes profiles a real feature. *Cons:* changing one mod is a level deeper, and it's the bigger rebuild.
+
+### What both keep
+
+- The D-pad and mouse mode switch, the 180 ms hover delay, the connection-lost screen, dialogs that open on a safe button, and warn-then-undo.
+- L1 closes a dialog, then returns home. Triangle reloads without losing anything.
+- Laptop-only: ports, installing from a file, auto open, GitHub links.
+
+## 6. Themes
+
+The night teal look above is the default theme. A theme is a set of values for the [color tokens](#color) only, applied with one class on `<html>`. Components never hardcode a color, so a new theme is one block of CSS.
+
+- Each theme keeps one accent for Start, focus and "on", with a contrasting `--accent-ink`.
+- Check every theme for text at 4.5:1, the focus ring at 3:1 against the row it sits on, and the ring being visible on both dark surfaces and light dialogs.
+- The theme picker lives in Settings next to the layout choice. It works with the D-pad and shows a live preview.
+- Where the choice is saved (per browser or on the PS5) is still open, see [engineering.md § Planned work](engineering.md#8-planned-work).
+
+## 7. Limits to design within
+
+The PS5 browser is an old engine, and one version once showed a blank TV screen. Design within what already works.
+
+- **CSS that is safe:** custom properties, flex and grid with `gap`, `clamp()`, `position:sticky`, `:focus-visible`. **Don't design on:** `:has()`, container queries, nesting, `color-mix()`, `backdrop-filter`, `aspect-ratio`, `inset`, `dvh`. The full list is in [engineering.md § PS5 browser limits](engineering.md#ps5-browser-limits).
+- **No outside fonts, images or CDNs.** Barlow is served by the pack. Icons are inline SVG.
+- **Size:** the whole page stays under 64 KB, so no raster images beyond a tiny inline icon.
+- **Hiding things:** a control the D-pad can't see must be removed (`display:none`), never just made invisible (`visibility`, `opacity`), or the D-pad lands on it unseen. Never make a control `position:fixed`.
+- **Ids and hooks:** every control needs a stable id and a `data-a` action. Keep the ids listed in [engineering.md § Redraws and focus](engineering.md#redraws-and-focus), or change the tests with the design.
+- **Targets:** at least 48 px on the TV, 44 px on touch.
+- **Words:** American English, no em dashes, short labels, verbs on buttons ("Start 8 mods", "Change order").
+
+## 8. Handing off and checking
+
+1. Mock the TV at 1540 × 700 and the laptop at 1280 × 800 (the tests use 1300 × 800), plus a check at 390 px.
+2. Draw the D-pad focus on the screen, and list the starting focus and where each direction goes from it.
+3. Name the tokens you used, and any new token with its value and contrast.
+4. List every state you designed.
+5. After the build, look at screenshots from the tests (TV, laptop, phone width), then on the real PS5 from the couch: is focus obvious, does the core fit without scrolling, can you reach everything with the D-pad, and does nothing look blank?
