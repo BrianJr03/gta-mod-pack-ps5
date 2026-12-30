@@ -13,7 +13,7 @@ is "no header" "$(curl -s -o /dev/null -w '%{http_code}' -d x $U/start)" 403
 is "other name" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:9895' $U/state)" 403
 is "ViceTuner not listed" "$(get "d['unlisted']")" "['tuner']"
 post /on sliders,malice,nonsense; is "debug follows Malice" "$(get "d['on']")" "['sliders', 'malice', 'debug']"
-post /profile $'A "b" <i>|\u00e9\nreplay,malice'; is "profile" "$(get "[{'n': p['n'], 'on': p['on']} for p in d['profiles']]")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
+post /profile $'A "b" <i>|\xc3\xa9\nreplay,malice'; is "profile" "$(get "[{'n': p['n'], 'on': p['on']} for p in d['profiles']]")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
 for i in 1 2 3 4 5 6 7; do post /profile "p$i"$'\nreplay'; done
 is "the order is put right" "$(post /on $'leonida,vimod\nvimod,x7,sliders,nonsense'; get "d['order']==['tuner','leonida','vimod','replay','game','debug','malice','shortcuts','sliders'],d['on']")" "(True, ['vimod', 'leonida'])"
 is "not to be added" "$(post /add local/pack)$(post /add nothing)" "This one can't be added.It is not in Payload Manager's list any more."
