@@ -78,6 +78,8 @@ function detail(){
  const page=m.web?`<dt>Web page</dt><dd>${S.mods[m.id]==='runs'?`<a id="web" href="${url(m)}" ${onTv?'':`target="gta-${m.id}"`}>port ${m.web}</a>`:`port ${m.web}, while it runs`}</dd>`:'';
  return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl><div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`;
 }
+/* "Stop the mods when GTA VI closes", and the added mods that Stop and Reset leave running (VI.QSSR), each with its own switch. */
+const closing=()=>`<h2>When GTA VI closes</h2>${sw('closed','closed',S.stop_on_close,'Stop the mods when GTA VI closes','A few seconds after the game is gone, the same as Reset. Then the mods are ready to start again.')}${S.stop_on_close?S.added.filter(a=>a.stays).map(a=>sw('c-'+a.id,'also',a.also,`Also stop ${esc(a.n)}`,a.also?'It is sent again with the next Start':'It keeps running for the next run of the game',` data-v="${a.id}"`)).join(''):''}`;
 const btn=(id,a,v,text,more)=>`<button class="btn" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
 function profileRow(){
  const P=profiles(),own=P.findIndex(p=>p.own&&isNow(p)),at=own<0?P.findIndex(isNow):own;
@@ -102,7 +104,7 @@ status(){
 },
 settings(){
  return`<div class="two"><div class="stack"><h2>Starting</h2>${sw('auto','auto',S.by_itself,'Start the mods by themselves','As soon as GTA 6 Mod Manager starts in Payload Manager')}
- <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>
+ <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p>${closing()}<h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':sw('pages','pages',autoOpen,'Open them by themselves on this computer')+`
  <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}</div>
@@ -303,7 +305,9 @@ switch(){change()},
 pages(){autoOpen=!autoOpen;stored('pages',autoOpen?'1':'0');draw('pages')},
 seen(){blocked=[];draw('t-'+tab)},
 retry(){read(()=>{if(lost)draw('retry')})},
-auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')}
+auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')},
+closed(){S.stop_on_close=!S.stop_on_close;draw('closed');send('/stop-on-close',S.stop_on_close?'1':'0')},
+also(v){const a=S.added.find(a=>a.id===v);if(!a)return;a.also=!a.also;draw('c-'+v);send('/also-stop',v+' '+(a.also?'1':'0'))}
 };
 /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
 addEventListener('popstate',()=>{guarded=false;if(skip)return skip=false;
