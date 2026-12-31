@@ -36,5 +36,6 @@ t test_stopped node tests/test_stopped.cjs /tmp/fake_ps5
 t test_update bash tests/test_update.sh
 t test_switch node tests/test_switch.cjs
 t test_sources node tests/test_sources.cjs
+t test_es5 node tests/test_es5.cjs
 echo "skip  test_lost (needs a computer build of GTA Reset)"
 exit $fail'
