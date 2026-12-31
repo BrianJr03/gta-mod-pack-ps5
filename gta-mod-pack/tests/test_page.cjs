@@ -13,6 +13,9 @@ assert(!await p.$('#src'),'no GitHub link on the TV');assert((await p.textConten
 for(let i=0;i<3&&await f()!=='m-malice';++i)await pad('L');assert(await f()==='m-malice');
 // two groups, one stop per row; Change order shows the arrows, warns once, and L1 or Escape ends it
 assert((await p.$$eval('.list h3',h=>h.map(x=>x.textContent))).join()==='Before GTA VI,After your save loads');assert(!await p.$('.arrow:not(.open)')&&!await p.$('.pin'));
+// #17: Add a mod keeps the same focus ring as any button, its own border doesn't replace it
+const ring=async id=>{await p.focus('#'+id);return p.evaluate(()=>getComputedStyle(document.activeElement).boxShadow)},r0=await ring('order');
+assert(r0.includes('rgb(255, 111, 97)')&&await ring('add')===r0,'the ring on Add a mod: '+await ring('add'));await p.focus('#m-malice');
 await pad('U U U U U');assert(await f()==='m-tuner',await f());await pad('U');assert(await f()==='order',await f());await cross();assert(await f()==='d-no'&&(await p.innerText('.box')).includes('may crash'));
 await cross();assert(!await p.$('.veil')&&!await p.$('#up-vimod')&&await f()==='order',await f());
 await cross();await pad('L');assert(await f()==='d-yes');await cross();assert(await f()==='order'&&await p.textContent('#order')==='Done'&&await p.$('#up-vimod')&&await p.$('.pin'),await f());

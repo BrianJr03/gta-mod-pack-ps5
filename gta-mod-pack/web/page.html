@@ -3,12 +3,14 @@
 <title>GTA 6 Mod Manager</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6f61'/%3E%3Cpath d='M8 22V10l5 6 5-6v12M21 10l4 6-4 6' fill='none' stroke='%232a0805' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"><meta name="theme-color" content="#0c252d">
 <style>
 @font-face{font-family:Barlow;font-weight:500;src:url(/a.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:600;src:url(/b.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(/c.woff2) format('woff2')}
-:root{color-scheme:dark;font-size:clamp(16px,.55vw + 9.5px,30px);
---bg:#071a20;--surface:#0c252d;--raised:#13333c;--high:#1d4652;--line:#28535e;--text:#f5efe4;--soft:#a3c3c4;
---accent:#ff6f61;--accent-ink:#2a0805;--ok:#4fd18b;--warn:#ffc24d;--bad:#ff8f8f;--bad-bg:#3b1d22;--focus:var(--accent);--gap:var(--bg);--focus-on:var(--text);
---paper:#f5efe4;--paper-ink:#071a20;--paper-raised:#e1dacd;--veil:rgba(3,12,15,.86);
+:root,.theme-teal{--bg:#071a20;--surface:#0c252d;--raised:#13333c;--high:#1d4652;--line:#28535e;--text:#f5efe4;--soft:#a3c3c4;
+--accent:#ff6f61;--accent-ink:#2a0805;--ok:#4fd18b;--warn:#ffc24d;--bad:#ff8f8f;--bad-bg:#3b1d22;--paper:#f5efe4;--paper-ink:#071a20;--paper-raised:#e1dacd;--veil:rgba(3,12,15,.86)}
+:root{color-scheme:dark;font-size:clamp(16px,.55vw + 9.5px,30px);--focus:var(--accent);--gap:var(--bg);--focus-on:var(--text);
 --sp-1:.25rem;--sp-2:.5rem;--sp-3:.75rem;--sp-4:1rem;--sp-5:1.5rem;--sp-6:2rem;--r-sm:.35rem;--r-md:.55rem;--r-lg:.8rem;--r-pill:99rem;
 --fs-title:1.9rem;--fs-lg:1.45rem;--fs-md:1rem;--fs-sm:.8rem;--tap:2.75rem;--seg:6rem;--ring:.19rem;--ring2:.38rem;--row-ring:inset .35rem 0 0 var(--focus),0 0 0 var(--ring) var(--focus);--t-fast:120ms;--t-med:200ms;--edge:max(3vw,16px)}
+.theme-neon{--bg:#120a1d;--surface:#1b102b;--raised:#28183d;--high:#3a2356;--line:#4b3168;--text:#f8eefb;--soft:#c7b3dc;--accent:#ff5cab;--accent-ink:#2e0419;--bad-bg:#3e1630;--paper:#f8eefb;--paper-ink:#120a1d;--paper-raised:#e6d8ee;--veil:rgba(10,4,16,.86)}
+.theme-blue{--bg:#070f1f;--surface:#0c172d;--raised:#14223c;--high:#1f3354;--line:#2b4266;--text:#eef3fb;--soft:#a9bbd6;--accent:#4fc3ff;--accent-ink:#021a2b;--bad-bg:#361a26;--paper:#eef3fb;--paper-ink:#070f1f;--paper-raised:#d9e2ef;--veil:rgba(3,7,15,.86)}
+.theme-ember{--bg:#16110d;--surface:#201914;--raised:#2d241c;--high:#40332a;--line:#524337;--text:#f7efe5;--soft:#c6b7a5;--accent:#ff9a3c;--accent-ink:#2b1500;--warn:#ffe066;--bad-bg:#3c1d18;--paper:#f7efe5;--paper-ink:#16110d;--paper-raised:#e6dbcd;--veil:rgba(12,8,5,.86)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-bottom:7rem}body{margin:0;background:var(--bg);color:var(--text);font:500 var(--fs-md)/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
@@ -36,7 +38,7 @@ main{flex:1;padding:var(--sp-4) var(--edge);display:grid;gap:var(--sp-4);align-c
 a.btn{color:var(--text)}
 .btn:disabled{opacity:.6;cursor:default}
 .btn[aria-pressed=true]{background:var(--text);color:var(--bg)}
-#add{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+#add{background:none;border:1px solid var(--line)}
 .main{background:var(--accent);color:var(--accent-ink)}
 .main:focus-visible{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}.pad .main:focus{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}.calm #go{box-shadow:none}
 .big{font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif;min-height:3rem;padding:0 var(--sp-6);border-radius:var(--r-lg)}
@@ -86,8 +88,12 @@ pre{margin:0;font:var(--fs-sm)/1.6 ui-monospace,Consolas,monospace;white-space:p
 .tools{margin-left:auto}.list h3{margin:var(--sp-1) 0 0}.home{grid-template-rows:auto 1fr}.home>.list{grid-row:span 2;margin:0}
 .pick{display:grid;gap:var(--sp-2);max-height:46vh;overflow:auto;padding:var(--sp-1)}.pick .btn{justify-content:space-between;gap:var(--sp-4);flex-wrap:wrap}.pick small{font-weight:500}
 .say .btn{margin-left:auto}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:var(--sp-3)}.tile{flex-direction:column;align-items:flex-start;justify-content:center;min-height:6rem;padding:var(--sp-3) var(--sp-5);border-radius:var(--r-lg);font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif}.tile small{font:500 var(--fs-sm) Barlow,sans-serif}
-.new{background:none;border:.12rem dashed var(--line)}.card{position:static}.strip{border-top:1px solid var(--line);padding-top:var(--sp-3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:var(--sp-3)}.tile,.wide{flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--sp-1);padding:var(--sp-3) var(--sp-5);border-radius:var(--r-lg);transition:transform var(--t-fast)}.tile{justify-content:flex-start;min-height:8rem;font:700 var(--fs-lg)/1.1 "Barlow Condensed",Barlow,sans-serif}
+.tile small,.wide small{font:600 var(--fs-sm) Barlow,sans-serif;opacity:.85}.tile .ms{font-weight:500}.ms span+span::before{content:" · "}.tile svg{width:1em;height:1em;vertical-align:-.15em;margin-right:var(--sp-1)}
+.pad .tile:focus,.tile:focus-visible,.pad .wide:focus,.wide:focus-visible{box-shadow:0 0 0 var(--ring2) var(--focus);transform:translateY(-4px)}.pad .tile:focus:not([aria-pressed=true]),.pad .wide:focus{background:var(--high)}body:not(.pad) .tile:not([aria-pressed=true]):hover,body:not(.pad) .wide:hover{background:var(--high)}
+.new{background:none;border:.12rem dashed var(--line)}.card{position:static}.foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:var(--sp-3)}@media(max-width:600px){.foot{grid-template-columns:minmax(0,1fr)}}.wide{min-height:5rem}
+.strip{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-5);display:grid;align-content:center}.strip h3{margin:0}.strip b{font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif}
+.th{padding:var(--sp-1) var(--sp-3)}.chip{width:1.3rem;height:1.3rem;flex:none;border-radius:50%;background:var(--accent);border:.3rem solid var(--bg);box-shadow:0 0 0 1px var(--line);margin-right:var(--sp-2)}
 .soft,.file{color:var(--soft)}.file input{font:inherit;color:var(--text);max-width:100%}ul{margin:0;padding-left:1.2rem;display:grid;gap:var(--sp-1)}
 .pad,.pad *{cursor:none!important}
 .bad-line{background:var(--bad-bg);border-left:.3rem solid var(--bad);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4);font-weight:600}
@@ -96,7 +102,7 @@ aside pre{max-height:40vh;overflow:auto}
 @media(min-width:1000px) and (max-height:780px){ /* the PS5's browser shows 1540 x 700: all of the mods on one screen */
 main{padding-top:var(--sp-3);padding-bottom:var(--sp-2);gap:var(--sp-2)}
 .mod small{display:inline;margin-left:var(--sp-3)}.mod>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list{gap:.2rem;margin-bottom:var(--sp-1)}h3{margin-bottom:var(--sp-1)}
-.bar{padding-top:var(--sp-2);padding-bottom:var(--sp-2)}aside{padding:var(--sp-4) var(--sp-5)}aside pre{max-height:19rem}}
+.bar{padding-top:var(--sp-2);padding-bottom:var(--sp-2)}aside{padding:var(--sp-4) var(--sp-5)}aside pre{max-height:19rem}.few .tile{min-height:17rem}.few .ms{font-size:var(--fs-md);line-height:1.35}.few .ms span{display:block}.few .ms span::before{content:none}}
 </style></head><body>
 <header><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M8 22V10l5 6 5-6v12M21 10l4 6-4 6"/></svg><h1>GTA 6 Mod Manager</h1><p id="state">Loading the script</p><nav role="tablist" id="tabs" aria-label="Pages"></nav></header>
 <main id="main"><p id="first">Loading. If this stays, the script of this page does not run in this browser. Use the page on your computer: port 9895 of this PS5.</p></main>
@@ -123,7 +129,7 @@ var M = [
 { id: 'debug', n: 'ps5debug-NG', by: 'OSR and Pharaoh2k', d: 'Does nothing in the game. It is only there for Malice Menu, so it follows that switch.', o: 'Nothing to open' }
 ];
 var TABS = [['mods', 'Mods'], ['status', 'Status'], ['updates', 'Updates'], ['settings', 'Settings']];
-var LAYOUTS = [['start', 'Start first'], ['launcher', 'Launcher']];
+var LAYOUTS = [['start', 'Start first'], ['launcher', 'Launcher']], THEMES = [['teal', 'Night teal'], ['neon', 'Neon'], ['blue', 'Deep blue'], ['ember', 'Ember']];
 var LIST = 'https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/versions.json', FROM = /^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(manager|pack)-ps5\//;
 var BUILT_IN = [{ n: 'Everything', on: null }, { n: 'Only Replay and Sliders', on: ['replay', 'sliders', 'shortcuts'] }];
 var extra = function () { return S.added.map(function (a) { return ({ id: a.id, n: esc(a.n), x: 1, o: place(a.id), file: a.file, web: a.port || '' }); }); }, mods = function () { return M.concat(extra()); };
@@ -196,10 +202,10 @@ var P = profiles(), at = nowAt(P), own = at >= 0 && P[at].own;
 return "<div class=\"row\" role=\"group\" aria-label=\"Profiles\">".concat(P.map(function (p, i) { return btn('p-' + i, 'profile', i, esc(p.n), " aria-pressed=\"".concat(i === at, "\"")); }).join('')).concat(!own && (at < 0 || S.added.some(function (a) { return S.on.includes(a.id); })) ? btn('save', 'ask', 'save', 'Save as a profile') : '').concat(own ? btn('del', 'ask', 'drop', 'Delete this profile') : '', "</div>");
 }
 function launcher() {
-var P = profiles(), at = nowAt(P), up = fresh(), r = P.find(function (p) { return key(p.on, p.order) === key(S.ran, S.ran_order); });
-var tiles = "<div class=\"tiles\" role=\"group\" aria-label=\"Profiles\">".concat(P.map(function (p, i) { return btn('p-' + i, 'profile', i, "".concat(esc(p.n), "<small>").concat(p.on.length, " mod").concat(p.on.length > 1 ? 's' : '', "</small>"), " aria-pressed=\"".concat(i === at, "\""), 'tile'); }).join('')).concat(S.profiles.length < 8 ? btn('save', 'ask', 'save', '+ New profile', '', 'tile new') : '', "</div>\n <div class=\"row\">").concat(btn('custom', 'custom', '', 'Customize mods'), "</div>");
-var strip = "<p class=\"strip soft\">".concat(S.ran.length ? "Last run: ".concat(r ? esc(r.n) : S.ran.length + ' mods').concat(S.phase === 'idle' ? '' : ', ' + status()) : 'Nothing has run yet since GTA 6 Mod Manager started.', "</p>");
-return onTv ? "<div class=\"stack\">".concat(tiles + strip, "</div>") : "<div class=\"two\"><div class=\"stack\">".concat(tiles, "<aside class=\"card\"><h2>Updates</h2><p>").concat(up ? "Version ".concat(esc(up.version), " is ready.") : "You have version ".concat(S.version, "."), "</p><div class=\"row\">").concat(btn('upd', 'tab', 'updates', 'Open Updates'), "</div></aside>").concat(strip, "</div>").concat(groups(), "</div>");
+var P = profiles(), at = nowAt(P), up = fresh(), r = P.find(function (p) { return key(p.on, p.order) === key(S.ran, S.ran_order); }), n = function (k) { return k + ' mod' + (k > 1 ? 's' : ''); };
+var tile = function (p, i) { return btn('p-' + i, 'profile', i, "".concat(esc(p.n), "<small>").concat(i === at ? icon('runs') + 'Selected · ' : '').concat(n(p.on.length), "</small><small class=\"ms\">").concat(p.order.filter(function (x) { return p.on.includes(x) && by(x); }).map(function (x) { return "<span>".concat(name(x), "</span>"); }).join(''), "</small>"), " aria-pressed=\"".concat(i === at, "\""), 'tile'); };
+var tiles = "<div><h3>Profiles</h3><div class=\"tiles".concat(P.length < 5 ? ' few' : '', "\" role=\"group\" aria-label=\"Profiles\">").concat(P.map(tile).join('')).concat(S.profiles.length < 8 ? btn('save', 'ask', 'save', '+ New profile<small class="ms">Keeps the mods that are on now</small>', '', 'tile new') : '', "</div></div>\n <div class=\"foot\">").concat(btn('custom', 'custom', '', '<b>Customize mods</b><small>Switch them one by one, or change the order</small>', '', 'wide'), "<div class=\"strip\">").concat(S.ran.length ? "<h3>Last run</h3><p><b>".concat(r ? esc(r.n) : n(S.ran.length), "</b>").concat(S.phase === 'idle' ? '' : ' · ' + status(), "</p>") : '<p class="soft">Nothing has run yet since GTA 6 Mod Manager started.</p>', "</div></div>");
+return onTv ? "<div class=\"stack\">".concat(tiles, "</div>") : "<div class=\"two\"><div class=\"stack\">".concat(tiles, "<aside class=\"card\"><h2>Updates</h2><p>").concat(up ? "Version ".concat(esc(up.version), " is ready.") : "You have version ".concat(S.version, "."), "</p><div class=\"row\">").concat(btn('upd', 'tab', 'updates', 'Open Updates'), "</div></aside></div>").concat(groups(), "</div>");
 }
 function groups() {
 var g = S.order.indexOf('game'), part = function (a, b) { return S.order.slice(a, b).map(line).join('') || '<p class="soft">None</p>'; };
@@ -216,10 +222,13 @@ var T = { runs: 'Running', failed: 'Did not load', starting: 'Starting', next: '
 return "<div class=\"two\"><div class=\"list\">".concat(rows.length ? rows.map(function (x) { var k = S.mods[x], m = by(x); return "<div class=\"step ".concat(k, "\">").concat(icon(k), "<b>").concat(m ? m.n : 'GTA VI', "</b><span>").concat(m ? m.x && k === 'runs' ? 'Started' : m.x && k === 'failed' ? 'Did not start' : T[k] : k === 'runs' ? 'Save loaded' : k === 'starting' ? 'Waiting for you' : 'Next', "</span>").concat(m ? pageLink(m, 'go', 's') : '', "</div>"); }).join('') : S.phase === 'idle' ? '<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>' : '<h2>' + status() + '</h2>', "\n <p class=\"soft\">A mod still runs but this page says that nothing is running? Use Reset in Settings.</p></div>\n <aside style=\"position:static\"><h3 style=\"margin:0\">Log</h3><pre>").concat(esc(S.log), "</pre></aside></div>");
 },
 settings: function () {
-return "<div class=\"two\"><div class=\"stack\"><h2>Starting</h2>".concat(sw('auto', 'auto', S.by_itself, 'Start the mods by themselves', 'As soon as GTA 6 Mod Manager starts in Payload Manager'), "\n <p class=\"soft\">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>\n <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, \u201COpen page\u201D is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>\n ").concat(onTv ? '<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>' : sw('pages', 'pages', autoOpen, 'Open them by themselves on this computer') + "\n <p class=\"soft\">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>", "</div>\n <aside><h2>Look</h2><h3>Home layout</h3><div class=\"row\" role=\"group\" aria-label=\"Home layout\">").concat(LAYOUTS.map(function (_a) {
+return "<div class=\"two\"><div class=\"stack\"><h2>Starting</h2>".concat(sw('auto', 'auto', S.by_itself, 'Start the mods by themselves', 'As soon as GTA 6 Mod Manager starts in Payload Manager'), "\n <p class=\"soft\">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>\n <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, \u201COpen page\u201D is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>\n ").concat(onTv ? '<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>' : sw('pages', 'pages', autoOpen, 'Open them by themselves on this computer') + "\n <p class=\"soft\">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>", "<p>VIModLoader\u2019s page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></div>\n <aside><h2>Look</h2><h3>Home layout</h3><div class=\"row\" role=\"group\" aria-label=\"Home layout\">").concat(LAYOUTS.map(function (_a) {
 var k = _a[0], n = _a[1];
 return btn('l-' + k, 'look', k, n, " aria-pressed=\"".concat(S.layout === k, "\""));
-}).join(''), "</div><p class=\"soft\">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class=\"soft\">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class=\"row\">").concat(btn('reset', 'ask', 'reset', 'Reset', S.phase === 'stopping' ? ' disabled' : ''), "</div><h2>VIModLoader</h2><p>Its page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></aside></div>");
+}).join(''), "</div><h3>Theme</h3><div class=\"row\" role=\"group\" aria-label=\"Theme\">").concat(THEMES.map(function (_a) {
+var k = _a[0], n = _a[1];
+return btn('th-' + k, 'theme', k, "<i class=\"chip theme-".concat(k, "\"></i>").concat(n), " aria-pressed=\"".concat(S.theme === k, "\""), 'th');
+}).join(''), "</div><p class=\"soft\">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class=\"soft\">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class=\"row\">").concat(btn('reset', 'ask', 'reset', 'Reset', S.phase === 'stopping' ? ' disabled' : ''), "</div></aside></div>");
 },
 updates: function () {
 var up = fresh(), n = load, wait = S.use !== S.version, idle = S.phase === 'idle', B = S.before && S.before !== S.version ? S.before : '', older = B && newer(S.use, B);
@@ -266,7 +275,13 @@ return;
 }
 if (S.layout !== 'launcher')
 custom = false;
-document.documentElement.className = 'theme-' + S.theme;
+var th = 'theme-' + S.theme, R = document.documentElement;
+if (R.className !== th) {
+R.className = th;
+var c = document.querySelector('meta[name=theme-color]');
+if (c)
+c.content = getComputedStyle(R).getPropertyValue('--surface').trim();
+}
 $('tabs').innerHTML = TABS.map(function (_a) {
 var k = _a[0], n = _a[1];
 return "<button role=\"tab\" id=\"t-".concat(k, "\" aria-selected=\"").concat(tab === k, "\" data-a=\"tab\" data-v=\"").concat(k, "\">").concat(n).concat(k === 'updates' && fresh() ? ' (1)' : '', "</button>");
@@ -523,6 +538,7 @@ send('/on', choice());
 profile: function (v) { var p = profiles()[v]; S.on = p.on.slice(); S.order = p.order.slice(); draw(home() ? 'go' : 'p-' + v); send('/on', choice()); },
 custom: function () { custom = !custom; ordering = false; draw('custom'); },
 look: function (v) { S.layout = v; custom = false; draw('l-' + v); send('/look', v + ' ' + S.theme); },
+theme: function (v) { S.theme = v; draw('th-' + v); send('/look', S.layout + ' ' + v); },
 order: function () { if (ordering || warned) {
 ordering = !ordering;
 draw('order');
