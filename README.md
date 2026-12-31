@@ -108,7 +108,7 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | **Start by itself next time** | The pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again |
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
 | **Open page** | Next to a mod that runs and has a web page: GTA Replay, GTA Sliders and ViceTuner. For a mod you added, choose it on a computer and type the port of its page |
-| **Settings** | On a computer, the pages of the mods can open by themselves in new tabs as the mods start. Off at first. Keep the manager open and allow pop-ups for it |
+| **Settings** | **Stop the mods by themselves when GTA VI closes**, so they are ready to start again for the next time (from 3.26, off at first). On a computer, the pages of the mods can also open by themselves in new tabs as the mods start. Off at first. Keep the manager open and allow pop-ups for it |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
 | **Reset** | On the Status page. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
@@ -148,7 +148,7 @@ New versions are kept in `/data/gta-mod-pack/versions`. This works from 3.21 on.
 2. Press **Stop the mods** on the page. That takes about 10 to 60 seconds.
 3. Press **Start**, and open GTA VI when it says so.
 
-**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same from Payload Manager, without the page. The **Reset** button on the Status page does the same. Use the file when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to stop the mods and leaves the page open. Use version 2, which is the one here: version 1 closes the pack and its page too.
+**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same from Payload Manager, without the page. The **Reset** button on the Status page does the same. Use the file when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to stop the mods and leaves the page open. Use version 3, which is the one here. It works like version 2 and only says GTA 6 Mod Manager in its messages. Version 1 closes the pack and its page too.
 
 | Stopped | Left running |
 |---|---|

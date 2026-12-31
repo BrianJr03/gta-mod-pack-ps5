@@ -95,7 +95,10 @@ status(){
  <aside style="position:static"><h3 style="margin:0">Log</h3><pre>${esc(S.log)}</pre></aside></div>`;
 },
 settings(){
- return`<div class="two"><div style="display:grid;gap:1rem"><h2>Pages of the mods</h2>
+ return`<div class="two"><div style="display:grid;gap:1rem"><h2>When GTA VI closes</h2>
+ <button class="mod" id="closestop" role="switch" aria-checked="${!!S.stop_on_close}" data-a="closestop"><span><b>Stop the mods by themselves</b></span><span class="w">${S.stop_on_close?'On':'Off'}</span><span class="sw"></span></button>
+ <p class="soft">When you close GTA VI while the mods run, they are stopped a few seconds later, so you can start them again for the next time. Leonida, ViceTuner and ps5debug-NG keep running, as with Stop.</p>
+ <h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':`<button class="mod" id="pages" role="switch" aria-checked="${autoOpen}" data-a="pages"><span><b>Open them by themselves on this computer</b></span><span class="w">${autoOpen?'On':'Off'}</span><span class="sw"></span></button>
  <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}</div>
@@ -286,6 +289,7 @@ update(){
 },
 back(){from='t-updates';if(dlg)close();send('/back','',ok=>{if(ok&&S.use!==S.version)change()})},
 switch(){change()},
+closestop(){S.stop_on_close=!S.stop_on_close;draw('closestop');send('/stop-on-close',S.stop_on_close?'1':'0')},
 pages(){autoOpen=!autoOpen;stored('pages',autoOpen?'1':'0');draw('pages')},
 seen(){blocked=[];draw('t-'+tab)},
 auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')}

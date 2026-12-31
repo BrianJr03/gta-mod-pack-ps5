@@ -41,6 +41,11 @@ touch /tmp/fake/malice-fails /tmp/fake/game; is "game open first" "$(post /start
 rm /tmp/fake/game; post /start; sleep 1; touch /tmp/fake/game; until_phase running; is "one failed" "$(get "d['mods']['malice'],d['mods']['sliders'],d['says'][:28]")" "('failed', 'runs', 'Not loaded this time: Malice')"
 rm /tmp/fake/game /tmp/fake/malice-fails; post /stop; until_phase idle
 told() { grep -c "$1" /tmp/fake/notified; }
+is "stop on close is off at first" "$(get "d['stop_on_close']")" False
+post /stop-on-close 1; is "stop on close saved" "$(grep -c '^stop_on_close=1$' /tmp/fake/log/settings.txt)/$(get "d['stop_on_close']")" 1/True
+post /start; sleep 1; touch /tmp/fake/game; until_phase running; sleep 4; rm /tmp/fake/game; until_phase idle; is "stopped when the game closed" "$(get "set(d['mods'].values())")/$(told 'GTA VI was closed. Stopping the mods.')" "{'off'}/1"
+post /stop-on-close 0; is "stop on close off again" "$(get "d['stop_on_close']")" False
+told() { grep -c "$1" /tmp/fake/notified; }
 is "no word of it before" "$(told 'by themselves\. To')" 0
 post /by-itself 1; post /by-itself 1; is "told once when switched on" "$(told 'start by themselves')/$(told '^http://192.0.2.7:9895$')" 1/1
 is "not on the page" "$(get "'themselves' in d['says']")" False

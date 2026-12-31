@@ -36,7 +36,7 @@ typedef struct { char slot[128], file[128], name[64]; int port; } Added; /* no s
 static struct {
 	Added added[ADDED];                    /* the settings */
 	Choice now, ran;
-	int by_itself, profiles;
+	int by_itself, stop_on_close, profiles;
 	Profile profile[NAMES];
 	int phase, state[ALL], listed[ALL];
 	char says[512];
@@ -183,6 +183,7 @@ static void load(void)
 		} else if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.now.on);
 		else if (!strncmp(line, "order=", 6)) read_order(line + 6, g.now.order);
 		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
+		else if (!strncmp(line, "stop_on_close=", 14)) g.stop_on_close = line[14] == '1';
 		else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
 			*bar = 0;
 			snprintf(g.profile[g.profiles].name, NAME_LEN, "%s", line + 8);
@@ -204,7 +205,7 @@ static int save(void)
 	for (int i = 0; i < ADDED; ++i)
 		if (g.added[i].slot[0] && g.added[i].port) fprintf(f, "mod_port=%d|%d\n", i, g.added[i].port);
 	fprintf(f, "on=%s\n", write_ids(g.now.on, ids, sizeof(ids)));
-	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
+	fprintf(f, "order=%s\nby_itself=%d\nstop_on_close=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself, g.stop_on_close);
 	for (int i = 0; i < g.profiles; ++i) {
 		fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].c.on, ids, sizeof(ids)));
 		fprintf(f, "profile_order=%s\n", write_order(g.profile[i].c.order, ids, sizeof(ids)));
@@ -459,20 +460,27 @@ static const char *do_stop(int anyway)
 	return NULL;
 }
 
-/* Malice ends with the game, so the mods have to be stopped and started for the next time. */
+/* Malice ends with the game, so the mods have to be stopped and started for the next time.
+ * With "stop_on_close" the pack stops them itself, whichever mods run. */
 static void watch_game(void)
 {
 	static int was_open;
-	int phase, malice;
-	LOCKED(phase = g.phase; malice = g.state[M_MALICE] == S_RUNS);
-	if (phase != RUNNING || !malice) {
+	int phase, malice, stop;
+	LOCKED(phase = g.phase; malice = g.state[M_MALICE] == S_RUNS; stop = g.stop_on_close);
+	if (phase != RUNNING || (!malice && !stop)) {
 		was_open = 0;
 		return;
 	}
 	int open = game_open();
 	if (was_open && !open) {
-		tell("GTA VI was closed, and Malice Menu ended with it. Stop the mods and start them again before you play.");
-		LOCKED(g.phase = LEFTOVER);
+		if (stop) {
+			tell("GTA VI was closed. Stopping the mods.");
+			const char *no = do_stop(0);
+			if (no) tell(no);
+		} else {
+			tell("GTA VI was closed, and Malice Menu ended with it. Stop the mods and start them again before you play.");
+			LOCKED(g.phase = LEFTOVER);
+		}
 	}
 	was_open = open;
 }
@@ -529,7 +537,7 @@ static size_t state(char *into, size_t cap)
 	}
 	log[n] = 0;
 	pthread_mutex_lock(&g_lock);
-	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s", PHASE[g.phase], g.by_itself ? "true" : "false");
+	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s,\"stop_on_close\":%s", PHASE[g.phase], g.by_itself ? "true" : "false", g.stop_on_close ? "true" : "false");
 	put_choice(&o, "", &g.now);
 	put_choice(&o, "ran_", &g.ran);
 	put(&o, ",\"added\":[");
@@ -765,6 +773,9 @@ static int serve(int s, int from_here)
 		int now = body[0] == '1', before;
 		LOCKED(before = g.by_itself; g.by_itself = now; bad = save());
 		if (now && !before && !bad) by_itself_is_on();
+		said(s, bad ? "The settings could not be saved." : NULL);
+	} else if (!strcmp(path, "/stop-on-close")) {
+		LOCKED(g.stop_on_close = body[0] == '1'; bad = save());
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
 	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
