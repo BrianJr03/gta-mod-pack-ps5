@@ -76,7 +76,7 @@ function detail(){
  <div class="row"><button class="btn" id="remove" data-a="ask" data-v="remove">Remove</button></div><p class="soft">You added it from Payload Manager’s list: ${esc(m.file)}. It is started as it is, and the manager can’t tell if it works in the game.</p>`;
  }
  const page=m.web?`<dt>Web page</dt><dd>${S.mods[m.id]==='runs'?`<a id="web" href="${url(m)}" ${onTv?'':`target="gta-${m.id}"`}>port ${m.web}</a>`:`port ${m.web}, while it runs`}</dd>`:'';
- return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl><div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`;
+ return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl>${onTv?'':`<div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`}`;
 }
 const btn=(id,a,v,text,more)=>`<button class="btn" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
 function profileRow(){

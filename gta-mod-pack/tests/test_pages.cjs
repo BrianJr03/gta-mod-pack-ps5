@@ -29,4 +29,5 @@ const tv=await c.newPage();await tv.goto('http://127.0.0.1:9895/#settings');awai
 await tv.mouse.move(5,5);await tv.mouse.move(300,300);
 await tv.click('#t-updates');assert(tv.url().endsWith(':9895/#settings'),'the TV keeps no tab in the address');await tv.click('#t-settings');assert(await tv.$('#auto')&&await tv.$('#reset'));assert(!await tv.$('#pages')&&(await tv.innerText('#main')).includes('On a computer'));await tv.click('#t-mods');assert(await tv.getAttribute('#w-replay','target')===null);
 await tv.focus('#m-replay');await tv.keyboard.press('ArrowRight');assert(await tv.evaluate(()=>document.activeElement.id)==='w-replay');await tv.screenshot({path:'/tmp/g6.png'});
+await p.goto(U+'#mods');await w(500);await p.focus('#m-malice');await w(300);assert((await p.textContent('#src')).includes('Bryce4643'));assert((await p.getAttribute('#src','href')).endsWith('Malice-Menu-and-QoL-Enhancements'),'the laptop keeps the credit link');
 console.log('pages: all ok');P.kill();await b.close()})().catch(e=>{console.log(e.stack.slice(0,700));P&&P.kill();process.exit(1)})

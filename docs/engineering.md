@@ -248,5 +248,4 @@ The owner picked these after comparing three flow concepts (see [design.md](desi
 - The four C unit tests have no recorded commands.
 - The "Changing to version" screen (`going`, up to 45 s) also has nothing to focus. It recovers by itself, but it's the same kind of D-pad dead end.
 - `prefers-reduced-motion` isn't honored anywhere yet.
-- The details panel's GitHub link (`src`) is on the TV too, though design.md keeps GitHub links on the laptop; Cross on it leaves the manager. `test_page` checks Malice Menu's credit link there, so hiding it is a design call.
 - The unproven CSS list is a caution list, not a tested one. Move items to the proven column once they pass on the TV.

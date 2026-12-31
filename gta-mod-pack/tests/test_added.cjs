@@ -28,7 +28,7 @@ await p.click('#m-vimod');await w(200);assert(!await p.$('#usual'));await p.clic
 const x0=(await S()).order;await p.click('#usual');await w(300);assert(await core()===USUAL&&!await p.$('#usual')&&(await S()).order.join().includes('malice,x0'),(await S()).order.join()+' was '+x0);
 // the mouse: resting on a row shows it, passing over others does not
 const at=async q=>{const r=await (await p.$(q)).boundingBox();return[r.x+r.width/2,r.y+r.height/2]};let[x,y]=await at('#m-vimod');await p.mouse.move(x,y);await w(350);assert((await T('#detail h2'))==='VIModLoader');
-const[tx,ty]=await at('#src');await p.mouse.move(tx,ty,{steps:12});await w(350);assert((await T('#detail h2'))==='VIModLoader',await T('#detail h2'));
+const[tx,ty]=await at('#detail dl');await p.mouse.move(tx,ty,{steps:12});await w(350);assert((await T('#detail h2'))==='VIModLoader',await T('#detail h2'));
 // a profile keeps the place
 await w(700);await p.mouse.move(700,300);await w(50);await p.mouse.move(400,200);await p.click('#save');await p.click('#d-yes');await w(500);s=await S();if(!s.profiles[0])console.log(await T('body'));assert(s.profiles[0].order.join().includes('malice,x0')&&s.profiles[0].on.includes('x1'));
 await p.click('#m-x1');await w(200);await p.click('#up-x0');await w(300);assert(await p.$('#save'));await p.click('#p-2');await w(300);s=await S();assert(s.on.includes('x1')&&s.order.join().includes('malice,x0'));assert(await p.getAttribute('#p-2','aria-pressed')==='true');
