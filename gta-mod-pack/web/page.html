@@ -86,6 +86,8 @@ pre{margin:0;font:var(--fs-sm)/1.6 ui-monospace,Consolas,monospace;white-space:p
 .tools{margin-left:auto}.list h3{margin:var(--sp-1) 0 0}.home{grid-template-rows:auto 1fr}.home>.list{grid-row:span 2;margin:0}
 .pick{display:grid;gap:var(--sp-2);max-height:46vh;overflow:auto;padding:var(--sp-1)}.pick .btn{justify-content:space-between;gap:var(--sp-4);flex-wrap:wrap}.pick small{font-weight:500}
 .say .btn{margin-left:auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:var(--sp-3)}.tile{flex-direction:column;align-items:flex-start;justify-content:center;min-height:6rem;padding:var(--sp-3) var(--sp-5);border-radius:var(--r-lg);font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif}.tile small{font:500 var(--fs-sm) Barlow,sans-serif}
+.new{background:none;border:.12rem dashed var(--line)}.card{position:static}.strip{border-top:1px solid var(--line);padding-top:var(--sp-3)}
 .soft,.file{color:var(--soft)}.file input{font:inherit;color:var(--text);max-width:100%}ul{margin:0;padding-left:1.2rem;display:grid;gap:var(--sp-1)}
 .pad,.pad *{cursor:none!important}
 .bad-line{background:var(--bad-bg);border-left:.3rem solid var(--bad);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4);font-weight:600}
@@ -121,6 +123,7 @@ var M = [
 { id: 'debug', n: 'ps5debug-NG', by: 'OSR and Pharaoh2k', d: 'Does nothing in the game. It is only there for Malice Menu, so it follows that switch.', o: 'Nothing to open' }
 ];
 var TABS = [['mods', 'Mods'], ['status', 'Status'], ['updates', 'Updates'], ['settings', 'Settings']];
+var LAYOUTS = [['start', 'Start first'], ['launcher', 'Launcher']];
 var LIST = 'https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/versions.json', FROM = /^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(manager|pack)-ps5\//;
 var BUILT_IN = [{ n: 'Everything', on: null }, { n: 'Only Replay and Sliders', on: ['replay', 'sliders', 'shortcuts'] }];
 var extra = function () { return S.added.map(function (a) { return ({ id: a.id, n: esc(a.n), x: 1, o: place(a.id), file: a.file, web: a.port || '' }); }); }, mods = function () { return M.concat(extra()); };
@@ -135,7 +138,8 @@ return d > 0;
 var fresh = function () { return found && newer(found.version, newer(S.use, S.version) ? S.use : S.version) ? found : null; };
 var onTv = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 var fromHash = function () { var h = location.hash.slice(1); return TABS.some(function (t) { return t[0] === h; }) ? h : 'mods'; };
-var S = null, last = '', lost = false, oops = '', tab = onTv ? 'mods' : fromHash(), sel = '', dlg = null, from = '', tabChosen = !onTv && !!location.hash, ordering = false, warned = false, drawn = 0;
+var S = null, last = '', lost = false, oops = '', tab = onTv ? 'mods' : fromHash(), sel = '', dlg = null, from = '', tabChosen = !onTv && !!location.hash, ordering = false, warned = false, drawn = 0, custom = false;
+var home = function () { return S.layout === 'launcher' && !custom; };
 var key = function (on, order) { return order.filter(function (x) { return on.includes(x); }).join(); };
 var USUAL = ['tuner', 'leonida', 'vimod', 'replay', 'game', 'debug', 'malice', 'shortcuts', 'sliders'];
 var usualNow = function () { return S.order.filter(function (x) { return USUAL.includes(x) && (x === 'game' || S.on.includes(x)); }).join() === USUAL.filter(function (x) { return x === 'game' || S.on.includes(x); }).join(); };
@@ -152,6 +156,7 @@ return USUAL.reduce(function (all, x) { return all.concat(x, behind[x] || []); }
 }
 var profiles = function () { return BUILT_IN.map(function (p) { return ({ n: p.n, on: p.on || mods().map(function (m) { return m.id; }), order: tidied(S.order) }); }).concat(S.profiles.map(function (p) { return (p.own = 1, p); })); };
 var isNow = function (p) { return key(p.on, p.order) === key(S.on, S.order); };
+var nowAt = function (P) { var own = P.findIndex(function (p) { return p.own && isNow(p); }); return own < 0 ? P.findIndex(isNow) : own; };
 var choice = function () { return S.on.join() + '\n' + S.order.join(); };
 function place(id) {
 var i = S.order.indexOf(id), g = S.order.indexOf('game');
@@ -185,19 +190,25 @@ return "<h2>".concat(m.n, "</h2><p>").concat(m.o, ". Use Change order to move it
 var page = m.web ? "<dt>Web page</dt><dd>".concat(S.mods[m.id] === 'runs' ? "<a id=\"web\" href=\"".concat(url(m), "\" ").concat(onTv ? '' : "target=\"gta-".concat(m.id, "\""), ">port ").concat(m.web, "</a>") : "port ".concat(m.web, ", while it runs"), "</dd>") : '';
 return "<h2>".concat(m.n, "</h2><p>").concat(m.d, "</p><dl><dt>Made by</dt><dd>").concat(m.by, "</dd>").concat(m.v ? "<dt>Version</dt><dd>".concat(m.v, "</dd>") : '', "<dt>Open with</dt><dd>").concat(m.o, "</dd>").concat(page, "<dt>Comes from</dt><dd>").concat(m.in ? 'This pack' : 'Payload Manager’s list', "</dd></dl>").concat(onTv ? '' : "<div class=\"row\"><a class=\"btn\" id=\"src\" href=\"https://github.com/".concat(m.t, "\">").concat(m.id === 'malice' ? 'Bryce4643’s code' : 'GitHub', "</a></div>"));
 }
-var btn = function (id, a, v, text, more) { return "<button class=\"btn\" id=\"".concat(id, "\" data-a=\"").concat(a, "\"").concat(v === '' ? '' : " data-v=\"".concat(v, "\"")).concat(more || '', ">").concat(text, "</button>"); };
+var btn = function (id, a, v, text, more, c) { return "<button class=\"btn".concat(c ? ' ' + c : '', "\" id=\"").concat(id, "\" data-a=\"").concat(a, "\"").concat(v === '' ? '' : " data-v=\"".concat(v, "\"")).concat(more || '', ">").concat(text, "</button>"); };
 function profileRow() {
-var P = profiles(), own = P.findIndex(function (p) { return p.own && isNow(p); }), at = own < 0 ? P.findIndex(isNow) : own;
-return "<div class=\"row\" role=\"group\" aria-label=\"Profiles\">".concat(P.map(function (p, i) { return btn('p-' + i, 'profile', i, esc(p.n), " aria-pressed=\"".concat(i === at, "\"")); }).join('')).concat(own < 0 && (at < 0 || S.added.some(function (a) { return S.on.includes(a.id); })) ? btn('save', 'ask', 'save', 'Save as a profile') : '').concat(own >= 0 ? btn('del', 'ask', 'drop', 'Delete this profile') : '', "</div>");
+var P = profiles(), at = nowAt(P), own = at >= 0 && P[at].own;
+return "<div class=\"row\" role=\"group\" aria-label=\"Profiles\">".concat(P.map(function (p, i) { return btn('p-' + i, 'profile', i, esc(p.n), " aria-pressed=\"".concat(i === at, "\"")); }).join('')).concat(!own && (at < 0 || S.added.some(function (a) { return S.on.includes(a.id); })) ? btn('save', 'ask', 'save', 'Save as a profile') : '').concat(own ? btn('del', 'ask', 'drop', 'Delete this profile') : '', "</div>");
+}
+function launcher() {
+var P = profiles(), at = nowAt(P), up = fresh(), r = P.find(function (p) { return key(p.on, p.order) === key(S.ran, S.ran_order); });
+var tiles = "<div class=\"tiles\" role=\"group\" aria-label=\"Profiles\">".concat(P.map(function (p, i) { return btn('p-' + i, 'profile', i, "".concat(esc(p.n), "<small>").concat(p.on.length, " mod").concat(p.on.length > 1 ? 's' : '', "</small>"), " aria-pressed=\"".concat(i === at, "\""), 'tile'); }).join('')).concat(S.profiles.length < 8 ? btn('save', 'ask', 'save', '+ New profile', '', 'tile new') : '', "</div>\n <div class=\"row\">").concat(btn('custom', 'custom', '', 'Customize mods'), "</div>");
+var strip = "<p class=\"strip soft\">".concat(S.ran.length ? "Last run: ".concat(r ? esc(r.n) : S.ran.length + ' mods').concat(S.phase === 'idle' ? '' : ', ' + status()) : 'Nothing has run yet since GTA 6 Mod Manager started.', "</p>");
+return onTv ? "<div class=\"stack\">".concat(tiles + strip, "</div>") : "<div class=\"two\"><div class=\"stack\">".concat(tiles, "<aside class=\"card\"><h2>Updates</h2><p>").concat(up ? "Version ".concat(esc(up.version), " is ready.") : "You have version ".concat(S.version, "."), "</p><div class=\"row\">").concat(btn('upd', 'tab', 'updates', 'Open Updates'), "</div></aside>").concat(strip, "</div>").concat(groups(), "</div>");
 }
 function groups() {
 var g = S.order.indexOf('game'), part = function (a, b) { return S.order.slice(a, b).map(line).join('') || '<p class="soft">None</p>'; };
-return "<div class=\"list\"><div class=\"row\"><h3>Before GTA VI</h3><span class=\"row tools\">".concat(btn('order', 'order', '', ordering ? 'Done' : 'Change order') + btn('add', 'ask', 'add', 'Add a mod'), "</span></div>").concat(part(0, g), "<h3>After your save loads</h3>").concat(part(g + 1), "</div>");
+return "<div class=\"list\"><div class=\"row\"><h3>Before GTA VI</h3><span class=\"row tools\">".concat(btn('order', 'order', '', ordering ? 'Done' : 'Change order') + btn('add', 'ask', 'add', 'Add a mod') + (custom ? btn('custom', 'custom', '', 'Back to profiles') : ''), "</span></div>").concat(part(0, g), "<h3>After your save loads</h3>").concat(part(g + 1), "</div>");
 }
 var V = {
 mods: function () {
 var waiting = S.phase !== 'idle' && S.phase !== 'left' && key(S.ran, S.ran_order) !== key(S.on, S.order);
-return (waiting ? '<p class="say">Your changes apply the next time the mods start.</p>' : '') + (usualNow() ? '' : "<div class=\"say row\"><span>The pack\u2019s mods are not in their standard order, so some may not load.</span>".concat(btn('usual', 'usual', '', 'Standard order'), "</div>")) + "<div class=\"two home\">".concat(groups() + profileRow(), "<aside id=\"detail\">").concat(detail(), "</aside></div>");
+return (waiting ? '<p class="say">Your changes apply the next time the mods start.</p>' : '') + (usualNow() ? '' : "<div class=\"say row\"><span>The pack\u2019s mods are not in their standard order, so some may not load.</span>".concat(btn('usual', 'usual', '', 'Standard order'), "</div>")) + (home() ? launcher() : "<div class=\"two home\">".concat(groups() + profileRow(), "<aside id=\"detail\">").concat(detail(), "</aside></div>"));
 },
 status: function () {
 var rows = S.ran_order.filter(function (x) { return S.mods[x] && S.mods[x] !== 'off'; });
@@ -205,7 +216,10 @@ var T = { runs: 'Running', failed: 'Did not load', starting: 'Starting', next: '
 return "<div class=\"two\"><div class=\"list\">".concat(rows.length ? rows.map(function (x) { var k = S.mods[x], m = by(x); return "<div class=\"step ".concat(k, "\">").concat(icon(k), "<b>").concat(m ? m.n : 'GTA VI', "</b><span>").concat(m ? m.x && k === 'runs' ? 'Started' : m.x && k === 'failed' ? 'Did not start' : T[k] : k === 'runs' ? 'Save loaded' : k === 'starting' ? 'Waiting for you' : 'Next', "</span>").concat(m ? pageLink(m, 'go', 's') : '', "</div>"); }).join('') : S.phase === 'idle' ? '<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>' : '<h2>' + status() + '</h2>', "\n <p class=\"soft\">A mod still runs but this page says that nothing is running? Use Reset in Settings.</p></div>\n <aside style=\"position:static\"><h3 style=\"margin:0\">Log</h3><pre>").concat(esc(S.log), "</pre></aside></div>");
 },
 settings: function () {
-return "<div class=\"two\"><div class=\"stack\"><h2>Starting</h2>".concat(sw('auto', 'auto', S.by_itself, 'Start the mods by themselves', 'As soon as GTA 6 Mod Manager starts in Payload Manager'), "\n <p class=\"soft\">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>\n <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, \u201COpen page\u201D is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>\n ").concat(onTv ? '<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>' : sw('pages', 'pages', autoOpen, 'Open them by themselves on this computer') + "\n <p class=\"soft\">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>", "</div>\n <aside><h2>Troubleshooting</h2><p class=\"soft\">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class=\"row\">").concat(btn('reset', 'ask', 'reset', 'Reset', S.phase === 'stopping' ? ' disabled' : ''), "</div><h2>VIModLoader</h2><p>Its page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></aside></div>");
+return "<div class=\"two\"><div class=\"stack\"><h2>Starting</h2>".concat(sw('auto', 'auto', S.by_itself, 'Start the mods by themselves', 'As soon as GTA 6 Mod Manager starts in Payload Manager'), "\n <p class=\"soft\">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>\n <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, \u201COpen page\u201D is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>\n ").concat(onTv ? '<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>' : sw('pages', 'pages', autoOpen, 'Open them by themselves on this computer') + "\n <p class=\"soft\">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>", "</div>\n <aside><h2>Look</h2><h3>Home layout</h3><div class=\"row\" role=\"group\" aria-label=\"Home layout\">").concat(LAYOUTS.map(function (_a) {
+var k = _a[0], n = _a[1];
+return btn('l-' + k, 'look', k, n, " aria-pressed=\"".concat(S.layout === k, "\""));
+}).join(''), "</div><p class=\"soft\">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class=\"soft\">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class=\"row\">").concat(btn('reset', 'ask', 'reset', 'Reset', S.phase === 'stopping' ? ' disabled' : ''), "</div><h2>VIModLoader</h2><p>Its page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></aside></div>");
 },
 updates: function () {
 var up = fresh(), n = load, wait = S.use !== S.version, idle = S.phase === 'idle', B = S.before && S.before !== S.version ? S.before : '', older = B && newer(S.use, B);
@@ -250,13 +264,16 @@ if (lost)
 $('retry').focus({ preventScroll: true });
 return;
 }
+if (S.layout !== 'launcher')
+custom = false;
+document.documentElement.className = 'theme-' + S.theme;
 $('tabs').innerHTML = TABS.map(function (_a) {
 var k = _a[0], n = _a[1];
 return "<button role=\"tab\" id=\"t-".concat(k, "\" aria-selected=\"").concat(tab === k, "\" data-a=\"tab\" data-v=\"").concat(k, "\">").concat(n).concat(k === 'updates' && fresh() ? ' (1)' : '', "</button>");
 }).join('');
 $('main').innerHTML = (oops ? "<p class=\"bad-line\" role=\"alert\">".concat(esc(oops), "</p>") : S.says ? "<p class=\"say\" role=\"status\" style=\"white-space:pre-line\">".concat(esc(S.says), "</p>") : '') + blockedNote() + V[tab]();
-var n = S.on.length;
-$('bar').innerHTML = (S.phase === 'stopping' ? '<button class="btn main big" id="go" disabled>Stopping the mods</button>' : S.phase === 'idle' ? "<button class=\"btn main big\" id=\"go\" data-a=\"start\" ".concat(n ? '' : 'disabled', ">").concat(n ? "Start ".concat(n, " mod").concat(n > 1 ? 's' : '') : 'No mods are on', "</button>") : "<button class=\"btn main big\" id=\"go\" data-a=\"ask\" data-v=\"stop\">Stop the mods</button>") +
+var n = S.on.length, P = profiles(), cur = S.layout === 'launcher' ? P[nowAt(P)] : null;
+$('bar').innerHTML = (S.phase === 'stopping' ? '<button class="btn main big" id="go" disabled>Stopping the mods</button>' : S.phase === 'idle' ? "<button class=\"btn main big\" id=\"go\" data-a=\"start\" ".concat(n ? '' : 'disabled', ">").concat(!n ? 'No mods are on' : cur ? "Start ".concat(esc(cur.n)) : "Start ".concat(n, " mod").concat(n > 1 ? 's' : ''), "</button>") : "<button class=\"btn main big\" id=\"go\" data-a=\"ask\" data-v=\"stop\">Stop the mods</button>") +
 "<div class=\"hint\"><span><b>D-pad</b> move</span><span><b>Cross</b> choose</span><span><b>L1</b> back</span></div>";
 if (!dlg)
 (_a = ($(keep) || (pad || !drawn ? $('go') : null))) === null || _a === void 0 ? void 0 : _a.focus({ preventScroll: true });
@@ -438,14 +455,14 @@ var guard = function () { if (!guarded) {
 guarded = true;
 history.pushState(1, '');
 } };
-var settle = function () { if (dlg || ordering || onTv && tab !== 'mods')
+var settle = function () { if (dlg || ordering || custom || onTv && tab !== 'mods')
 guard();
 else if (guarded) {
 guarded = false;
 skip = true;
 history.back();
 } };
-function go(k, focus) { tab = k; tabChosen = true; oops = ''; ordering = false; if (!onTv && fromHash() !== k) {
+function go(k, focus) { tab = k; tabChosen = true; oops = ''; ordering = false; custom = false; if (!onTv && fromHash() !== k) {
 if (guarded)
 location.replace('#' + k);
 else
@@ -503,7 +520,9 @@ S.on = mods().map(function (m) { return m.id; }).filter(function (x) { return x 
 draw('m-' + v);
 send('/on', choice());
 },
-profile: function (v) { var p = profiles()[v]; S.on = p.on.slice(); S.order = p.order.slice(); draw('p-' + v); send('/on', choice()); },
+profile: function (v) { var p = profiles()[v]; S.on = p.on.slice(); S.order = p.order.slice(); draw(home() ? 'go' : 'p-' + v); send('/on', choice()); },
+custom: function () { custom = !custom; ordering = false; draw('custom'); },
+look: function (v) { S.layout = v; custom = false; draw('l-' + v); send('/look', v + ' ' + S.theme); },
 order: function () { if (ordering || warned) {
 ordering = !ordering;
 draw('order');
@@ -574,6 +593,8 @@ else if (ordering) {
 ordering = false;
 draw('order');
 }
+else if (custom)
+A.custom();
 else {
 var k = onTv ? 'mods' : fromHash();
 if (k !== tab)
@@ -674,6 +695,8 @@ if (dlg)
 close();
 else if (ordering)
 A.order();
+else if (custom)
+A.custom();
 else if (tab !== 'mods')
 go('mods', 't-mods');
 return;
@@ -696,15 +719,19 @@ move(dir);
 });
 var zone = function (e) { return e.closest('#tabs,#bar'); };
 function move(dir) {
-var _a;
+var _a, _b;
 var root = dlg ? $('dialog') : document, here = document.activeElement;
 if (!here || here === document.body || !root.contains(here))
 return (_a = $(dlg ? 'd-no' : 'go')) === null || _a === void 0 ? void 0 : _a.focus();
 if (dir[0] < 0 && here.closest('#detail'))
 return $('m-' + sel).focus();
+if (dir[0] && here.id === 'go' && tab === 'mods' && home()) {
+var t = document.querySelectorAll('.tile');
+return t[Math.max(0, Math.min(t.length - 1, nowAt(profiles()) + dir[0]))].focus();
+}
 var row = here.closest('.line');
 if (dir[0] && row && !dlg) {
-var all = [].slice.call(row.querySelectorAll('button:not(:disabled),a[href]')), to = all[all.indexOf(here) + dir[0]] || (dir[0] > 0 ? $('detail').querySelector('button,a[href]') : null);
+var all = [].slice.call(row.querySelectorAll('button:not(:disabled),a[href]')), to = all[all.indexOf(here) + dir[0]] || (dir[0] > 0 ? (_b = $('detail')) === null || _b === void 0 ? void 0 : _b.querySelector('button,a[href]') : null);
 if (to)
 to.focus();
 return;
@@ -714,8 +741,8 @@ if (dir[1] > 0 && !dlg && here.closest('nav') && first)
 return first.focus();
 var a = here.getBoundingClientRect();
 var best, min = 1e9;
-for (var _i = 0, _b = root.querySelectorAll('button:not(:disabled),a[href],input'); _i < _b.length; _i++) {
-var x = _b[_i];
+for (var _i = 0, _c = root.querySelectorAll('button:not(:disabled),a[href],input'); _i < _c.length; _i++) {
+var x = _c[_i];
 if (x === here || !x.offsetParent || dir[0] && zone(x) !== zone(here))
 continue;
 var b = x.getBoundingClientRect(), gap = dir[0] ? (dir[0] > 0 ? b.left - a.right : a.left - b.right) : (dir[1] > 0 ? b.top - a.bottom : a.top - b.bottom);

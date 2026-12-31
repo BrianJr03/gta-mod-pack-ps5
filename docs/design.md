@@ -141,6 +141,14 @@ Profiles are home. Pick a setup, then play.
 
 "Customize mods" opens the full list with switches and order. A strip at the bottom shows the last run. On the laptop, the tiles sit in a grid at left and the selected profile's editable list at right, with the Updates card below the tiles.
 
+**As built (#12):**
+
+- Settings has **Look** at the top of the right panel, with **Home layout**: two buttons, "Start first" and "Launcher", the current one pressed. The theme picker goes under it. The choice is saved on the PS5, so the other screen changes within a second.
+- Home: the profiles as big tiles (name and number of mods), the one whose mods are on now pressed, then a dashed "+ New profile" tile (it names the mods that are on now; gone once 8 are saved), "Customize mods", and a strip with the last run ("Last run: Everything", plus the status while mods run).
+- Start in the bar reads "Start <profile>" (the number of mods when no profile matches) and has the focus on open. Left or Right from Start goes to the tile beside the current one; Cross on it picks it and puts the focus back on Start. So another profile is 2 presses, plus Cross on Start.
+- "Customize mods" shows the Start first list, profiles and details, with "Back to profiles" beside "Change order". L1 closes a dialog, then ends Change order, then Customize, and only then leaves. Escape does the same. Another tab also ends Customize.
+- Laptop: the tiles and an Updates card ("Open Updates") at left, the list with its switches, Change order and Add a mod at right.
+
 *Pros:* simplest for casual players, and it makes profiles a real feature. *Cons:* changing one mod is a level deeper, and it's the bigger rebuild.
 
 ### What both keep

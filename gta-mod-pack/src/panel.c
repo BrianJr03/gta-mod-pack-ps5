@@ -28,6 +28,11 @@ enum { IDLE, STARTING, RUNNING, STOPPING, LEFTOVER, PHASES };
 static const char *const PHASE[PHASES] = {"idle", "starting", "running", "stopping", "left"};
 static const char *const ID[MODS + 1] = {"replay", "sliders", "shortcuts", "vimod", "malice", "leonida", "tuner", "debug", "game"};
 static const char *const STATE[] = {"off", "next", "starting", "runs", "failed", "stays"};
+/* The look, the same on the TV and on a computer.  The first of each is the one a new or older settings file gets. */
+static const char *const LAYOUT[] = {"start", "launcher"};
+static const char *const THEME[] = {"teal"};
+#define LAYOUTS ((int)(sizeof(LAYOUT) / sizeof(*LAYOUT)))
+#define THEMES ((int)(sizeof(THEME) / sizeof(*THEME)))
 enum { X0 = M_GAME + 1, ALL = X0 + ADDED, LISTED = 192 }; /* the added ones are X0, X0 + 1, ... */
 typedef struct { int on[ALL], order[ALL]; } Choice; /* order: ends with -1 */
 typedef struct { char name[NAME_LEN]; Choice c; } Profile;
@@ -36,7 +41,7 @@ typedef struct { char slot[128], file[128], name[64]; int port; } Added; /* no s
 static struct {
 	Added added[ADDED];                    /* the settings */
 	Choice now, ran;
-	int by_itself, profiles;
+	int by_itself, profiles, layout, theme;
 	Profile profile[NAMES];
 	int phase, state[ALL], listed[ALL];
 	char says[512];
@@ -159,6 +164,14 @@ static void tidy(Choice *c)
 
 /* ---- settings */
 
+/* Which of names the word is, or -1.  An unknown one is never taken, so a bad value can't break the page. */
+static int which(const char *const *names, int n, const char *word, size_t len)
+{
+	for (int i = 0; i < n; ++i)
+		if (strlen(names[i]) == len && !strncmp(word, names[i], len)) return i;
+	return -1;
+}
+
 static void load(void)
 {
 	char line[512];
@@ -183,6 +196,11 @@ static void load(void)
 		} else if (!strncmp(line, "on=", 3)) read_ids(line + 3, g.now.on);
 		else if (!strncmp(line, "order=", 6)) read_order(line + 6, g.now.order);
 		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
+		else if (!strncmp(line, "layout=", 7)) g.layout = which(LAYOUT, LAYOUTS, line + 7, strlen(line + 7)) == 1;
+		else if (!strncmp(line, "theme=", 6)) {
+			int t = which(THEME, THEMES, line + 6, strlen(line + 6));
+			g.theme = t > 0 ? t : 0;
+		}
 		else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
 			*bar = 0;
 			snprintf(g.profile[g.profiles].name, NAME_LEN, "%s", line + 8);
@@ -205,6 +223,7 @@ static int save(void)
 		if (g.added[i].slot[0] && g.added[i].port) fprintf(f, "mod_port=%d|%d\n", i, g.added[i].port);
 	fprintf(f, "on=%s\n", write_ids(g.now.on, ids, sizeof(ids)));
 	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
+	fprintf(f, "layout=%s\ntheme=%s\n", LAYOUT[g.layout], THEME[g.theme]); /* 3.25.1 and older skip these lines */
 	for (int i = 0; i < g.profiles; ++i) {
 		fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].c.on, ids, sizeof(ids)));
 		fprintf(f, "profile_order=%s\n", write_order(g.profile[i].c.order, ids, sizeof(ids)));
@@ -530,6 +549,7 @@ static size_t state(char *into, size_t cap)
 	log[n] = 0;
 	pthread_mutex_lock(&g_lock);
 	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s", PHASE[g.phase], g.by_itself ? "true" : "false");
+	put(&o, ",\"layout\":\"%s\",\"theme\":\"%s\"", LAYOUT[g.layout], THEME[g.theme]);
 	put_choice(&o, "", &g.now);
 	put_choice(&o, "ran_", &g.ran);
 	put(&o, ",\"added\":[");
@@ -766,6 +786,12 @@ static int serve(int s, int from_here)
 		LOCKED(before = g.by_itself; g.by_itself = now; bad = save());
 		if (now && !before && !bad) by_itself_is_on();
 		said(s, bad ? "The settings could not be saved." : NULL);
+	} else if (!strcmp(path, "/look")) { /* "launcher teal": the home layout and the theme */
+		const char *space = strchr(body, ' ');
+		int layout = space ? which(LAYOUT, LAYOUTS, body, (size_t)(space - body)) : -1;
+		int theme = space ? which(THEME, THEMES, space + 1, strlen(space + 1)) : -1;
+		if (layout >= 0 && theme >= 0) LOCKED(g.layout = layout; g.theme = theme; bad = save());
+		said(s, layout < 0 || theme < 0 ? "That look is not known." : bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/profile")) said(s, add_profile(body));
 	else if (!strcmp(path, "/drop")) said(s, drop_profile(body));
 	else if (!strcmp(path, "/add")) said(s, add_mod(body));
