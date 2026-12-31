@@ -77,9 +77,9 @@ A tiny ES3-safe script in `page.in.html:85-90` runs before the main one. It hook
 - `.pad :focus` draws the focus ring (`page.in.html:17`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer.
 - Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:303`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:304-308`).
 
-### Spatial navigation (`move`, `page.js:331-351`)
+### Spatial navigation (`move`, `page.js:335-355`)
 
-- With nothing focused, it goes to `d-no` when a dialog is open, `m-<selected>` on Mods, otherwise `go` (`:333`). Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`.
+- With nothing focused, it goes to `d-no` when a dialog is open, `m-<selected>` on Mods, otherwise `go` (`:337`); if that id isn't on screen, nothing happens instead of throwing. Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`.
 - Otherwise it scores every `button:not(:disabled), a[href], input` inside `#dialog` (when one is open) or the document: gap, plus side offset ×3, plus alignment ×0.05.
 - Elements without an `offsetParent` are skipped (`:345`). That covers `display:none`, but **not** `visibility:hidden` or `opacity:0`: those still take focus while invisible. A control that is itself `position:fixed` has no `offsetParent` either, so the D-pad can never reach it.
 - In an input, Left and Right stay in the field and Up and Down leave it. Enter blurs `#port` or saves the profile name (`:326-328`).
@@ -89,7 +89,7 @@ A tiny ES3-safe script in `page.in.html:85-90` runs before the main one. It hook
 `draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:130`, `:140`). It skips the redraw while `#port` has focus. **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
 
 - Per item: `t-<tab>`, `m-<mod>`, `up-<mod>`, `down-<mod>`, `w-<mod>`, `s-<mod>`, `p-<n>`, `o-<n>`.
-- Single: `go auto save del add usual reset check update switch back pages seen remove src web port pname file d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`.
+- Single: `go auto save del add usual reset check update switch back pages seen remove src web port pname file retry d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`.
 
 Every control dispatches through `data-a` / `data-v` (`act()`). Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:145`). `close()` returns focus to `from` (`:230`), and `follow()` moves to the other arrow when one becomes disabled (`:241`).
 
@@ -149,7 +149,7 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 ### Focus safety
 
 - A dialog keeps focus inside it and returns it where it came from on close.
-- The D-pad must never be left with nothing focused. `page.js:333` recovers focus from `body`. The stopped screen (`:134`) empties the tabs and the bar, so that fallback calls `focus()` on null and throws. It needs its own focus target (see [Open items](#9-open-items)).
+- The D-pad must never be left with nothing focused. `page.js:337` recovers focus from `body`. The stopped screen (`:134`) has its own target, Try again (`retry`), which `draw()` focuses. While stopped, the arrows only bring the focus back to it, and Cross on it asks the pack again (`A.retry`).
 
 ### Size and accessibility
 
@@ -170,6 +170,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
 | `test_added.cjs` | Adding a mod, moving rows, the warning for the pack's own parts, the Updates page with canned GitHub answers (old and new repo prefixes). |
 | `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings. |
+| `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
 
@@ -202,6 +203,7 @@ bash tests/test_panel.sh /tmp/fake_ps5
 bash tests/page.sh /tmp/fake_ps5
 node tests/test_added.cjs /tmp/fake_ps5
 node tests/test_pages.cjs /tmp/fake_ps5
+node tests/test_stopped.cjs /tmp/fake_ps5
 bash tests/test_update.sh && node tests/test_switch.cjs
 ```
 
@@ -242,6 +244,6 @@ The owner picked these after comparing three flow concepts (see [design.md](desi
 
 - `test_lost.cjs` needs a host build of GTA Reset (`<reset>`), and the repo has no recipe for it yet.
 - The four C unit tests have no recorded commands.
-- **Bug:** the stopped screen gives the D-pad nothing to focus, and the fallback at `page.js:333` throws there. Add a focusable button (for example "Try again") with a stable id.
+- The "Changing to version" screen (`going`, up to 45 s) also has nothing to focus. It recovers by itself, but it's the same kind of D-pad dead end.
 - `prefers-reduced-motion` isn't honored anywhere yet.
 - The unproven CSS list is a caution list, not a tested one. Move items to the proven column once they pass on the TV.

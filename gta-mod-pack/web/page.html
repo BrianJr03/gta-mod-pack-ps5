@@ -269,7 +269,9 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
         }
         if (lost || !S) {
             $('tabs').innerHTML = $('bar').innerHTML = '';
-            $('main').innerHTML = lost ? "<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style=\"color:var(--soft)\">What went wrong: ".concat(esc(why), "</p>") : '<p>Loading</p>';
+            $('main').innerHTML = lost ? "<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style=\"color:var(--soft)\">What went wrong: ".concat(esc(why), "</p><div class=\"row\"><button class=\"btn main big\" id=\"retry\" data-a=\"retry\">Try again</button></div>") : '<p>Loading</p>';
+            if (lost)
+                $('retry').focus({ preventScroll: true });
             return;
         }
         $('tabs').innerHTML = TABS.map(function (_a) {
@@ -572,6 +574,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
         switch: function () { change(); },
         pages: function () { autoOpen = !autoOpen; stored('pages', autoOpen ? '1' : '0'); draw('pages'); },
         seen: function () { blocked = []; draw('t-' + tab); },
+        retry: function () { read(function () { if (lost)
+            draw('retry'); }); },
         auto: function () { S.by_itself = !S.by_itself; draw('auto'); send('/by-itself', S.by_itself ? '1' : '0'); }
     };
     /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
@@ -655,7 +659,19 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     document.addEventListener('focusin', show);
     document.addEventListener('mouseover', show);
     addEventListener('keydown', function (e) {
-        if (e.ctrlKey || e.altKey || e.metaKey || !S || lost)
+        var _a;
+        if (e.ctrlKey || e.altKey || e.metaKey)
+            return;
+        if (lost) {
+            if (/^Arrow/.test(e.key)) {
+                e.preventDefault();
+                keyAt = Date.now();
+                setPad(true);
+                (_a = $('retry')) === null || _a === void 0 ? void 0 : _a.focus();
+            }
+            return;
+        }
+        if (!S)
             return;
         var typing = e.target.tagName === 'INPUT', k = e.key;
         if (k === 'Escape') {
@@ -682,9 +698,10 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
         move(dir);
     });
     function move(dir) {
+        var _a;
         var root = dlg ? $('dialog') : document, here = document.activeElement;
         if (!here || here === document.body || !root.contains(here))
-            return $(dlg ? 'd-no' : tab === 'mods' ? 'm-' + sel : 'go').focus();
+            return (_a = $(dlg ? 'd-no' : tab === 'mods' ? 'm-' + sel : 'go')) === null || _a === void 0 ? void 0 : _a.focus();
         if (dir[0] < 0 && here.closest('#detail'))
             return $('m-' + sel).focus();
         var row = here.closest('.line');
@@ -699,8 +716,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
             return first.focus();
         var a = here.getBoundingClientRect();
         var best, min = 1e9;
-        for (var _i = 0, _a = root.querySelectorAll('button:not(:disabled),a[href],input'); _i < _a.length; _i++) {
-            var x = _a[_i];
+        for (var _i = 0, _b = root.querySelectorAll('button:not(:disabled),a[href],input'); _i < _b.length; _i++) {
+            var x = _b[_i];
             if (x === here || !x.offsetParent)
                 continue;
             var b = x.getBoundingClientRect(), gap = dir[0] ? (dir[0] > 0 ? b.left - a.right : a.left - b.right) : (dir[1] > 0 ? b.top - a.bottom : a.top - b.bottom);

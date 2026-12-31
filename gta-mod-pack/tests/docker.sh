@@ -32,6 +32,7 @@ t test_panel bash tests/test_panel.sh /tmp/fake_ps5
 t page bash tests/page.sh /tmp/fake_ps5
 t test_added node tests/test_added.cjs /tmp/fake_ps5
 t test_pages node tests/test_pages.cjs /tmp/fake_ps5
+t test_stopped node tests/test_stopped.cjs /tmp/fake_ps5
 t test_update bash tests/test_update.sh
 t test_switch node tests/test_switch.cjs
 t test_sources node tests/test_sources.cjs
