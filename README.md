@@ -217,6 +217,7 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 
 - With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
+- **40 FPS with QSSR:** in the game's Settings > LEONIDA, switch on **40 FPS** and **120 Hz**, and keep **1080p** (and 720p) off. With 1080p on, VI.QSSR skips itself ("QSSR skipped. Check Leonida resolution and Pro settings."). Close and reopen GTA VI after the change. Tested: QSSR active at 1080p to 1440p, and Leonida measured 39.4 FPS at 120 Hz. The TV must accept 120 Hz.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
 - [Stop the mods](#play-again-without-restarting-the-ps5) stops VI.QSSR too when you added it on the page, and Start starts it again. That works in the same PS5 session (tested three times in a row). Only one copy can run at a time: if you started it by hand, don't add it on the page as well.
 
