@@ -76,7 +76,7 @@ A tiny ES3-safe script in `page.in.html:103-110` runs before the main one. It ho
 ### D-pad mode and Cross
 
 - An arrow key calls `setPad(true)`, which adds `body.pad` (`page.js:315`, `:349`). The TV starts in D-pad mode (`:316`), so Cross on open presses the focused Start, not whatever lies under the pointer. On the laptop, `body.calm` hides the ring on Start until the first key, since script focus would draw it for a mouse. A mouse move of 12 px or more turns it off, except within 500 ms of a key (`:317-320`).
-- `.pad :focus` draws the focus ring (`page.in.html:22`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer.
+- `.pad :focus` draws the focus ring (`page.in.html:24`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer. The ring is a `box-shadow`, so a control's own outline must be a `border`: a rule like `#add{box-shadow:…}` outranks `.pad :focus` and hides the ring (#17, checked in `test_page.cjs`).
 - Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:321`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:322-326`).
 
 ### Spatial navigation (`move`, `page.js:352-372`)
@@ -174,7 +174,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_panel.sh` | The HTTP API with curl: header and Host checks (403), profiles, order, added mods, ports, start and stop, game open or closed, broken requests. |
 | `test_update.sh` | The real `main.c` with `host.c` and `loader.py` (port 9021): install, switch, go back, a broken version, the handover. Builds `/tmp/e2e/{a,b,broken,c}`. |
 | `test_switch.cjs` | The same updates in the browser. Run it after `test_update.sh`. |
-| `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: Start focused on open and Up into the list, the two groups, Change order (arrows only after it, its warning once, L1 and Escape end it), focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
+| `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: the focus ring on Add a mod (#17), Start focused on open and Up into the list, the two groups, Change order (arrows only after it, its warning once, L1 and Escape end it), focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
 | `test_added.cjs` | Adding a mod, moving rows in Change order, Standard order, Reset on Settings, the Updates page with canned GitHub answers (old and new repo prefixes). |
 | `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings, the tabs in the address on the laptop (opened from a link, back and forward, Escape, reload, title) and the TV ignoring them. |
 | `test_launcher.cjs` | The Launcher: the layout chosen on Settings with the D-pad on the TV and shown on an open laptop page and back, Start <profile> focused on open, Left/Right and Cross on a tile, Customize, L1 (dialog, Change order, Customize, leave), Escape and Back to profiles. `SHOTS=<dir>` saves its screenshots there. |

@@ -103,6 +103,8 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 
 On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`.
 
+The ring is a `box-shadow`, so a control that needs an outline of its own draws it with `border` (Add a mod, the dashed "+ New profile" tile), never with another `box-shadow`: an id rule with a `box-shadow` beats `.pad :focus` and the ring disappears (#17).
+
 ### States to design
 
 Loading, empty (with a next action), error, connection lost and reconnecting, "Missing" (a mod switched on but not in Payload Manager's list, which today contradicts itself as "On" plus "left out"), running, failed, done. Every state also has a focus target for the D-pad.
