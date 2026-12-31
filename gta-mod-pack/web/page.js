@@ -66,7 +66,7 @@ const pageLink=(m,c,k)=>m.web&&S.mods[m.id]==='runs'?`<a class="${c}" id="${k}-$
 function line(id){
  if(id==='game')return'<div class="mark">GTA VI opens, and your save is loaded</div>';
  const m=by(id),arrow=(k,dir,word,d)=>`<button class="arrow" id="${k}-${id}" data-a="${k}" data-v="${id}" aria-label="Start ${m.n} ${word}" ${moved(id,dir)?'':'disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="${d}"/></svg></button>`;
- return`<div class="line" data-m="${id}">${modRow(m)}${pageLink(m,'arrow open','w')}${id==='debug'?'':arrow('up',-1,'earlier','M5 15l7-7 7 7')+arrow('down',1,'later','M5 9l7 7 7-7')}</div>`;
+ return`<div class="line" data-m="${id}">${modRow(m)}${pageLink(m,'arrow open','w')}${id==='debug'?'<span class="pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/></svg>Pinned</span>':arrow('up',-1,'earlier','M5 15l7-7 7 7')+arrow('down',1,'later','M5 9l7 7 7-7')}</div>`;
 }
 function detail(){
  const m=by(sel)||M[0];
@@ -89,13 +89,13 @@ mods(){
 status(){
  const rows=S.ran_order.filter(x=>S.mods[x]&&S.mods[x]!=='off');
  const T={runs:'Running',failed:'Did not load',starting:'Starting',next:'Next',stays:'Off, but still running until the PS5 restarts'};
- return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k==='next'?'wait':k==='failed'?'bad':''}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span>${m?pageLink(m,'go','s'):''}</div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}
- <div class="row" style="margin-top:.6rem"><button class="btn" id="reset" data-a="ask" data-v="reset" ${S.phase==='stopping'?'disabled':''}>Reset</button></div>
+ return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span>${m?pageLink(m,'go','s'):''}</div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}
+ <div class="row"><button class="btn" id="reset" data-a="ask" data-v="reset" ${S.phase==='stopping'?'disabled':''}>Reset</button></div>
  <p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p></div>
  <aside style="position:static"><h3 style="margin:0">Log</h3><pre>${esc(S.log)}</pre></aside></div>`;
 },
 settings(){
- return`<div class="two"><div style="display:grid;gap:1rem"><h2>Pages of the mods</h2>
+ return`<div class="two"><div class="stack"><h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':`<button class="mod" id="pages" role="switch" aria-checked="${autoOpen}" data-a="pages"><span><b>Open them by themselves on this computer</b></span><span class="w">${autoOpen?'On':'Off'}</span><span class="sw"></span></button>
  <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}</div>
@@ -106,7 +106,7 @@ updates(){
  const head=n?`Installing ${n.version==='from your file'?'your file':'version '+esc(n.version)}`:wait?`Version ${esc(S.use)} is next`:up?`Version ${esc(up.version)} is ready`:found?'You have the newest version':checking?'Looking for a new version':'Updates';
  const text=wait?`You are on ${S.version} now. ${S.use===S.starter?'Start GTA 6 Mod Manager again in Payload Manager to change to it.':idle?'':'Stop the mods first, then change to it here. It is also used the next time you start GTA 6 Mod Manager.'}`
   :`You have GTA 6 Mod Manager ${S.version}. ${up?'The update replaces the whole pack. Your switches and profiles stay.':found===null?'The list of versions on GitHub could not be read. Check the internet connection of '+(onTv?'the PS5, or open this page on your computer.':'this computer.'):''}`;
- return`<div class="two"><div style="display:grid;gap:1rem"><h2>${head}</h2><p>${text}</p>
+ return`<div class="two"><div class="stack"><h2>${head}</h2><p>${text}</p>
  ${n?`<div class="prog" role="progressbar" aria-label="Installing"><i id="prog" style="width:${n.at}%"></i></div><p id="doing" role="status">${n.doing}</p>`:
  `<div class="row">${wait&&idle&&S.use!==S.starter?`<button class="btn main big" id="switch" data-a="switch">Change to ${esc(S.use)} now</button>`:''}${up?`<button class="btn main big" id="update" data-a="ask" data-v="update">Update to ${esc(up.version)}</button>`:`<button class="btn" id="check" data-a="check" ${checking?'disabled':''}>Check again</button>`}${wait?`<button class="btn" id="back" data-a="back">Stay on ${S.version}</button>`:B?`<button class="btn" id="back" data-a="ask" data-v="back">${older?'Go back to':'Change to'} ${esc(B)}</button>`:''}</div>
  ${onTv?'':'<label class="file">Or install a file from this computer <input type="file" id="file" accept=".elf"></label>'}`}
@@ -128,7 +128,7 @@ function free(){let i=1;while(S.profiles.some(p=>p.n==='My profile '+i))++i;retu
 function draw(focus){
  if(!focus&&document.activeElement?.id==='port')return; /* somebody types */
  const keep=focus||document.activeElement?.id,y=scrollY;
- $('state').textContent=going?'Changing the version':lost?'Stopped':S?`${S.version} · ${status()}`:'';
+ $('state').dataset.p=lost?'bad':going||S&&S.phase!=='idle'&&S.phase!=='running'?'warn':S&&S.phase==='running'?'ok':'';$('state').textContent=going?'Changing the version':lost?'Stopped':S?`${S.version} · ${status()}`:'';
  if(going){$('tabs').innerHTML=$('bar').innerHTML='';$('main').innerHTML=`<h2>Changing to version ${esc(going)}</h2><p>This page comes back by itself, in about half a minute at most.</p>`;return}
  if(lost||!S){$('tabs').innerHTML=$('bar').innerHTML='';
   $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p>`:'<p>Loading</p>';return}
