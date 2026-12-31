@@ -31,11 +31,13 @@ typedef struct { int mod, index; char slot[128], file[128], name[64]; } Extra;
  * M_MALICE has to come after M_GAME.  `extra`: the added ones that are on. */
 int run_order(const int *on, const int *order, const Extra *extra, int extras);
 
-typedef struct { char slot[128], file[128], name[64], author[64], version[32]; } Listed;
+/* `path`: where Payload Manager keeps the file, "" when it did not say or it was too long. */
+typedef struct { char slot[128], file[128], name[64], author[64], version[32], path[384]; } Listed;
 int read_payloads(const char *json, Listed *out, int cap); /* all of Payload Manager's list */
 /* The place in the list of an added one: the same slot, or else the newest file of that name.  -1: not there. */
 int find_listed(const Listed *all, int n, const char *slot, const char *file);
 int is_ours(const char *file); /* the pack itself, or one that it starts anyway */
+int file_gone(const char *path); /* 1 only when nothing is at that path any more; 0 when it is there, or not known */
 
 /* for the test */
 int pick_payload(const char *json, const char *word, char *slot, size_t slot_cap, char *name, size_t name_cap);
