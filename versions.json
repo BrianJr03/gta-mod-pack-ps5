@@ -1,6 +1,18 @@
 {
  "versions": [
   {
+   "version": "3.25.1",
+   "size": 10851728,
+   "sha256": "03a19643ddd808b952ee5c73017a22fdb89c2bb99f3367df78fa2c2ff130dc8c",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/6197daf57bd2bb9325f862e3367486fafde2f1fd/GTA6%20MM.elf",
+   "notes": [
+    "Works beside VI.QSSR: Malice Menu now loads while QSSR is active (switch ViceTuner off)",
+    "A new look, with a tab icon",
+    "A Try again button when the manager has stopped",
+    "GTA Reset 3: its messages say GTA 6 Mod Manager"
+   ]
+  },
+  {
    "version": "3.25",
    "size": 10835344,
    "sha256": "ef0ed82f6b2dc523ed3c25e67473db35c578dbada2c5b9ee5be7da20cad4fbd8",
