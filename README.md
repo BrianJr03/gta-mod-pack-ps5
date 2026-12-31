@@ -54,6 +54,8 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
+**Tested: 3.25 ran on a PS5 on 2026-12-30** (PPSA38500, firmware 14.42), with the page on the TV: the page opened by itself, starting and stopping the mods with GTA VI closed, and the mods in the game. Installing it from the Payload Manager source worked too.
+
 **Tested: pack 3.24 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV and on a computer: starting the mods, an added mod, moving mods and back to the standard order, opening the mods' pages, Reset, and an update and back. Not tested yet: downloading an update from GitHub, and playing with the pack's mods in another order. [GTA Reset 2](#play-again-without-restarting-the-ps5) ran there with pack 3.20.
 
 These VIModLoader mods work with the pack on a PS5. The first four were also tested all at the same time:
