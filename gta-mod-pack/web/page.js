@@ -11,7 +11,7 @@ const M=[
 {id:'tuner',n:'ViceTuner',by:'HSgod',d:'Unlocks the frame rate, frame generation and VRR.',o:'Its web page',web:'6160',t:'HSgod/ViceTuner'},
 {id:'debug',n:'ps5debug-NG',by:'OSR and Pharaoh2k',d:'Does nothing in the game. It is only there for Malice Menu, so it follows that switch.',o:'Nothing to open'}];
 const TABS=[['mods','Mods'],['status','Status'],['updates','Updates'],['settings','Settings']];
-const LAYOUTS=[['start','Start first'],['launcher','Launcher']];
+const LAYOUTS=[['start','Start first'],['launcher','Launcher']],THEMES=[['teal','Night teal'],['neon','Neon'],['blue','Deep blue'],['ember','Ember']];
 /* The list of versions, newest first: {"versions":[{"version":"3.21","date":"2026-12-30","size":1,"sha256":"...","url":"...","notes":["..."]}]} */
 // Released packs only take the repo's old name, so versions.json keeps it; both are fine here.
 const LIST='https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/versions.json',FROM=/^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(manager|pack)-ps5\//;
@@ -118,8 +118,8 @@ settings(){
  <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':sw('pages','pages',autoOpen,'Open them by themselves on this computer')+`
- <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}</div>
- <aside><h2>Look</h2><h3>Home layout</h3><div class="row" role="group" aria-label="Home layout">${LAYOUTS.map(([k,n])=>btn('l-'+k,'look',k,n,` aria-pressed="${S.layout===k}"`)).join('')}</div><p class="soft">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class="row">${btn('reset','ask','reset','Reset',S.phase==='stopping'?' disabled':'')}</div><h2>VIModLoader</h2><p>Its page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></aside></div>`;
+ <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}<p>VIModLoader’s page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></div>
+ <aside><h2>Look</h2><h3>Home layout</h3><div class="row" role="group" aria-label="Home layout">${LAYOUTS.map(([k,n])=>btn('l-'+k,'look',k,n,` aria-pressed="${S.layout===k}"`)).join('')}</div><h3>Theme</h3><div class="row" role="group" aria-label="Theme">${THEMES.map(([k,n])=>btn('th-'+k,'theme',k,`<i class="chip theme-${k}"></i>${n}`,` aria-pressed="${S.theme===k}"`,'th')).join('')}</div><p class="soft">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class="row">${btn('reset','ask','reset','Reset',S.phase==='stopping'?' disabled':'')}</div></aside></div>`;
 },
 updates(){
  const up=fresh(),n=load,wait=S.use!==S.version,idle=S.phase==='idle',B=S.before&&S.before!==S.version?S.before:'',older=B&&newer(S.use,B);
@@ -156,7 +156,8 @@ function draw(focus){
   $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p><div class="row"><button class="btn main big" id="retry" data-a="retry">Try again</button></div>`:'<p>Loading</p>';
   if(lost)$('retry').focus({preventScroll:true});return}
  if(S.layout!=='launcher')custom=false;
- document.documentElement.className='theme-'+S.theme;
+ const th='theme-'+S.theme,R=document.documentElement;
+ if(R.className!==th){R.className=th;const c=document.querySelector('meta[name=theme-color]');if(c)c.content=getComputedStyle(R).getPropertyValue('--surface').trim()} /* the laptop's tab bar follows the theme */
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" id="t-${k}" aria-selected="${tab===k}" data-a="tab" data-v="${k}">${n}${k==='updates'&&fresh()?' (1)':''}</button>`).join('');
  $('main').innerHTML=(oops?`<p class="bad-line" role="alert">${esc(oops)}</p>`:S.says?`<p class="say" role="status" style="white-space:pre-line">${esc(S.says)}</p>`:'')+blockedNote()+V[tab]();
  const n=S.on.length,P=profiles(),cur=S.layout==='launcher'?P[nowAt(P)]:null;
@@ -291,6 +292,7 @@ toggle(v){sel=v;if(v==='debug')return draw('m-debug');
 profile(v){const p=profiles()[v];S.on=p.on.slice();S.order=p.order.slice();draw(home()?'go':'p-'+v);send('/on',choice())},
 custom(){custom=!custom;ordering=false;draw('custom')},
 look(v){S.layout=v;custom=false;draw('l-'+v);send('/look',v+' '+S.theme)},
+theme(v){S.theme=v;draw('th-'+v);send('/look',S.layout+' '+v)},
 /* The warning comes once per visit, then Change order only shows the arrows.  L1 and Escape end it, like Done. */
 order(){if(ordering||warned){ordering=!ordering;draw('order')}else A.ask('reorder')},
 reorder(){warned=ordering=true;from='order';close()},

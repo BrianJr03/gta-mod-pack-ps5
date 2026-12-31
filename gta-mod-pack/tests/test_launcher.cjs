@@ -13,6 +13,12 @@ assert(await t1.evaluate(()=>document.documentElement.className)==='theme-teal',
 await t1.focus('#t-settings');await cross(t1);await t1.focus('#l-start');assert(await t1.getAttribute('#l-start','aria-pressed')==='true');
 await pad(t1,'R');assert(await f(t1)==='l-launcher',await f(t1));await cross(t1);assert((await S(t1)).layout==='launcher'&&await t1.getAttribute('#l-launcher','aria-pressed')==='true'&&await f(t1)==='l-launcher');
 await t1.screenshot({path:D+'/tv-settings.png'});
+// the theme: D-pad down to the picker, Cross shows it at once and on the other screen too; then back to Night teal
+const bg=p=>p.evaluate(()=>getComputedStyle(document.body).backgroundColor),teal=await bg(t1);
+await pad(t1,'D');assert((await f(t1)).startsWith('th-'),await f(t1));await t1.focus('#th-teal');await pad(t1,'R');assert(await f(t1)==='th-neon',await f(t1));await cross(t1);
+assert((await S(t1)).theme==='neon'&&(await S(t1)).layout==='launcher'&&await t1.evaluate(()=>document.documentElement.className)==='theme-neon'&&await bg(t1)!==teal&&await f(t1)==='th-neon'&&await t1.getAttribute('#th-neon','aria-pressed')==='true','the theme on the TV');
+await w(1500);assert(await pc.evaluate(()=>document.documentElement.className)==='theme-neon'&&await bg(pc)===await bg(t1),'the computer follows the theme');
+await pad(t1,'L');await cross(t1);assert((await S(t1)).theme==='teal'&&await bg(t1)===teal,'back to Night teal');
 await w(1500);assert(await pc.$('#p-0.tile')&&await pc.$('#m-replay')&&await pc.$('#upd')&&!await pc.$('#detail')&&await pc.$('#custom'),'the computer shows the Launcher too');
 assert(await pc.getAttribute('#p-0','aria-pressed')==='true'&&(await pc.textContent('#go'))==='Start Everything');
 await pc.screenshot({path:D+'/pc-home.png'});

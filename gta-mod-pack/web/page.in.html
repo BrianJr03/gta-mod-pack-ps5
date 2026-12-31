@@ -3,12 +3,14 @@
 <title>GTA 6 Mod Manager</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6f61'/%3E%3Cpath d='M8 22V10l5 6 5-6v12M21 10l4 6-4 6' fill='none' stroke='%232a0805' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"><meta name="theme-color" content="#0c252d">
 <style>
 @font-face{font-family:Barlow;font-weight:500;src:url(/a.woff2) format('woff2')}@font-face{font-family:Barlow;font-weight:600;src:url(/b.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(/c.woff2) format('woff2')}
-:root{color-scheme:dark;font-size:clamp(16px,.55vw + 9.5px,30px);
---bg:#071a20;--surface:#0c252d;--raised:#13333c;--high:#1d4652;--line:#28535e;--text:#f5efe4;--soft:#a3c3c4;
---accent:#ff6f61;--accent-ink:#2a0805;--ok:#4fd18b;--warn:#ffc24d;--bad:#ff8f8f;--bad-bg:#3b1d22;--focus:var(--accent);--gap:var(--bg);--focus-on:var(--text);
---paper:#f5efe4;--paper-ink:#071a20;--paper-raised:#e1dacd;--veil:rgba(3,12,15,.86);
+:root,.theme-teal{--bg:#071a20;--surface:#0c252d;--raised:#13333c;--high:#1d4652;--line:#28535e;--text:#f5efe4;--soft:#a3c3c4;
+--accent:#ff6f61;--accent-ink:#2a0805;--ok:#4fd18b;--warn:#ffc24d;--bad:#ff8f8f;--bad-bg:#3b1d22;--paper:#f5efe4;--paper-ink:#071a20;--paper-raised:#e1dacd;--veil:rgba(3,12,15,.86)}
+:root{color-scheme:dark;font-size:clamp(16px,.55vw + 9.5px,30px);--focus:var(--accent);--gap:var(--bg);--focus-on:var(--text);
 --sp-1:.25rem;--sp-2:.5rem;--sp-3:.75rem;--sp-4:1rem;--sp-5:1.5rem;--sp-6:2rem;--r-sm:.35rem;--r-md:.55rem;--r-lg:.8rem;--r-pill:99rem;
 --fs-title:1.9rem;--fs-lg:1.45rem;--fs-md:1rem;--fs-sm:.8rem;--tap:2.75rem;--seg:6rem;--ring:.19rem;--ring2:.38rem;--row-ring:inset .35rem 0 0 var(--focus),0 0 0 var(--ring) var(--focus);--t-fast:120ms;--t-med:200ms;--edge:max(3vw,16px)}
+.theme-neon{--bg:#120a1d;--surface:#1b102b;--raised:#28183d;--high:#3a2356;--line:#4b3168;--text:#f8eefb;--soft:#c7b3dc;--accent:#ff5cab;--accent-ink:#2e0419;--bad-bg:#3e1630;--paper:#f8eefb;--paper-ink:#120a1d;--paper-raised:#e6d8ee;--veil:rgba(10,4,16,.86)}
+.theme-blue{--bg:#070f1f;--surface:#0c172d;--raised:#14223c;--high:#1f3354;--line:#2b4266;--text:#eef3fb;--soft:#a9bbd6;--accent:#4fc3ff;--accent-ink:#021a2b;--bad-bg:#361a26;--paper:#eef3fb;--paper-ink:#070f1f;--paper-raised:#d9e2ef;--veil:rgba(3,7,15,.86)}
+.theme-ember{--bg:#16110d;--surface:#201914;--raised:#2d241c;--high:#40332a;--line:#524337;--text:#f7efe5;--soft:#c6b7a5;--accent:#ff9a3c;--accent-ink:#2b1500;--warn:#ffe066;--bad-bg:#3c1d18;--paper:#f7efe5;--paper-ink:#16110d;--paper-raised:#e6dbcd;--veil:rgba(12,8,5,.86)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-padding-bottom:7rem}body{margin:0;background:var(--bg);color:var(--text);font:500 var(--fs-md)/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
@@ -88,6 +90,7 @@ pre{margin:0;font:var(--fs-sm)/1.6 ui-monospace,Consolas,monospace;white-space:p
 .say .btn{margin-left:auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:var(--sp-3)}.tile{flex-direction:column;align-items:flex-start;justify-content:center;min-height:6rem;padding:var(--sp-3) var(--sp-5);border-radius:var(--r-lg);font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif}.tile small{font:500 var(--fs-sm) Barlow,sans-serif}
 .new{background:none;border:.12rem dashed var(--line)}.card{position:static}.strip{border-top:1px solid var(--line);padding-top:var(--sp-3)}
+.th{padding:var(--sp-1) var(--sp-3)}.chip{width:1.3rem;height:1.3rem;flex:none;border-radius:50%;background:var(--accent);border:.3rem solid var(--bg);box-shadow:0 0 0 1px var(--line);margin-right:var(--sp-2)}
 .soft,.file{color:var(--soft)}.file input{font:inherit;color:var(--text);max-width:100%}ul{margin:0;padding-left:1.2rem;display:grid;gap:var(--sp-1)}
 .pad,.pad *{cursor:none!important}
 .bad-line{background:var(--bad-bg);border-left:.3rem solid var(--bad);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4);font-weight:600}

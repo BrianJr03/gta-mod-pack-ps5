@@ -30,7 +30,7 @@ static const char *const ID[MODS + 1] = {"replay", "sliders", "shortcuts", "vimo
 static const char *const STATE[] = {"off", "next", "starting", "runs", "failed", "stays"};
 /* The look, the same on the TV and on a computer.  The first of each is the one a new or older settings file gets. */
 static const char *const LAYOUT[] = {"start", "launcher"};
-static const char *const THEME[] = {"teal"};
+static const char *const THEME[] = {"teal", "neon", "blue", "ember"};
 #define LAYOUTS ((int)(sizeof(LAYOUT) / sizeof(*LAYOUT)))
 #define THEMES ((int)(sizeof(THEME) / sizeof(*THEME)))
 enum { X0 = M_GAME + 1, ALL = X0 + ADDED, LISTED = 192 }; /* the added ones are X0, X0 + 1, ... */
