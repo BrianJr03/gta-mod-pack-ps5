@@ -44,16 +44,18 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 `panel.c` serves everything (`panel.c:733-786`). Every response carries `Connection: close`, `nosniff` and `X-Frame-Options: DENY`. Fonts are cached for a day and everything else is `no-store` (`panel.c:610-612`).
 
 - **`GET /`** the page, **`/a.woff2 /b.woff2 /c.woff2`** the fonts.
-- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `port`), `profiles[]`, `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
+- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `port`), `profiles[]`, `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
 - **`GET /list`**: payloads in Payload Manager that can be added (`panel.c:565`).
-- **POST** `/note /on /by-itself /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user.
+- **POST** `/note /on /by-itself /look /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user. `/look` takes `<layout> <theme>` (one space, no newline, for example `launcher teal`) and refuses any name not in `LAYOUT` or `THEME` in `panel.c` with "That look is not known.", so a bad value can never reach the page.
 - **Guards:** `host_ok` accepts only `localhost` or a numeric IP as the Host (`panel.c:633`), which blocks DNS rebinding. Every POST needs the `X-GTA-Mod-Pack` header (`panel.c:747`), which another site's page can't send without a preflight. A laptop that opens the page as `ps5.local` gets a 403, so docs must say "the PS5's IP address".
 
 ### State and storage
 
 - The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:375`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:191`).
-- Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles), `start.log`, `version.txt`, `handover.txt`, `versions/`.
-- Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, and later the home layout and theme) is saved on the PS5, so the TV and the laptop always match.
+- Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles, and `layout=` and `theme=` after `by_itself=`), `start.log`, `version.txt`, `handover.txt`, `versions/`.
+- Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, the home layout and the theme) is saved on the PS5, so the TV and the laptop always match.
+
+- **Older versions and the new lines.** `load()` skips any line it doesn't know, so 3.25.1 and older read a file with `layout=` and `theme=` without trouble. They write the file without those lines, though, so going back to one of them and changing a setting returns the look to Start first. An unknown `layout=` or `theme=` value (a newer version's theme) also falls back to the first entry of its list.
 
 ### Updates
 
@@ -89,14 +91,17 @@ A tiny ES3-safe script in `page.in.html:103-110` runs before the main one. It ho
 `draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:135`, `:150`). On its first run it focuses Start (`go`), so the TV needs 0 presses to start (in D-pad mode, so Cross presses it). It skips the redraw while `#port` has focus. It also sets `document.title` to the open tab ("Status · GTA 6 Mod Manager", "Stopped · …" on the stopped screen). **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
 
 - Per item: `t-<tab>`, `m-<mod>`, `up-<mod>`, `down-<mod>`, `w-<mod>`, `s-<mod>`, `p-<n>`, `o-<n>`.
-- Single: `go auto save del add order usual reset check update switch back pages seen remove src web port pname file retry d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
+- Per item: `l-<layout>` (the Home layout buttons on Settings, `aria-pressed`).
+- Single: `go auto save del add order usual reset check update switch back pages seen remove src web port pname file retry custom upd d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
 - `up-<mod>`, `down-<mod>` and the "Pinned" mark exist only in Change order (`ordering`). Outside it they aren't rendered at all, so the D-pad can't land on them.
+- **Launcher** (`S.layout==='launcher'`): `home()` is true while Customize (`custom`) is closed. Home shows the profiles as `.tile` buttons (the same `p-<n>` ids and `profile` action, `aria-pressed` on the one whose mods are on now, `nowAt()`), `save` as the "+ New profile" tile (while fewer than 8 are saved), `custom` ("Customize mods") and the `.strip` with the last run (`S.ran`). On the laptop, home also has the Updates card (`upd`) and `groups()` at right. `custom` shows the Start first arrangement with `custom` reading "Back to profiles" beside Change order. Start (`go`) reads "Start <profile>" when the mods that are on match a profile. Left or Right from Start on home goes to the tile beside the current one, and Cross on a tile picks it and returns the focus to Start. Changing tab ends Customize, and so does a switch to Start first from the other screen.
+- **Theme:** `draw()` sets `<html class="theme-<S.theme>">` from every `/state`. Only `teal` exists, with no CSS of its own yet.
 
 Every control dispatches through `data-a` / `data-v` (`act()`). Rows and buttons come from shared builders, `sw()` (a switch row: the mods, Start by itself, auto open), `btn()`, `modRow()`, `line()`, `groups()` and `profileRow()`, so a second home layout can arrange the same controls. Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:156`). `close()` returns focus to `from` (`:244`), and `follow()` moves to the other arrow when one becomes disabled (`:254`).
 
 ### Back, reload and hover
 
-- One history entry stands while something is open for L1: a dialog, Change order, or (on the TV) a tab other than Mods. `settle()` (`page.js:242`, run by every `draw()`) pushes it with `guard()` and, when that thing ends another way (Done, Escape, Cancel, a tab), takes it back with `history.back()` and a `skip` flag, so L1 never does nothing. L1 is the browser's Back: `popstate` (`:309`) closes a dialog first, then ends Change order, then returns to Mods, and only then leaves the page. Escape does the same (`:345`). A reload on that entry finds it again (`history.state===1`).
+- One history entry stands while something is open for L1: a dialog, Change order, Customize (Launcher), or (on the TV) a tab other than Mods. `settle()` (`page.js:242`, run by every `draw()`) pushes it with `guard()` and, when that thing ends another way (Done, Escape, Cancel, a tab), takes it back with `history.back()` and a `skip` flag, so L1 never does nothing. L1 is the browser's Back: `popstate` (`:309`) closes a dialog first, then ends Change order, then Customize, then returns to Mods, and only then leaves the page. Escape does the same (`:345`). A reload on that entry finds it again (`history.state===1`).
 - **Tabs in the address, laptop only.** `go()` sets `location.hash` (replacing the entry when one stands for Change order) (`#mods`, `#status`, `#updates`, `#settings`), so each tab is a link, a reload keeps it, and back and forward move between tabs (`popstate` reads `fromHash()`, `:28`). The TV ignores the hash and always opens on the default tab with Start focused, so Triangle never strands it on another tab.
 - Triangle reloads the page, which is safe only because all state lives on the pack.
 - The pointer has to rest on a row for 180 ms before `#detail` changes (`:329-337`). Focus changes it at once.
@@ -155,7 +160,7 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 51 KB (51.0 KB after Start first and its D-pad review; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, leaving room for the Launcher layout and the themes, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 54 KB (54,299 bytes with the Launcher; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, leaving room for the themes, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing
@@ -172,6 +177,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: Start focused on open and Up into the list, the two groups, Change order (arrows only after it, its warning once, L1 and Escape end it), focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
 | `test_added.cjs` | Adding a mod, moving rows in Change order, Standard order, Reset on Settings, the Updates page with canned GitHub answers (old and new repo prefixes). |
 | `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings, the tabs in the address on the laptop (opened from a link, back and forward, Escape, reload, title) and the TV ignoring them. |
+| `test_launcher.cjs` | The Launcher: the layout chosen on Settings with the D-pad on the TV and shown on an open laptop page and back, Start <profile> focused on open, Left/Right and Cross on a tile, Customize, L1 (dialog, Change order, Customize, leave), Escape and Back to profiles. `SHOTS=<dir>` saves its screenshots there. |
 | `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
@@ -206,6 +212,7 @@ bash tests/page.sh /tmp/fake_ps5
 node tests/test_added.cjs /tmp/fake_ps5
 node tests/test_pages.cjs /tmp/fake_ps5
 node tests/test_stopped.cjs /tmp/fake_ps5
+node tests/test_launcher.cjs /tmp/fake_ps5
 bash tests/test_update.sh && node tests/test_switch.cjs
 ```
 
@@ -237,10 +244,10 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 
 The owner picked these after comparing three flow concepts (see [design.md](design.md)):
 
-- **Two home layouts the user chooses between:** *Start first* (built in #8 and the only layout for now: Start has focus on open, the list is split into "Before GTA VI" and "After your save loads", reordering sits behind "Change order") and *Launcher* (still to build: profile tiles are home, with one press on "Start <profile>" and "Customize mods" for the list). Both reuse the same builders (`sw`, `btn`, `modRow`, `line`, `groups`, `profileRow`), ids and actions. Only the arrangement and starting focus differ. The choice between them goes in Settings.
-- **Themes:** the night teal look with coral is the default. Themes swap the CSS custom properties on `:root` only (one class on `<html>`), so no component hardcodes a color.
+- **Two home layouts the user chooses between (built):** *Start first* (#8: Start has focus on open, the list is split into "Before GTA VI" and "After your save loads", reordering sits behind "Change order") and *Launcher* (#12: profile tiles are home, Start reads "Start <profile>", "Customize mods" for the list). Both reuse the same builders (`sw`, `btn`, `modRow`, `line`, `groups`, `profileRow`), ids and actions. The choice is "Home layout" under Look on Settings.
+- **Themes:** the night teal look with coral is the default (`teal`). Themes swap the CSS custom properties on `:root` only (the `theme-<name>` class on `<html>`, already set), so no component hardcodes a color. A new theme is a name added to `THEME` in `panel.c`, a `.theme-<name>` CSS block, and a picker under Look on Settings that sends `/look` with the current layout.
 - **The new look and a tab icon:** an inline SVG data URI replaces `<link rel="icon" href="data:,">`, so the pack needs no new route.
-- **Storage (owner's decision, 2026-12-30):** the layout and theme choice are saved once, on the PS5, so the TV and the laptop always match. Add them to `settings.txt` (next to `by_itself`) and to `/state`, with a POST route (like `/by-itself`) and a `test_panel.sh` case for it. Don't use `localStorage` for them: that stays for auto open only.
+- **Storage (owner's decision, 2026-12-30, built in #12):** the layout and theme are saved once, on the PS5, so the TV and the laptop always match: `layout=` and `theme=` in `settings.txt`, `layout` and `theme` in `/state`, set with `/look`, tested in `test_panel.sh`. Don't use `localStorage` for them: that stays for auto open only.
 
 ## 9. Open items
 
