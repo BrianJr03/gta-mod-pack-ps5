@@ -148,7 +148,7 @@ function draw(focus){
  $('bar').innerHTML=(S.phase==='stopping'?'<button class="btn main big" id="go" disabled>Stopping the mods</button>':S.phase==='idle'?`<button class="btn main big" id="go" data-a="start" ${n?'':'disabled'}>${n?`Start ${n} mod${n>1?'s':''}`:'No mods are on'}</button>`:`<button class="btn main big" id="go" data-a="ask" data-v="stop">Stop the mods</button>`)+
  `<div class="hint"><span><b>D-pad</b> move</span><span><b>Cross</b> choose</span><span><b>L1</b> back</span></div>`;
  if(!dlg)($(keep)||(pad||!drawn?$('go'):null))?.focus({preventScroll:true}); /* Start has the focus when the page opens */
- drawn=1;
+ drawn=1;settle();
  scrollTo(0,y);
 }
 function box(){
@@ -235,9 +235,12 @@ function send(path,body,then){
  oops='';
  ask('POST',path,body||'',(code,t)=>{if(code!==200)oops=t||'That did not work.';last='';read(()=>{if(then)then(!oops)})});
 }
-let guarded=false;
+/* One history entry while something is open for L1 to close: a dialog, Change order, or on the TV a tab other than Mods.
+ * When it closes another way (Done, Escape, a tab), the entry is taken back, so the next L1 still does something. */
+let guarded=history.state===1,skip=false;
 const guard=()=>{if(!guarded){guarded=true;history.pushState(1,'')}};
-function go(k,focus){tab=k;tabChosen=true;oops='';ordering=false;if(onTv){if(k!=='mods')guard()}else if(fromHash()!==k){guarded=false;location.hash=k}draw(focus)}
+const settle=()=>{if(dlg||ordering||onTv&&tab!=='mods')guard();else if(guarded){guarded=false;skip=true;history.back()}};
+function go(k,focus){tab=k;tabChosen=true;oops='';ordering=false;if(!onTv&&fromHash()!==k){if(guarded)location.replace('#'+k);else location.hash=k;guarded=false}draw(focus)}
 function close(){dlg=null;box();draw(from)}
 /* The chosen one goes past its neighbour.  ps5debug-NG always goes with Malice, and Malice can't come before the game. */
 const units=()=>S.order.filter(x=>x!=='debug'),whole=o=>{const all=[];o.forEach(x=>{if(x==='malice')all.push('debug');all.push(x)});return all};
@@ -272,7 +275,7 @@ toggle(v){sel=v;if(v==='debug')return draw('m-debug');
  S.on=mods().map(m=>m.id).filter(x=>x==='debug'?S.on.includes('malice'):S.on.includes(x));draw('m-'+v);send('/on',choice())},
 profile(v){const p=profiles()[v];S.on=p.on.slice();S.order=p.order.slice();draw('p-'+v);send('/on',choice())},
 /* The warning comes once per visit, then Change order only shows the arrows.  L1 and Escape end it, like Done. */
-order(){if(ordering||warned){ordering=!ordering;if(ordering)guard();draw('order')}else A.ask('reorder')},
+order(){if(ordering||warned){ordering=!ordering;draw('order')}else A.ask('reorder')},
 reorder(){warned=ordering=true;from='order';close()},
 usual(){S.order=tidied(S.order);draw('t-mods');send('/on',choice())},
 up(v){sel=v;shift(-1,'up-'+v)},down(v){sel=v;shift(1,'down-'+v)},
@@ -303,13 +306,14 @@ retry(){read(()=>{if(lost)draw('retry')})},
 auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')}
 };
 /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
-addEventListener('popstate',()=>{guarded=false;
- if(dlg){if(onTv&&tab!=='mods'||ordering)guard();close()}else if(ordering){ordering=false;draw('order')}
+addEventListener('popstate',()=>{guarded=false;if(skip)return skip=false;
+ if(dlg)close();else if(ordering){ordering=false;draw('order')}
  else{const k=onTv?'mods':fromHash();if(k!==tab)go(k,'t-'+k)}});
 function act(b){if(b&&!b.disabled){if(b.dataset.a){if(b.id)b.focus();A[b.dataset.a](b.dataset.v)}}}
 /* The D-pad comes as arrow keys, and Cross as a click where the pointer is.  After the D-pad, Cross means the marked one. */
 let pad=false,keyAt=0,px=-1,py=-1,mine=false;
 const setPad=on=>{pad=on;document.body.classList.toggle('pad',on)};
+setPad(onTv);document.body.classList.toggle('calm',!onTv);
 addEventListener('mousemove',e=>{
  if(Date.now()-keyAt<500||px<0){px=e.clientX;py=e.clientY;return}
  if(Math.hypot(e.clientX-px,e.clientY-py)<12)return;
@@ -333,7 +337,7 @@ const show=e=>{
 };
 document.addEventListener('change',e=>{if(e.target.id==='port'){const v=e.target.value.trim();return send('/port',sel+' '+(v||'0'))}const f=e.target.files&&e.target.files[0];if(!f||load)return;load={version:'from your file',at:0,doing:''};oops='';draw('t-updates');install(f,'')});
 document.addEventListener('focusin',show);document.addEventListener('mouseover',show);
-addEventListener('keydown',e=>{
+addEventListener('keydown',e=>{document.body.classList.remove('calm');
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  if(lost){if(/^Arrow/.test(e.key)){e.preventDefault();keyAt=Date.now();setPad(true);$('retry')?.focus()}return}
  if(!S)return;
@@ -344,6 +348,7 @@ addEventListener('keydown',e=>{
  if(!dir||(typing&&dir[0]))return;
  e.preventDefault();keyAt=Date.now();setPad(true);move(dir);
 });
+const zone=e=>e.closest('#tabs,#bar');
 function move(dir){
  const root=dlg?$('dialog'):document,here=document.activeElement;
  if(!here||here===document.body||!root.contains(here))return $(dlg?'d-no':'go')?.focus(); /* from nothing: Start, the home of the focus */
@@ -358,7 +363,7 @@ function move(dir){
  if(dir[1]>0&&!dlg&&here.closest('nav')&&first)return first.focus();
  const a=here.getBoundingClientRect();let best,min=1e9;
  for(const x of root.querySelectorAll('button:not(:disabled),a[href],input')){
-  if(x===here||!x.offsetParent)continue;
+  if(x===here||!x.offsetParent||dir[0]&&zone(x)!==zone(here))continue;
   const b=x.getBoundingClientRect(),gap=dir[0]?(dir[0]>0?b.left-a.right:a.left-b.right):(dir[1]>0?b.top-a.bottom:a.top-b.bottom);
   if(gap<-4)continue;
   const side=dir[0]?Math.max(0,b.top-a.bottom,a.top-b.bottom):Math.max(0,b.left-a.right,a.left-b.right),off=dir[0]?Math.abs(b.top-a.top):Math.abs(b.left-a.left);

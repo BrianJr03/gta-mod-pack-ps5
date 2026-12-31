@@ -51,7 +51,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 
 ### State and storage
 
-- The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:370`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:191`).
+- The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:375`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:191`).
 - Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles), `start.log`, `version.txt`, `handover.txt`, `versions/`.
 - Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, and later the home layout and theme) is saved on the PS5, so the TV and the laptop always match.
 
@@ -73,33 +73,33 @@ A tiny ES3-safe script in `page.in.html:103-110` runs before the main one. It ho
 
 ### D-pad mode and Cross
 
-- An arrow key calls `setPad(true)`, which adds `body.pad` (`page.js:312`, `:345`). A mouse move of 12 px or more turns it off, except within 500 ms of a key (`:313-316`).
+- An arrow key calls `setPad(true)`, which adds `body.pad` (`page.js:315`, `:349`). The TV starts in D-pad mode (`:316`), so Cross on open presses the focused Start, not whatever lies under the pointer. On the laptop, `body.calm` hides the ring on Start until the first key, since script focus would draw it for a mouse. A mouse move of 12 px or more turns it off, except within 500 ms of a key (`:317-320`).
 - `.pad :focus` draws the focus ring (`page.in.html:22`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer.
-- Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:317`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:318-322`).
+- Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:321`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:322-326`).
 
-### Spatial navigation (`move`, `page.js:347-368`)
+### Spatial navigation (`move`, `page.js:352-372`)
 
-- With nothing focused, it goes to `d-no` when a dialog is open, otherwise to Start (`go`, `:349`); if that id isn't on screen, nothing happens instead of throwing. Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`. Up into `nav` from the page lands on the open tab, not the nearest one (`:366`).
+- With nothing focused, it goes to `d-no` when a dialog is open, otherwise to Start (`go`, `:354`); if that id isn't on screen, nothing happens instead of throwing. Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`. Up into `nav` from the page lands on the open tab, not the nearest one (`:371`). Left and Right stay in their part of the page, the tabs, the page or the bar with Start (`zone`, `:366`): Right from Start does nothing, instead of jumping to the details panel's GitHub link or to Reset.
 - Otherwise it scores every `button:not(:disabled), a[href], input` inside `#dialog` (when one is open) or the document: gap, plus side offset ×3, plus alignment ×0.05.
-- Elements without an `offsetParent` are skipped (`:361`). That covers `display:none`, but **not** `visibility:hidden` or `opacity:0`: those still take focus while invisible. A control that is itself `position:fixed` has no `offsetParent` either, so the D-pad can never reach it.
-- In an input, Left and Right stay in the field and Up and Down leave it. Enter blurs `#port` or saves the profile name (`:342-344`).
+- Elements without an `offsetParent` are skipped (`:366`). That covers `display:none`, but **not** `visibility:hidden` or `opacity:0`: those still take focus while invisible. A control that is itself `position:fixed` has no `offsetParent` either, so the D-pad can never reach it.
+- In an input, Left and Right stay in the field and Up and Down leave it. Enter blurs `#port` or saves the profile name (`:346`).
 
 ### Redraws and focus
 
-`draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:135`, `:150`). On its first run it focuses Start (`go`), so the TV needs 0 presses to start. It skips the redraw while `#port` has focus. It also sets `document.title` to the open tab ("Status · GTA 6 Mod Manager", "Stopped · …" on the stopped screen). **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
+`draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:135`, `:150`). On its first run it focuses Start (`go`), so the TV needs 0 presses to start (in D-pad mode, so Cross presses it). It skips the redraw while `#port` has focus. It also sets `document.title` to the open tab ("Status · GTA 6 Mod Manager", "Stopped · …" on the stopped screen). **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
 
 - Per item: `t-<tab>`, `m-<mod>`, `up-<mod>`, `down-<mod>`, `w-<mod>`, `s-<mod>`, `p-<n>`, `o-<n>`.
 - Single: `go auto save del add order usual reset check update switch back pages seen remove src web port pname file retry d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
 - `up-<mod>`, `down-<mod>` and the "Pinned" mark exist only in Change order (`ordering`). Outside it they aren't rendered at all, so the D-pad can't land on them.
 
-Every control dispatches through `data-a` / `data-v` (`act()`). Rows and buttons come from shared builders, `sw()` (a switch row: the mods, Start by itself, auto open), `btn()`, `modRow()`, `line()`, `groups()` and `profileRow()`, so a second home layout can arrange the same controls. Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:156`). `close()` returns focus to `from` (`:241`), and `follow()` moves to the other arrow when one becomes disabled (`:251`).
+Every control dispatches through `data-a` / `data-v` (`act()`). Rows and buttons come from shared builders, `sw()` (a switch row: the mods, Start by itself, auto open), `btn()`, `modRow()`, `line()`, `groups()` and `profileRow()`, so a second home layout can arrange the same controls. Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:156`). `close()` returns focus to `from` (`:244`), and `follow()` moves to the other arrow when one becomes disabled (`:254`).
 
 ### Back, reload and hover
 
-- `guard()` pushes one history entry when you open a dialog, start Change order, or (on the TV) leave Mods (`page.js:239`, `:240`, `:275`, `:281`). L1 is the browser's Back: `popstate` (`:306`) closes a dialog first, then ends Change order, then returns to Mods, and only then leaves the page. Escape does the same (`:341`).
-- **Tabs in the address, laptop only.** `go()` sets `location.hash` (`#mods`, `#status`, `#updates`, `#settings`), so each tab is a link, a reload keeps it, and back and forward move between tabs (`popstate` reads `fromHash()`, `:28`). The TV ignores the hash and always opens on the default tab with Start focused, so Triangle never strands it on another tab.
+- One history entry stands while something is open for L1: a dialog, Change order, or (on the TV) a tab other than Mods. `settle()` (`page.js:242`, run by every `draw()`) pushes it with `guard()` and, when that thing ends another way (Done, Escape, Cancel, a tab), takes it back with `history.back()` and a `skip` flag, so L1 never does nothing. L1 is the browser's Back: `popstate` (`:309`) closes a dialog first, then ends Change order, then returns to Mods, and only then leaves the page. Escape does the same (`:345`). A reload on that entry finds it again (`history.state===1`).
+- **Tabs in the address, laptop only.** `go()` sets `location.hash` (replacing the entry when one stands for Change order) (`#mods`, `#status`, `#updates`, `#settings`), so each tab is a link, a reload keeps it, and back and forward move between tabs (`popstate` reads `fromHash()`, `:28`). The TV ignores the hash and always opens on the default tab with Start focused, so Triangle never strands it on another tab.
 - Triangle reloads the page, which is safe only because all state lives on the pack.
-- The pointer has to rest on a row for 180 ms before `#detail` changes (`:326-333`). Focus changes it at once.
+- The pointer has to rest on a row for 180 ms before `#detail` changes (`:329-337`). Focus changes it at once.
 
 ### PS5 browser limits
 
@@ -151,11 +151,11 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 ### Focus safety
 
 - A dialog keeps focus inside it and returns it where it came from on close.
-- The D-pad must never be left with nothing focused. `page.js:349` recovers focus from `body`. The stopped screen (`:143`) has its own target, Try again (`retry`), which `draw()` focuses. While stopped, the arrows only bring the focus back to it, and Cross on it asks the pack again (`A.retry`).
+- The D-pad must never be left with nothing focused. `page.js:354` recovers focus from `body`. The stopped screen (`:143`) has its own target, Try again (`retry`), which `draw()` focuses. While stopped, the arrows only bring the focus back to it, and Cross on it asks the pack again (`A.retry`).
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 51 KB (50.6 KB after Start first; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, leaving room for the Launcher layout and the themes, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 51 KB (51.0 KB after Start first and its D-pad review; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, leaving room for the Launcher layout and the themes, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing
@@ -248,5 +248,5 @@ The owner picked these after comparing three flow concepts (see [design.md](desi
 - The four C unit tests have no recorded commands.
 - The "Changing to version" screen (`going`, up to 45 s) also has nothing to focus. It recovers by itself, but it's the same kind of D-pad dead end.
 - `prefers-reduced-motion` isn't honored anywhere yet.
-- A history entry outlives Done or Escape: when Change order ends that way (or Escape leaves a tab on the TV), the next L1 does nothing once. It's harmless, and a fix would need `history.back()` behind `guarded`.
+- The details panel's GitHub link (`src`) is on the TV too, though design.md keeps GitHub links on the laptop; Cross on it leaves the manager. `test_page` checks Malice Menu's credit link there, so hiding it is a design call.
 - The unproven CSS list is a caution list, not a tested one. Move items to the proven column once they pass on the TV.

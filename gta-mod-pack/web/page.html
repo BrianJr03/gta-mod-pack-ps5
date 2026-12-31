@@ -38,7 +38,7 @@ a.btn{color:var(--text)}
 .btn[aria-pressed=true]{background:var(--text);color:var(--bg)}
 #add{background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .main{background:var(--accent);color:var(--accent-ink)}
-.main:focus-visible{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}.pad .main:focus{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}
+.main:focus-visible{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}.pad .main:focus{box-shadow:0 0 0 var(--ring) var(--gap),0 0 0 var(--ring2) var(--focus-on)}.calm #go{box-shadow:none}
 .big{font:700 var(--fs-lg) "Barlow Condensed",Barlow,sans-serif;min-height:3rem;padding:0 var(--sp-6);border-radius:var(--r-lg)}
 .two{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:var(--sp-3) var(--sp-5);align-items:start}
 h3{font-size:var(--fs-sm);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:0 0 var(--sp-2)}
@@ -261,6 +261,7 @@ $('bar').innerHTML = (S.phase === 'stopping' ? '<button class="btn main big" id=
 if (!dlg)
 (_a = ($(keep) || (pad || !drawn ? $('go') : null))) === null || _a === void 0 ? void 0 : _a.focus({ preventScroll: true });
 drawn = 1;
+settle();
 scrollTo(0, y);
 }
 function box() {
@@ -432,18 +433,24 @@ ask('POST', path, body || '', function (code, t) { if (code !== 200)
 oops = t || 'That did not work.'; last = ''; read(function () { if (then)
 then(!oops); }); });
 }
-var guarded = false;
+var guarded = history.state === 1, skip = false;
 var guard = function () { if (!guarded) {
 guarded = true;
 history.pushState(1, '');
 } };
-function go(k, focus) { tab = k; tabChosen = true; oops = ''; ordering = false; if (onTv) {
-if (k !== 'mods')
+var settle = function () { if (dlg || ordering || onTv && tab !== 'mods')
 guard();
-}
-else if (fromHash() !== k) {
+else if (guarded) {
 guarded = false;
+skip = true;
+history.back();
+} };
+function go(k, focus) { tab = k; tabChosen = true; oops = ''; ordering = false; if (!onTv && fromHash() !== k) {
+if (guarded)
+location.replace('#' + k);
+else
 location.hash = k;
+guarded = false;
 } draw(focus); }
 function close() { dlg = null; box(); draw(from); }
 var units = function () { return S.order.filter(function (x) { return x !== 'debug'; }); }, whole = function (o) { var all = []; o.forEach(function (x) { if (x === 'malice')
@@ -499,8 +506,6 @@ send('/on', choice());
 profile: function (v) { var p = profiles()[v]; S.on = p.on.slice(); S.order = p.order.slice(); draw('p-' + v); send('/on', choice()); },
 order: function () { if (ordering || warned) {
 ordering = !ordering;
-if (ordering)
-guard();
 draw('order');
 }
 else
@@ -561,11 +566,10 @@ auto: function () { S.by_itself = !S.by_itself; draw('auto'); send('/by-itself',
 };
 addEventListener('popstate', function () {
 guarded = false;
-if (dlg) {
-if (onTv && tab !== 'mods' || ordering)
-guard();
+if (skip)
+return skip = false;
+if (dlg)
 close();
-}
 else if (ordering) {
 ordering = false;
 draw('order');
@@ -585,6 +589,8 @@ A[b.dataset.a](b.dataset.v);
 } }
 var pad = false, keyAt = 0, px = -1, py = -1, mine = false;
 var setPad = function (on) { pad = on; document.body.classList.toggle('pad', on); };
+setPad(onTv);
+document.body.classList.toggle('calm', !onTv);
 addEventListener('mousemove', function (e) {
 if (Date.now() - keyAt < 500 || px < 0) {
 px = e.clientX;
@@ -648,6 +654,7 @@ document.addEventListener('focusin', show);
 document.addEventListener('mouseover', show);
 addEventListener('keydown', function (e) {
 var _a;
+document.body.classList.remove('calm');
 if (e.ctrlKey || e.altKey || e.metaKey)
 return;
 if (lost) {
@@ -687,6 +694,7 @@ keyAt = Date.now();
 setPad(true);
 move(dir);
 });
+var zone = function (e) { return e.closest('#tabs,#bar'); };
 function move(dir) {
 var _a;
 var root = dlg ? $('dialog') : document, here = document.activeElement;
@@ -708,7 +716,7 @@ var a = here.getBoundingClientRect();
 var best, min = 1e9;
 for (var _i = 0, _b = root.querySelectorAll('button:not(:disabled),a[href],input'); _i < _b.length; _i++) {
 var x = _b[_i];
-if (x === here || !x.offsetParent)
+if (x === here || !x.offsetParent || dir[0] && zone(x) !== zone(here))
 continue;
 var b = x.getBoundingClientRect(), gap = dir[0] ? (dir[0] > 0 ? b.left - a.right : a.left - b.right) : (dir[1] > 0 ? b.top - a.bottom : a.top - b.bottom);
 if (gap < -4)
