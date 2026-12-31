@@ -42,18 +42,23 @@ Night blue-teal surfaces with one coral accent, in Barlow and Barlow Condensed (
 
 | Token | Value | Use |
 |---|---|---|
-| `--surface-0` | `#071a20` | page background |
-| `--surface-1` | `#0c252d` | header, bottom bar, panels |
-| `--surface-2` | `#13333c` | rows, buttons |
-| `--surface-3` | `#1d4652` | focused or selected row |
+| `--bg` | `#071a20` | page background |
+| `--surface` | `#0c252d` | header, bottom bar, panels |
+| `--raised` | `#13333c` | rows, buttons |
+| `--high` | `#1d4652` | focused or selected row |
 | `--line` | `#28535e` | borders, dividers |
-| `--ink` | `#f5efe4` | text |
-| `--ink-muted` | `#a3c3c4` | hints, labels, off state |
+| `--text` | `#f5efe4` | text |
+| `--soft` | `#a3c3c4` | hints, labels, off state |
 | `--accent` | `#ff6f61` | Start, focus ring, "on" switch, active tab |
 | `--accent-ink` | `#2a0805` | text and icons on the accent |
 | `--ok` | `#4fd18b` | running |
 | `--warn` | `#ffc24d` | reconnecting, the "GTA VI opens" divider |
-| `--danger` | pick in the first build, check 4.5:1 | failed step, Reset |
+| `--bad` | `#ff8f8f` | failed step, errors |
+| `--bad-bg` | `#3b1d22` | tint behind an error line or failed step |
+| `--focus` | `var(--accent)` | the focus ring (dialogs set it dark locally) |
+| `--paper`, `--paper-ink`, `--paper-raised` | `#f5efe4`, `#071a20`, `#e1dacd` | the light dialog |
+
+Spacing, radius, ring width and motion are tokens on `:root` too (`--sp-*`, `--r-*`, `--ring`). Only `:root`, the tab icon and `<meta name="theme-color">` hold raw hex.
 
 Contrast: text at least 4.5:1, UI parts (switches, focus ring) at least 3:1. State is never shown by color alone: pair it with an icon or a word.
 
@@ -83,11 +88,11 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 
 | Component | Spec |
 |---|---|
-| **Header** | Slim `--surface-1` bar with the icon, "GTA 6 Mod Manager", a status pill (dot plus text: "Nothing running", "Running 8", "Reconnecting…") and the tabs as text with a 3 px coral underline on the active one. |
+| **Header** | Slim `--surface` bar with the icon, "GTA 6 Mod Manager", a status pill (dot plus text: "Nothing running", "Running 8", "Reconnecting…") and the tabs as text with a 3 px coral underline on the active one. |
 | **Mod row** | Fixed grid so every row lines up: index · name and hint · switch · Earlier/Later segment. The name is `--fs-md` and the hint is muted `--fs-sm`. An off mod drops to about 55% opacity. A pinned mod (ps5debug-NG, needed by Malice Menu) shows a lock and "Pinned" in the arrow column, so its switch stays aligned. |
 | **Earlier/Later** | One joined two-button segment, 48 × 48 px each. An arrow that can't move is hidden but keeps its space, so columns don't shift. |
 | **Divider** | "GTA VI opens, your save loads" in `--warn`, between the mods that start before the game and those that start after the save loads. |
-| **Details panel** | `--surface-1` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
+| **Details panel** | `--surface` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
 | **Start** | The one coral button: 54 px tall in the bar (Start first: 96 px card). Loading and done states; after success, one short check-mark fade. |
 | **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Launcher* they become big tiles. |
 | **Key hints** | TV only: caps for "D-pad move", "Cross choose", "L1 back". |
@@ -96,7 +101,7 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 
 ### D-pad focus
 
-On `.pad :focus` and `:focus-visible`: the row goes to `--surface-3`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--surface-0`.
+On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`.
 
 ### States to design
 
