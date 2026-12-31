@@ -160,7 +160,7 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 54 KB (54,299 bytes with the Launcher; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 57 KB (57,531 bytes with the four themes and the Launcher polish; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing

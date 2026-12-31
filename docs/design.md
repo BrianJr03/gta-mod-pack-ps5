@@ -95,6 +95,7 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 | **Details panel** | `--surface` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
 | **Start** | The one coral button: 54 px tall at the left of the bottom bar, alone there (Start by itself moved to Settings). Loading and done states; after success, one short check-mark fade. |
 | **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Start first* they sit beside the list, above the details panel, so the list fits the TV. In *Launcher* they become big tiles. |
+| **Profile tile** | Launcher only. The name at `--fs-lg`, then "8 mods" (with a check and "Selected" on the pressed one), then the mods in their start order. The pressed tile is light (`--text` background). On the TV, while 4 or fewer profiles exist, tiles are 17rem tall and list one mod per line at `--fs-md`; with more they wrap to two rows and the names run on one line, separated by " · ". |
 | **Theme button** | A `.btn` with a round chip that shows the theme's own `--accent` inside its `--bg`, drawn from that theme's tokens (the chip carries the `theme-<name>` class). |
 | **Key hints** | TV only: caps for "D-pad move", "Cross choose", "L1 back". |
 | **Banners** | Reconnecting: an amber strip under the header with text and a spinner. Failed: a danger tint with an icon. |
@@ -102,7 +103,7 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 
 ### D-pad focus
 
-On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`.
+On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`. Launcher tiles and Customize mods get a thicker ring (`--ring2`), go to `--high` (the pressed tile stays light) and lift 4 px.
 
 The ring is a `box-shadow`, so a control that needs an outline of its own draws it with `border` (Add a mod, the dashed "+ New profile" tile), never with another `box-shadow`: an id rule with a `box-shadow` beats `.pad :focus` and the ring disappears (#17).
 
@@ -147,7 +148,7 @@ Profiles are home. Pick a setup, then play.
 **As built (#12):**
 
 - Settings has **Look** at the top of the right panel, with **Home layout**: two buttons, "Start first" and "Launcher", the current one pressed, and **Theme** under it (see [Themes](#6-themes)). The choice is saved on the PS5, so the other screen changes within a second. The VIModLoader note moved to the left column, under Pages of the mods, so the panel fits the TV.
-- Home: the profiles as big tiles (name and number of mods), the one whose mods are on now pressed, then a dashed "+ New profile" tile (it names the mods that are on now; gone once 8 are saved), "Customize mods", and a strip with the last run ("Last run: Everything", plus the status while mods run).
+- Home: a "Profiles" label over the profiles as big tiles (name, number of mods and the mods themselves, see [Profile tile](#4-components)), the one whose mods are on now pressed with "Selected", then a dashed "+ New profile" tile ("Keeps the mods that are on now"; gone once 8 are saved). Under them, in one band: "Customize mods" (with "Switch them one by one, or change the order") at left, above Start, and a "Last run" card at right (the profile's name as the value, plus the status while mods run). It all fits 1540 × 700 with no scrolling (polished in #12).
 - Start in the bar reads "Start <profile>" (the number of mods when no profile matches) and has the focus on open. Left or Right from Start goes to the tile beside the current one; Cross on it picks it and puts the focus back on Start. So another profile is 2 presses, plus Cross on Start.
 - "Customize mods" shows the Start first list, profiles and details, with "Back to profiles" beside "Change order". L1 closes a dialog, then ends Change order, then Customize, and only then leaves. Escape does the same. Another tab also ends Customize.
 - Laptop: the tiles and an Updates card ("Open Updates") at left, the list with its switches, Change order and Add a mod at right.

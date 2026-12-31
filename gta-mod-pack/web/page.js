@@ -90,11 +90,11 @@ function profileRow(){
 }
 /* Launcher: the profiles as tiles, the way into the list, and the last run.  On a computer the list sits beside them. */
 function launcher(){
- const P=profiles(),at=nowAt(P),up=fresh(),r=P.find(p=>key(p.on,p.order)===key(S.ran,S.ran_order));
- const tiles=`<div class="tiles" role="group" aria-label="Profiles">${P.map((p,i)=>btn('p-'+i,'profile',i,`${esc(p.n)}<small>${p.on.length} mod${p.on.length>1?'s':''}</small>`,` aria-pressed="${i===at}"`,'tile')).join('')}${S.profiles.length<8?btn('save','ask','save','+ New profile','','tile new'):''}</div>
- <div class="row">${btn('custom','custom','','Customize mods')}</div>`;
- const strip=`<p class="strip soft">${S.ran.length?`Last run: ${r?esc(r.n):S.ran.length+' mods'}${S.phase==='idle'?'':', '+status()}`:'Nothing has run yet since GTA 6 Mod Manager started.'}</p>`;
- return onTv?`<div class="stack">${tiles+strip}</div>`:`<div class="two"><div class="stack">${tiles}<aside class="card"><h2>Updates</h2><p>${up?`Version ${esc(up.version)} is ready.`:`You have version ${S.version}.`}</p><div class="row">${btn('upd','tab','updates','Open Updates')}</div></aside>${strip}</div>${groups()}</div>`;
+ const P=profiles(),at=nowAt(P),up=fresh(),r=P.find(p=>key(p.on,p.order)===key(S.ran,S.ran_order)),n=k=>k+' mod'+(k>1?'s':'');
+ const tile=(p,i)=>btn('p-'+i,'profile',i,`${esc(p.n)}<small>${i===at?icon('runs')+'Selected · ':''}${n(p.on.length)}</small><small class="ms">${p.order.filter(x=>p.on.includes(x)&&by(x)).map(x=>`<span>${name(x)}</span>`).join('')}</small>`,` aria-pressed="${i===at}"`,'tile');
+ const tiles=`<div><h3>Profiles</h3><div class="tiles${P.length<5?' few':''}" role="group" aria-label="Profiles">${P.map(tile).join('')}${S.profiles.length<8?btn('save','ask','save','+ New profile<small class="ms">Keeps the mods that are on now</small>','','tile new'):''}</div></div>
+ <div class="foot">${btn('custom','custom','','<b>Customize mods</b><small>Switch them one by one, or change the order</small>','','wide')}<div class="strip">${S.ran.length?`<h3>Last run</h3><p><b>${r?esc(r.n):n(S.ran.length)}</b>${S.phase==='idle'?'':' · '+status()}</p>`:'<p class="soft">Nothing has run yet since GTA 6 Mod Manager started.</p>'}</div></div>`;
+ return onTv?`<div class="stack">${tiles}</div>`:`<div class="two"><div class="stack">${tiles}<aside class="card"><h2>Updates</h2><p>${up?`Version ${esc(up.version)} is ready.`:`You have version ${S.version}.`}</p><div class="row">${btn('upd','tab','updates','Open Updates')}</div></aside></div>${groups()}</div>`;
 }
 /* The mods in two groups, around the moment GTA VI opens.  The profiles sit beside them, above the details, so the list fits the TV. */
 function groups(){
