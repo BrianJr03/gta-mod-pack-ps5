@@ -325,14 +325,14 @@ static void stays(int mod, const char *name)
 
 static struct { const Extra *at; int n; Listed *list; int listed; } g_extra;
 /* VI.QSSR waits for every new run of the game by itself, and is to be started only once per PS5 session. */
-static int is_qssr(const Extra *x) { return has(x->file, "qssr") || has(x->slot, "qssr"); }
+int once_per_session(const char *file, const char *slot) { return has(file, "qssr") || has(slot, "qssr"); }
 /* One that was added.  It never holds back the rest. */
 static void run_extra(int mod)
 {
 	const Extra *x = g_extra.at;
 	while (x < g_extra.at + g_extra.n && x->mod != mod) ++x;
 	if (x == g_extra.at + g_extra.n) return;
-	int once = is_qssr(x);
+	int once = once_per_session(x->file, x->slot);
 	if (added_runs(x->index) || (once && qssr_runs())) {
 		note(once ? "VI.QSSR runs already: it is not started again" : "an added mod runs already");
 		mod_is(mod, S_RUNS);

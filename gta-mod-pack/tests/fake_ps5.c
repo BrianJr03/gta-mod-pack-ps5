@@ -1,6 +1,7 @@
 /* The real panel.c, order.c, reset.c and page on a computer, with a made-up console.  /tmp/fake/game: the game is open;
  * /tmp/fake/malice-fails: Malice doesn't load.  HAND_LEONIDA: Leonida runs, started by hand, and is not in the list.
- * QSSR: VI.QSSR.elf is in the list; QSSR_RUNS: it runs since before (pid 88).  BOOT: when the PS5 started.  A second of waiting takes SLOW milliseconds. */
+ * QSSR: VI.QSSR.elf is in the list; QSSR_RUNS: it runs since before (pid 88); QSSR_HARD: it can't be stopped.
+ * /tmp/fake/reopen: the game opens again at the next stopped program.  BOOT: when the PS5 started.  A second of waiting takes SLOW milliseconds. */
 #include "../src/added.h"
 #include "../src/order.h"
 #include "../src/panel.h"
@@ -57,6 +58,12 @@ int read_mem(int p, uint64_t a, void *o, size_t n) { size_t has; const char *m =
 int port_taken(int p) { int is = p == 7441 ? vimod : p == 9896 ? rep : 0; if (p == 7441) vimod = 0; else rep = 0; return is; }
 int file_locked(const char *p) { (void)p; return 0; }
 void ask_replay_to_stop(void) {}
-int stop_proc(int p) { printf("stopped %d\n", p); fflush(stdout); if (p == 77) mine = 0; if (p == 145) leonida = 0; if (p == 88) qssr = 0; return 0; }
+int stop_proc(int p)
+{
+	if (p == 88 && getenv("QSSR_HARD")) return -1;
+	printf("stopped %d\n", p); fflush(stdout); if (p == 77) mine = 0; if (p == 145) leonida = 0; if (p == 88) qssr = 0;
+	if (!unlink("/tmp/fake/reopen")) fclose(fopen("/tmp/fake/game", "w")); /* the game is opened again while they are stopped */
+	return 0;
+}
 int start_file(const char *p) { (void)p; return -1; }
 int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); vimod = getenv("LEFT") != NULL; leonida = getenv("HAND_LEONIDA") != NULL; qssr = getenv("QSSR_RUNS") != NULL; if (update_begin()) return 0; return panel_run(); }

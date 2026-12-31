@@ -81,4 +81,47 @@ is "a new pack sees it by its lock" "$(sends)/$(said 'VI.QSSR runs already')/$(g
 kill $P; wait $P 2>/dev/null
 BOOT=2 QSSR=1 start "$1"; post /start; until_phase running; is "after a restart of the PS5 it is sent again" "$(sends)" 1
 kill $P; wait $P 2>/dev/null
+# "Stop the mods when GTA VI closes" (#32): after GONE_AFTER seconds without the game, the same as Reset
+until_long() { for i in $(seq 150); do [ "$(get "d['phase']")" = "$1" ] && return; sleep .2; done; echo "BAD  never $1"; fail=1; }
+cycle() { touch /tmp/fake/game; until_phase running; sleep 4.5; rm -f /tmp/fake/game; }
+rm -f /tmp/fake/log/settings.txt /tmp/fake/log/start.log /tmp/fake/log/added.txt /tmp/fake/notified; : > /tmp/fake/out; start "$1"
+is "off at first" "$(get "d['stop_on_close']")" False
+post /on replay,sliders,shortcuts,vimod,malice,leonida,tuner
+post /start; sleep 1.5; cycle; until_phase left; sleep 13; is "off: nothing is stopped" "$(get "d['phase']")/$(grep -c 'stopped 145' /tmp/fake/out)" left/0
+post /stop; until_phase idle; rm -f /tmp/fake/notified
+is "switched on" "$(post /stop-on-close 1; get "d['stop_on_close']")/$(grep -c '^stop_on_close=1$' /tmp/fake/log/settings.txt)" True/1
+post /start; sleep 1.5; cycle; sleep 1; is "not at once" "$(get "d['phase']!='idle'")/$(grep -c 'stopped 145' /tmp/fake/out)" True/0
+until_long idle; is "stopped by themselves, as Reset does" "$(grep -c 'stopped 145' /tmp/fake/out)/$(said 'GTA VI is gone: stopping the mods by themselves')/$(get "d['says']")" "1/1/The mods are stopped. You can start them again."
+is "no word of Malice when they stop anyway" "$(told 'Malice Menu ended')" 0
+post /start; sleep 1.5; cycle; sleep 4; touch /tmp/fake/game; sleep 12
+is "opened again in time: a relaunch, nothing stopped" "$(get "d['phase']")/$(grep -c 'stopped 145' /tmp/fake/out)/$(told 'Malice Menu ended')" left/1/1
+rm /tmp/fake/game; until_long idle; is "then closed for good" "$(grep -c 'stopped 145' /tmp/fake/out)/$(said 'GTA VI is gone')" 2/1
+post /by-itself 1; post /start; sleep 1.5; cycle; until_long idle; sleep 7
+is "with Start by itself: no new start" "$(get "d['phase']")/$(said 'GTA VI is gone')/$(grep -c 'load leonida' /tmp/fake/out)" idle/1/3
+post /by-itself 0; kill $P; wait $P 2>/dev/null
+printf 'on=leonida\nby_itself=0\n' > /tmp/fake/log/settings.txt; start "$1"; is "old settings: off" "$(get "d['stop_on_close'],d['on']")" "(False, ['leonida'])"
+kill $P; wait $P 2>/dev/null
+# with the added mods: VI.QSSR stays unless switched on too
+rm -f /tmp/fake/log/settings.txt /tmp/fake/log/start.log /tmp/fake/log/added.txt; : > /tmp/fake/out; QSSR=1 start "$1"
+post /add local/VI.QSSR; post /add local/my-mod; post /stop-on-close 1
+post /on $'x0,x1,leonida\nx0,tuner,leonida,x1,vimod,replay,game,debug,malice,shortcuts,sliders'
+is "only VI.QSSR can be switched" "$(post /also-stop 'x1 1')$(post /also-stop 'x7 1')$(post /also-stop x0)$(get "[(a['stays'],a['also']) for a in d['added']]")" "It is stopped with the others already.There is no such mod.There is no such mod.[(True, False), (False, False)]"
+post /start; until_phase running; cycle; until_long idle
+is "VI.QSSR left running" "$(grep -c 'stopped 88' /tmp/fake/out)/$(grep -c 'stopped 77' /tmp/fake/out)/$(grep -c 'stopped 145' /tmp/fake/out)" 0/1/1
+is "switched on too" "$(post /also-stop 'x0 1'; get "d['added'][0]['also']")/$(grep -c '^also_stop=x0$' /tmp/fake/log/settings.txt)" True/1
+post /start; until_phase running; cycle; until_long idle
+is "VI.QSSR stopped too" "$(grep -c 'stopped 88' /tmp/fake/out)/$(said 'stopped an added mod, as asked when GTA VI closes: VI.QSSR.elf (88)')" 1/1
+post /start; until_phase running; is "and sent again at the next Start" "$(sends)/$(get "d['mods']['x0']")" 2/runs
+touch /tmp/fake/reopen; cycle; until_long left
+is "opened again while they stop" "$(get "d['says']")" "GTA VI was opened again before all the mods were stopped. When you close it, the rest stop by themselves."
+sleep 4.5; rm /tmp/fake/game; until_long idle; is "and stopped when it closes" "$(grep -c 'stopped 88' /tmp/fake/out)/$(said 'GTA VI is gone')" 2/2
+kill $P; wait $P 2>/dev/null
+QSSR=1 QSSR_RUNS=1 start "$1"; post /start; until_phase running; cycle; until_long idle
+is "started by hand: known by its texts" "$(said 'stopped VI.QSSR, as asked when GTA VI closes (88)')/$(get "d['says']")" "1/The mods are stopped. You can start them again."
+kill $P; wait $P 2>/dev/null
+QSSR=1 QSSR_RUNS=1 QSSR_HARD=1 start "$1"; post /start; until_phase running; cycle; until_long idle
+is "one that can't be stopped" "$(get "d['says']")" "The mods are stopped. You can start them again.
+Not closed: VI.QSSR. The next Start keeps using it."
+is "only the mods, never the game" "$(grep -cvE '^stopped (77|88|145)$' <(grep '^stopped' /tmp/fake/out))" 0
+kill $P; wait $P 2>/dev/null
 grep -E "ERROR|WARNING|runtime error" /tmp/fake/err && fail=1; [ $fail = 0 ] && echo "panel: all ok"

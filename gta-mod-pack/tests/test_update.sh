@@ -1,7 +1,7 @@
 #!/bin/bash
 # From one version to the other and back, with the real main.c.  Uses the pack's ports on this computer.
 set -u; cd "$(dirname "$0")/.."; W=/tmp/e2e; rm -rf $W; mkdir -p $W; U=http://127.0.0.1:9895; fail=0; D=$W/log
-build() { cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined -DPATIENCE=4 "-DLOG_DIR=\"$D\"" "-DVERSION=\"$1\"" ${3-} -o $W/$2 tests/host.c src/main.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/parts.S -lpthread; }
+build() { cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined -DPATIENCE=4 "-DLOG_DIR=\"$D\"" "-DVERSION=\"$1\"" ${3-} -o $W/$2 tests/host.c src/main.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/closed.c src/parts.S -lpthread; }
 build 3.21 a & build 3.22 b & build 3.23 broken -DBROKEN & build 3.24 c & wait
 python3 -I tests/loader.py & L=$!
 get() { curl -s -m 5 $U/state | python3 -I -c "import json,sys; d=json.load(sys.stdin); print(*[d[k] for k in '$1'.split()],sep='|')" 2>/dev/null; }
