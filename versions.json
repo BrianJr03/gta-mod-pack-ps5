@@ -1,6 +1,16 @@
 {
  "versions": [
   {
+   "version": "3.25",
+   "size": 10835344,
+   "sha256": "ef0ed82f6b2dc523ed3c25e67473db35c578dbada2c5b9ee5be7da20cad4fbd8",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/5655be08177c52f42ca47ab5b79f3836bc31209b/GTA6%20MM.elf",
+   "notes": [
+    "Now called GTA 6 Mod Manager, and the file is GTA6 MM.elf",
+    "Install and update it from Payload Manager: add this repo's repo.json as a source"
+   ]
+  },
+  {
    "version": "3.24",
    "size": 10835352,
    "sha256": "e817e35e47960005acfc28babd4c185da39a4273c933370c81c2e0d16014dd95",
