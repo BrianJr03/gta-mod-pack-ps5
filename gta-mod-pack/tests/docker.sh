@@ -36,5 +36,7 @@ t test_stopped node tests/test_stopped.cjs /tmp/fake_ps5
 t test_update bash tests/test_update.sh
 t test_switch node tests/test_switch.cjs
 t test_sources node tests/test_sources.cjs
+if [ -f gta-mod-pack.elf ]; then cc -std=gnu17 -g -Wall -Wextra -fsanitize=address,undefined -o /tmp/test_reset tests/test_reset.c src/reset.c && t test_reset /tmp/test_reset .
+else echo "skip  test_reset (needs gta-mod-pack.elf, built with the SDK)"; fi
 echo "skip  test_lost (needs a computer build of GTA Reset)"
 exit $fail'

@@ -1,5 +1,5 @@
 /* The real panel.c, order.c, reset.c and page on a computer, with a made-up console.  /tmp/fake/game: the game is open;
- * /tmp/fake/malice-fails: Malice doesn't load.  A second of waiting takes SLOW milliseconds. */
+ * /tmp/fake/malice-fails: Malice doesn't load.  HAND_LEONIDA: Leonida runs, started by hand, and is not in the list.  A second of waiting takes SLOW milliseconds. */
 #include "../src/order.h"
 #include "../src/panel.h"
 #include "../src/update.h"
@@ -36,17 +36,19 @@ const char *web(int port, int post, const char *path)
 	if (port == 9896) return !rep ? NULL : game_open() ? "{\"world\":true}" : "{\"world\":false,\"text\":\"waiting\"}";
 	if (post) { printf("load %s\n", path + 13); fflush(stdout); if (strstr(path, "my-mod")) mine = 1; if (strstr(path, "debug")) debug = 1; if (strstr(path, "leonida")) leonida = 1; if (strstr(path, "vice")) tuner = 1; return "{}"; }
 	if (!strcmp(path, "/get_config")) return "{\"AUTOLOAD_ENABLED\":false}";
+	if (!strcmp(path, "/list_payloads") && getenv("HAND_LEONIDA")) return "{\"items\":[{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"}]}";
 	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
 	return leonida ? "{\"processes\":[{\"name\":\"leonida.elf\"}]}" : "{}";
 }
 void open_page(void) { puts("page"); fflush(stdout); }
-/* reset.c: the mods are gone after it looked twice */
-int list_procs(Proc *o, int c) { (void)c; o[0].pid = 5; strcpy(o[0].name, "eboot.bin"); if (!mine) return 1; o[1].pid = 77; strcpy(o[1].name, "payload.elf"); return 2; }
-int list_ranges(int p, Range *o, int c) { (void)p, (void)o, (void)c; return -1; }
-int read_mem(int p, uint64_t a, void *o, size_t n) { (void)p, (void)a, (void)o, (void)n; return -1; }
+/* reset.c: the mods are gone after it looked twice.  Leonida (145) is known by its texts. */
+static const char LEONIDA_MEM[64] = "Leonida Enhanced: \0/data/leonida-ee/settings.txt";
+int list_procs(Proc *o, int c) { (void)c; int n = 1; o[0].pid = 5; strcpy(o[0].name, "eboot.bin"); if (mine) o[n].pid = 77, strcpy(o[n++].name, "payload.elf"); if (leonida) o[n].pid = 145, strcpy(o[n++].name, "leonida-ee.elf"); return n; }
+int list_ranges(int p, Range *o, int c) { (void)c; if (p != 145) return -1; o[0] = (Range){0x1000, 0x1000 + sizeof(LEONIDA_MEM), 1, 1}; return 1; }
+int read_mem(int p, uint64_t a, void *o, size_t n) { if (p != 145 || a < 0x1000 || a - 0x1000 + n > sizeof(LEONIDA_MEM)) return -1; memcpy(o, LEONIDA_MEM + (a - 0x1000), n); return 0; }
 int port_taken(int p) { int is = p == 7441 ? vimod : p == 9896 ? rep : 0; if (p == 7441) vimod = 0; else rep = 0; return is; }
 int file_locked(const char *p) { (void)p; return 0; }
 void ask_replay_to_stop(void) {}
-int stop_proc(int p) { printf("stopped %d\n", p); fflush(stdout); if (p == 77) mine = 0; return 0; }
+int stop_proc(int p) { printf("stopped %d\n", p); fflush(stdout); if (p == 77) mine = 0; if (p == 145) leonida = 0; return 0; }
 int start_file(const char *p) { (void)p; return -1; }
-int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); vimod = getenv("LEFT") != NULL; if (update_begin()) return 0; return panel_run(); }
+int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); vimod = getenv("LEFT") != NULL; leonida = getenv("HAND_LEONIDA") != NULL; if (update_begin()) return 0; return panel_run(); }

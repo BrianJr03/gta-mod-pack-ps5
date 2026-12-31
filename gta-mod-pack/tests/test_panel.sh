@@ -51,4 +51,17 @@ printf 'POST /on HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Lengt
 kill $P; wait $P 2>/dev/null; post /x >/dev/null
 printf 'on=\nby_itself=2\nprofile=|x\nprofile=\nzzz\n' > /tmp/fake/log/settings.txt; LEFT=1 start "$1"; is "odd settings, mods left" "$(get "d['on'],d['profiles'],d['phase']")" "([], [], 'left')"
 is "no start then" "$(post /start)" "The mods are being started already, or they run."; post /stop; until_phase idle; kill $P; wait $P 2>/dev/null
+rm -f /tmp/fake/log/settings.txt; start "$1"; post /on leonida
+loads() { grep -c "load leonida" /tmp/fake/out; }
+post /start; until_phase running; post /stop; until_phase idle
+is "Stop leaves Leonida" "$(loads)/$(grep -c 'stopped 145' /tmp/fake/out)" 1/0
+post /start; until_phase running; is "and Start goes on with it" "$(loads)/$(grep -c 'Leonida is running already' /tmp/fake/log/start.log)" 1/1
+is "Reset" "$(post /reset)" ""; until_phase idle; is "ends Leonida too" "$(grep -c 'stopped 145' /tmp/fake/out)/$(get "d['says']")" "1/The mods are stopped. You can start them again."
+post /start; until_phase running; is "Start loads it again" "$(loads)/$(grep -c 'Leonida is running already' /tmp/fake/log/start.log)" 2/0
+post /on vimod; post /reset; until_phase idle; is "Reset leaves it when it is switched off" "$(grep -c 'stopped 145' /tmp/fake/out)/$(grep -c 'left running: Leonida' /tmp/fake/log/start.log)" 1/1
+kill $P; wait $P 2>/dev/null
+rm /tmp/fake/log/start.log; HAND_LEONIDA=1 start "$1"; post /on leonida; post /reset; until_phase idle
+is "or when the list does not have it" "$(grep -c 'stopped 145' /tmp/fake/out)/$(grep -c 'left running: Leonida' /tmp/fake/log/start.log)" 0/1
+post /start; until_phase running; is "and Start goes on with it" "$(grep -c 'Leonida is running already' /tmp/fake/log/start.log)" 1
+kill $P; wait $P 2>/dev/null
 grep -E "ERROR|WARNING|runtime error" /tmp/fake/err && fail=1; [ $fail = 0 ] && echo "panel: all ok"

@@ -17,9 +17,12 @@ int stop_proc(int pid);                           /* 0: it is gone */
 void nap(int seconds);
 void tell(const char *text);                      /* the PS5's notification, and the log */
 void note(const char *text);                      /* the log only */
-/* `inside`: it is the pack that does it, for its page.  0: all are gone. */
-int run_reset(int inside);
+/* `inside`: it is the pack that does it, for its page.  `every`: also GTA Sliders, and ViceTuner and Leonida when `on` (the
+ * pack's ids, as after "on=" in its settings.txt) has them, because the next Start loads only those again.  `on` NULL: all
+ * are on, as without settings.  0: all are gone. */
+int run_reset(int inside, int every, const char *on);
 
-enum { PACK, MALICE, SHORTCUTS, REPLAY, REPLAY_MENU, VIMOD, KINDS };
+/* EVERY and after: only with `every`.  ps5debug-NG is not among them: it lives inside the system's SceShellCore. */
+enum { PACK, MALICE, SHORTCUTS, REPLAY, REPLAY_MENU, VIMOD, EVERY, SLIDERS = EVERY, TUNER, LEONIDA, KINDS };
 int kind_of(int pid, int everywhere);             /* one of the above, or -1 */
 #endif

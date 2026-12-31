@@ -20,7 +20,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-int run_reset(int inside); /* reset.h */
+int run_reset(int inside, int every, const char *on); /* reset.h */
 
 #define NAMES 8
 #define NAME_LEN 64
@@ -45,6 +45,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_worker;
 static int g_has_worker;
 static _Atomic int g_end;
+static _Atomic int g_every; /* Reset, not "Stop the mods": also the ones that stay for every game */
 static __thread int g_is_worker;
 #define LOCKED(what) do { pthread_mutex_lock(&g_lock); what; pthread_mutex_unlock(&g_lock); } while (0)
 
@@ -368,9 +369,18 @@ static void *stop_mods(void *old)
 {
 	if (old) pthread_join(*(pthread_t *)old, NULL);
 	free(old);
+	char on[160], slot[512], name[512];
+	int now[ALL];
 	g_end = 0;
+	LOCKED(memcpy(now, g.now.on, sizeof(now)));
+	if (g_every) { /* only those that the next Start can load again: one started by hand may be missing in the list */
+		const char *list = web(MANAGER, 0, "/list_payloads");
+		now[M_LEONIDA] &= list && pick_payload(list, "leonida", slot, sizeof(slot), name, sizeof(name)) > 0;
+		now[M_TUNER] &= list && pick_payload(list, "vicetuner", slot, sizeof(slot), name, sizeof(name)) > 0;
+	}
+	write_ids(now, on, sizeof(on));
 	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
-	int bad = run_reset(1);
+	int bad = run_reset(1, g_every, on);
 	if (!bad && added_stop()) tell("The pack's mods are stopped, but a mod that you added is still running. Restart the PS5 before you start it again.");
 	pthread_mutex_lock(&g_lock);
 	g.phase = bad ? LEFTOVER : IDLE;
@@ -442,7 +452,8 @@ static const char *do_start(void)
 	}
 	return NULL;
 }
-/* `anyway`: GTA Reset asks, which also clears mods away that the page knows nothing of. */
+/* `anyway`: Reset, on the page or from GTA Reset.  It also clears mods away that the page knows nothing of, and ends the
+ * switched-on ViceTuner and Leonida, which "Stop the mods" leaves for the next game. */
 static const char *do_stop(int anyway)
 {
 	int phase;
@@ -452,6 +463,7 @@ static const char *do_stop(int anyway)
 	if (game_open()) return "GTA VI is open. Save by hand, close the game, then stop the mods.";
 	LOCKED(g.phase = STOPPING; g.says[0] = 0);
 	g_end = 1;
+	g_every = anyway;
 	if (work(stop_mods)) {
 		LOCKED(g.phase = LEFTOVER);
 		return "It could not be done. Try again.";
