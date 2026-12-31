@@ -54,7 +54,7 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
-**Tested: 3.25.1 with [VI.QSSR](https://github.com/Clippy95/VI.QSSR) 0.2.7 on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42): QSSR upscaled from 1080p to 1440p while all the pack's mods ran (Leonida Enhanced on, and once off), and Malice Menu loaded and worked beside it over a long session. ViceTuner was off: it makes VI.QSSR skip itself. See [VI.QSSR](#viqssr).
+**Tested: 3.25.1 with [VI.QSSR](https://github.com/Clippy95/VI.QSSR) 0.2.7 on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42): QSSR upscaled from 1080p to 1440p while all the pack's mods ran (Leonida Enhanced on, and once off), and Malice Menu loaded and worked beside it over a long session. ViceTuner was off: it makes VI.QSSR skip itself. VI.QSSR worked both started by hand and added on the page and moved to the top. See [VI.QSSR](#viqssr).
 
 **Tested: 3.25 ran on a PS5 on 2026-12-30** (PPSA38500, firmware 14.42), with the page on the TV: the page opened by itself, starting and stopping the mods with GTA VI closed, and the mods in the game. Installing it from the Payload Manager source worked too.
 
@@ -207,14 +207,19 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 
 From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI.QSSR) (Sony's QSSR upscaler as a GTA VI mod, by Clippy95). Before 3.25.1, Malice Menu didn't load next to it (`cannot ask for memory (room 0x0 ...)` in `/data/malice_loader.log`).
 
-1. Restart the PS5 and jailbreak it.
-2. Start VI.QSSR from Payload Manager (or send it to the ELF loader) **before** GTA VI. It needs `libScePsmlMfsr2b.prx` in `/data/VI-QSSR/`, which is not included anywhere here.
-3. In GTA 6 Mod Manager, **switch ViceTuner off**, then press Start as usual.
+**The order matters: VI.QSSR first, then the other mods, and all of them before GTA VI opens.** VI.QSSR sets itself up the moment the game starts. Started after Malice or after the game, it may skip itself.
+
+1. Restart the PS5 and jailbreak it. VI.QSSR needs `libScePsmlMfsr2b.prx` in `/data/VI-QSSR/`, which is not included anywhere here.
+2. Start VI.QSSR in either of two ways:
+   - **From the manager:** add `VI.QSSR.elf` to Payload Manager. On the page, press **Add a mod** and choose it. It is added at the end, so move it to the top of the list with the arrows. Save it as a [profile](#the-control-page) to keep that order.
+   - **By hand:** start VI.QSSR from Payload Manager (or send it to the ELF loader) before you start GTA 6 Mod Manager.
+3. In GTA 6 Mod Manager, **switch ViceTuner off**, then press Start as usual and open GTA VI when the page tells you to.
 4. Turn QSSR on in the game under Settings > Display > Upscaling.
 
 - With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
+- Start VI.QSSR only once per PS5 session. After [Stop the mods](#play-again-without-restarting-the-ps5), switch it off on the page before you press Start again, or restart the PS5.
 
 ## Good to know
 
