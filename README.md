@@ -82,7 +82,8 @@ GTA Replay was called Mission Replay, GTA Shortcuts was called Mod Shortcuts and
 3. Add GTA 6 Mod Manager to Payload Manager, either way:
    - **From its source, to get updates in Payload Manager:** in Settings, turn on **Multiple Payload Sources**. In **Manage Sources**, select **Add Source** and enter `https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/repo.json`. Then install **GTA 6 Mod Manager** from that source.
    - **By hand:** download [`GTA6 MM.elf`](GTA6%20MM.elf) and add it to Payload Manager.
-4. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
+4. Add **GTA Reset** too, for when the manager hangs. It has a source of its own: in **Manage Sources**, select **Add Source**, enter `https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/gta-reset.json` and install **GTA Reset** from it. If you added `GTA Reset.elf` by hand before (`local/gta-reset`), you can delete that entry from Payload Manager afterward.
+5. VIModLoader's mods go on the PS5 as before, with `vimod.py`. See [Status](#status) for the ones that were tested in the pack.
 
 ## Each time
 
@@ -112,7 +113,7 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | **Settings** | **Start the mods by themselves**: the pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again. **Reset** is here too. On a computer, the pages of the mods can also open by themselves in new tabs as the mods start: off at first, keep the manager open and allow pop-ups for it |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. Leonida Enhanced and ViceTuner keep running for the next game. See [the next part](#play-again-without-restarting-the-ps5) |
-| **Reset** | In Settings, under Troubleshooting. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running. It also ends Leonida Enhanced and ViceTuner when they are switched on, so that the next Start loads them fresh |
+| **Reset** | In Settings, under Troubleshooting. GTA Reset is built in: it searches for the pack's mods and ends them, even when the page says that nothing is running. It also ends Leonida Enhanced and ViceTuner when they are switched on, so that the next Start loads them fresh |
 
 On the TV, the D-pad moves, Cross chooses and L1 goes back. On a computer, each tab has its own address (such as `#status`), so you can bookmark it. The mods of VIModLoader, such as Kerosene, are switched on its own page, which opens on the PS5 only.
 
@@ -149,16 +150,21 @@ New versions are kept in `/data/gta-mod-pack/versions`. This works from 3.21 on.
 2. Press **Stop the mods** on the page. That takes about 10 to 60 seconds.
 3. Press **Start**, and open GTA VI when it says so.
 
-**After many rounds,** or when GTA VI crashed soon after the mods went in, press **Reset** on the Status page instead of **Stop the mods**. It closes every mod that the pack starts, so that nothing builds up between rounds.
+**After many rounds,** or when GTA VI crashed soon after the mods went in, press **Reset** (in Settings, under Troubleshooting) instead of **Stop the mods**. It closes every mod that the pack starts, so that nothing builds up between rounds.
 
-**[`GTA Reset.elf`](GTA%20Reset.elf)** does the same as **Reset**, from Payload Manager. Use the file when the page can't be reached, or before you go from pack 3.16 or older to this one. When the page is open, it asks the pack to reset the mods and leaves the page open. Use version 4, which is the one here: version 1 closes the pack and its page too, and versions 2 and 3 leave Leonida Enhanced, ViceTuner and (without the page) GTA Sliders running.
+**GTA Reset is part of the manager now.** Its Reset button runs the same code as **[`GTA Reset.elf`](GTA%20Reset.elf)**, built from the same files, so the two always close and keep the same mods. The manager also does it by itself in two cases:
+
+- **VIModLoader or GTA Replay still run from an earlier run** when you start the manager: the page says so, and **Stop the mods** then closes all of them, as Reset does.
+- **The manager that runs doesn't answer** (it hangs, or it is pack 3.18 or older, without a page): starting `GTA6 MM.elf` again ends it and its mods first, then goes on. Its log is `/data/gta-mod-pack/reset.log`.
+
+Keep `GTA Reset.elf` in Payload Manager anyway, [from its own source](#set-up-once), for when the manager can't even be started again. When the page is open, it asks the pack to reset the mods and leaves the page open. Use version 4, which is the one here: version 1 closes the pack and its page too, and versions 2 and 3 leave Leonida Enhanced, ViceTuner and (without the page) GTA Sliders running.
 
 | | Stopped | Left running |
 |---|---|---|
-| **Stop the mods** | VIModLoader, GTA Replay, Malice Menu, GTA Shortcuts, GTA Sliders | Leonida Enhanced, ViceTuner, ps5debug-NG, and everything that is not from the pack |
-| **Reset** and GTA Reset | The same, and Leonida Enhanced and ViceTuner when they are switched on and in Payload Manager's list, so that the next Start can load them again. Without the page, GTA Reset stops the pack too | ps5debug-NG, which lives inside the PS5's own system and never starts twice, Leonida Enhanced and ViceTuner when they are switched off, and everything that is not from the pack, such as the jailbreak (kstuff, the ELF loader, Payload Manager, nanoDNS, ShadowMountPlus, FTP) |
+| **Stop the mods** | VIModLoader, GTA Replay, Malice Menu, GTA Shortcuts, GTA Sliders | Leonida Enhanced, ViceTuner, ps5debug-NG, [VI.QSSR](#viqssr), and everything that is not from the pack |
+| **Reset** and GTA Reset | The same, and Leonida Enhanced and ViceTuner when they are switched on and in Payload Manager's list, so that the next Start can load them again. Without the page, GTA Reset stops the pack too | ps5debug-NG, which lives inside the PS5's own system and never starts twice, Leonida Enhanced and ViceTuner when they are switched off, [VI.QSSR](#viqssr), and everything that is not from the pack, such as the jailbreak (kstuff, the ELF loader, Payload Manager, nanoDNS, ShadowMountPlus, FTP) |
 
-On the page, the mods you added are stopped too. The next Start loads again what was stopped, and goes on with the ones that still run. Your settings, favorites and saves are not touched.
+The mods you added are stopped too, except VI.QSSR, also by GTA Reset: the pack keeps a list of the ones it started in `/data/gta-mod-pack/added.txt`. The next Start loads again what was stopped, and goes on with the ones that still run. Your settings, favorites and saves are not touched.
 
 **You still have to restart the PS5** when you are told that something is still running, or when the console itself crashed or turned off. The log of GTA Reset is `/data/gta-mod-pack/reset.log`.
 
@@ -197,7 +203,7 @@ The PS5 and the page show a message that starts with "Stopped:" and says what to
 | `/data/mission-replay/replay.log` | GTA Replay |
 | `/data/mod-shortcuts/loader.log` | GTA Shortcuts |
 | `/data/body-sliders/log.txt` | GTA Sliders |
-| `/data/gta-mod-pack/reset.log` | GTA Reset |
+| `/data/gta-mod-pack/reset.log` | GTA Reset, and the manager when it ended one that didn't answer |
 
 `python3 tools/together.py --log` fetches the first four and VIModLoader's.
 
@@ -221,7 +227,7 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 - With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
-- Start VI.QSSR only once per PS5 session. After [Stop the mods](#play-again-without-restarting-the-ps5), switch it off on the page before you press Start again, or restart the PS5.
+- Start VI.QSSR only once per PS5 session. It waits for each new run of GTA VI by itself. From 3.26, Stop the mods, Reset and GTA Reset 4 leave it running, and the next Start does not send it again (the log says "VI.QSSR runs already"), also when you added it on the page. With 3.25.1 or older, switch it off on the page before you press Start again, or restart the PS5.
 
 ## Good to know
 
@@ -238,7 +244,8 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 | Folder | Content |
 |---|---|
 | `gta-mod-pack/` | source of the single file, its page in `web/`, its tests, and in `parts/` the five builds in it |
-| `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`, then `malice-beside-9.patch`. VIModLoader: 32 bytes of beta 0.35 |
+| `gta-reset/` | GTA Reset: its start and how it asks the page. The reset itself is the pack's own, in `gta-mod-pack/src/reset.c` |
+| `source/` | the whole source of GTA Replay, GTA Shortcuts and GTA Sliders, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`, then `malice-beside-9.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
 | `docs/` | what we learned about the game on this console, [how the control page was built](docs/mod-manager-page.md), and guides for working on it: [design](docs/design.md) and [engineering](docs/engineering.md) |

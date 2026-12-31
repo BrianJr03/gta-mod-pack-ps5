@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 int run_reset(int inside, int every, const char *on); /* reset.h */
+const char *reset_on(const char *on, const char *list, char *out, size_t cap);
 
 #define NAMES 8
 #define NAME_LEN 64
@@ -46,6 +47,7 @@ static pthread_t g_worker;
 static int g_has_worker;
 static _Atomic int g_end;
 static _Atomic int g_every; /* Reset, not "Stop the mods": also the ones that stay for every game */
+static _Atomic int g_before; /* mods of an earlier run were found at the start: Stop does what Reset does */
 static __thread int g_is_worker;
 #define LOCKED(what) do { pthread_mutex_lock(&g_lock); what; pthread_mutex_unlock(&g_lock); } while (0)
 
@@ -295,6 +297,7 @@ static const char *remove_mod(const char *id)
 	if (m >= X0 && g.phase != IDLE) no = "Stop the mods first.";
 	else if (m >= X0) {
 		memset(&g.added[m - X0], 0, sizeof(*g.added));
+		added_forget(m - X0);
 		g.now.on[m] = g.ran.on[m] = g.state[m] = 0;
 		tidy(&g.now);
 		for (int p = 0; p < g.profiles; ++p) {
@@ -369,19 +372,17 @@ static void *stop_mods(void *old)
 {
 	if (old) pthread_join(*(pthread_t *)old, NULL);
 	free(old);
-	char on[160], slot[512], name[512];
+	char ids[160], on[160];
 	int now[ALL];
 	g_end = 0;
 	LOCKED(memcpy(now, g.now.on, sizeof(now)));
-	if (g_every) { /* only those that the next Start can load again: one started by hand may be missing in the list */
-		const char *list = web(MANAGER, 0, "/list_payloads");
-		now[M_LEONIDA] &= list && pick_payload(list, "leonida", slot, sizeof(slot), name, sizeof(name)) > 0;
-		now[M_TUNER] &= list && pick_payload(list, "vicetuner", slot, sizeof(slot), name, sizeof(name)) > 0;
-	}
-	write_ids(now, on, sizeof(on));
+	write_ids(now, ids, sizeof(ids));
+	/* only those that the next Start can load again: one started by hand may be missing in the list */
+	if (g_every) reset_on(ids, web(MANAGER, 0, "/list_payloads"), on, sizeof(on));
+	else snprintf(on, sizeof(on), "%s", ids);
 	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
 	int bad = run_reset(1, g_every, on);
-	if (!bad && added_stop()) tell("The pack's mods are stopped, but a mod that you added is still running. Restart the PS5 before you start it again.");
+	if (!bad) g_before = 0;
 	pthread_mutex_lock(&g_lock);
 	g.phase = bad ? LEFTOVER : IDLE;
 	if (!bad) memset(g.state, 0, sizeof(g.state));
@@ -463,7 +464,7 @@ static const char *do_stop(int anyway)
 	if (game_open()) return "GTA VI is open. Save by hand, close the game, then stop the mods.";
 	LOCKED(g.phase = STOPPING; g.says[0] = 0);
 	g_end = 1;
-	g_every = anyway;
+	g_every = anyway || g_before;
 	if (work(stop_mods)) {
 		LOCKED(g.phase = LEFTOVER);
 		return "It could not be done. Try again.";
@@ -822,7 +823,8 @@ int panel_run(void)
 	update_ready();
 	if (left) {
 		g.phase = LEFTOVER;
-		panel_says("Mods are still running from before. Stop them first.");
+		g_before = 1;
+		panel_says("Mods are still running from before. Stop them first: that closes all of them, as Reset does.");
 	} else work(look_first);
 	if (door < 0) { /* without the page it works as it did before there was one */
 		tell("The page could not be opened. Starting the mods with your last choices.");

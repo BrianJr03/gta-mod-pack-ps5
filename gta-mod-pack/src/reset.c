@@ -4,7 +4,8 @@
  * The ELF loader calls nearly everything it starts "payload.elf", so the name says too little.  A program is one of
  * ours only when two texts of that mod stand in its own image.  GTA Sliders, ViceTuner and Leonida work for every new run
  * of the game, so they are only ended when asked to (`every`).  The jailbreak is never touched, and neither is
- * ps5debug-NG: it lives inside the system's SceShellCore.
+ * ps5debug-NG: it lives inside the system's SceShellCore.  VI.QSSR is recognized only to be left alone: its code comes
+ * from Leonida's, so it holds one of Leonida's texts.
  */
 #include "reset.h"
 #include <ctype.h>
@@ -27,8 +28,12 @@ static const struct { const char *name, *text[2]; } MODS[KINDS] = {
 	[SLIDERS] = {"GTA Sliders", {"GTA Sliders has stopped.", "/data/body-sliders/"}},
 	[TUNER] = {"ViceTuner", {"ViceTuner: ", "/data/vicetuner/"}},
 	[LEONIDA] = {"Leonida", {"Leonida Enhanced: ", "/data/leonida-ee/"}},
+	[QSSR] = {"VI.QSSR", {"[VI.QSSR] ", "/data/VI-QSSR"}},
 };
 /* The pack's ids of those that the next Start loads again, when they are switched on. */
+#ifdef RESET_SOURCE /* which reset this is: the pack and GTA Reset must carry the same */
+static const char SOURCE_MARK[] __attribute__((used)) = "GTA-RESET-SOURCE=" RESET_SOURCE;
+#endif
 static const char *const ON_ID[KINDS] = {[TUNER] = "tuner", [LEONIDA] = "leonida"};
 
 static int has(const char *text, const char *word)
@@ -81,6 +86,8 @@ static int look_at(int pid, uint64_t at, uint64_t end)
 		kept = n < OVERLAP ? n : OVERLAP;
 		memmove(data, data + n - kept, kept);
 	}
+	if (seen[PACK] == 3) return PACK; /* its image, with this file in it, holds VI.QSSR's texts too */
+	if (seen[QSSR] == 3) return QSSR; /* before Leonida, whose texts it may hold */
 	for (int k = 0; k < KINDS; ++k)
 		if (seen[k] == 3) return k;
 	return -1;
@@ -106,7 +113,7 @@ int kind_of(int pid, int everywhere)
 /* The same things that keep the pack or a mod from starting a second time.  NULL: all free. */
 static const char *still_there(int inside)
 {
-	if (!inside && port_taken(PACK_PORT)) return MODS[PACK].name;
+	if (inside != FOR_THE_PAGE && port_taken(PACK_PORT)) return MODS[PACK].name;
 	if (port_taken(REPLAY_PORT)) return MODS[REPLAY].name;
 	if (port_taken(VIMOD_PORT)) return MODS[VIMOD].name;
 	if (file_locked(MODS[SHORTCUTS].text[1])) return MODS[SHORTCUTS].name;
@@ -165,12 +172,124 @@ static int stop_all(int everywhere, unsigned wanted, int every)
 	return stopped;
 }
 
+void added_read(Added *out)
+{
+	char line[128];
+	long boot = 0, now = booted();
+	memset(out, 0, sizeof(*out) * ADDED_MOST);
+	FILE *f = fopen(ADDED_LIST, "r");
+	if (!f) return;
+	if (now > 0 && fgets(line, sizeof(line), f) && sscanf(line, "boot %ld", &boot) == 1 && boot == now)
+		while (fgets(line, sizeof(line), f)) {
+			int i, pid, keep, at = 0;
+			line[strcspn(line, "\r\n")] = 0;
+			if (sscanf(line, "%d %d %d %n", &i, &pid, &keep, &at) != 3 || i < 0 || i >= ADDED_MOST || pid <= 1 || !at) continue;
+			out[i].p.pid = pid, out[i].keep = !!keep;
+			snprintf(out[i].p.name, sizeof(out[i].p.name), "%s", line + at);
+		}
+	fclose(f);
+}
+void added_write(const Added *in)
+{
+	FILE *f = fopen(ADDED_LIST, "w");
+	if (!f) return;
+	fprintf(f, "boot %ld\n", booted());
+	for (int i = 0; i < ADDED_MOST; ++i)
+		if (in[i].p.pid) fprintf(f, "%d %d %d %s\n", i, in[i].p.pid, in[i].keep, in[i].p.name);
+	fclose(f);
+}
+
+const char *switched_on(const char *path, char *line, int cap)
+{
+	FILE *f = fopen(path, "r");
+	const char *on = NULL;
+	while (f && !on && fgets(line, cap, f))
+		if (!strncmp(line, "on=", 3)) {
+			line[strcspn(line, "\r\n")] = 0;
+			on = line + 3;
+		}
+	if (f) fclose(f);
+	return on;
+}
+
+/* Whether Payload Manager's list has a file of `word` that the pack's Start would take. */
+static int listed(const char *list, const char *word)
+{
+	static const char KEY[] = "\"filename\"";
+	char file[256];
+	for (const char *at = list; at && (at = strstr(at, KEY)); ) {
+		at += sizeof(KEY) - 1;
+		at += strspn(at, " :");
+		if (*at++ != '"') continue;
+		size_t n = strcspn(at, "\"");
+		snprintf(file, sizeof(file), "%.*s", (int)(n < sizeof(file) ? n : sizeof(file) - 1), at);
+		if (file[0] != '-' && has(file, word) && !has(file, "openleonida")) return 1;
+	}
+	return 0;
+}
+
+const char *reset_on(const char *on, const char *list, char *out, size_t cap)
+{
+	snprintf(out, cap, "%s", on ? on : "tuner,leonida");
+	for (int k = EVERY; k < KINDS; ++k) {
+		if (!ON_ID[k] || listed(list, k == TUNER ? "vicetuner" : "leonida")) continue;
+		char *at = out;
+		size_t n = strlen(ON_ID[k]);
+		while ((at = strstr(at, ON_ID[k]))) {
+			if ((at == out || at[-1] == ',') && strchr(",", at[n])) {
+				memmove(at, at + n + (at[n] == ','), strlen(at + n + (at[n] == ',')) + 1);
+				continue;
+			}
+			at += n;
+		}
+	}
+	return out;
+}
+
+/* The added mods that the pack started and that still run, by the same number and name: how many could not be ended, or
+ * -1 when the game was opened.  `stopped` counts the others. */
+static int stop_added(int *stopped)
+{
+	static Added all[ADDED_MOST];
+	static Proc now[512];
+	char line[160];
+	int bad = 0, n = list_procs(now, 512);
+	added_read(all);
+	if (n < 0) return 0;
+	for (int i = 0; i < ADDED_MOST; ++i) {
+		int runs = 0;
+		for (int k = 0; k < n && !runs; ++k) runs = now[k].pid == all[i].p.pid && !strcmp(now[k].name, all[i].p.name);
+		if (!all[i].p.pid) continue;
+		if (!runs) {
+			all[i].p.pid = 0;
+			continue;
+		}
+		if (all[i].keep) {
+			snprintf(line, sizeof(line), "left running: an added mod that is started once per PS5 session: %s (%d)", all[i].p.name, all[i].p.pid);
+			note(line);
+			continue;
+		}
+		if (game_open()) {
+			added_write(all);
+			return -1;
+		}
+		int no = stop_proc(all[i].p.pid);
+		snprintf(line, sizeof(line), "%s an added mod: %s (%d)", no ? "could not stop" : "stopped", all[i].p.name, all[i].p.pid);
+		note(line);
+		if (no) ++bad;
+		else all[i].p.pid = 0, ++*stopped;
+	}
+	added_write(all);
+	return bad;
+}
+
 int run_reset(int inside, int every, const char *on)
 {
 	unsigned wanted = (1u << EVERY) - 1;
 	for (int k = EVERY; k < KINDS && every; ++k)
-		if (!ON_ID[k] || is_on(on, ON_ID[k])) wanted |= 1u << k;
-	const char *OPENED = inside ? "GTA VI is open. Save, close the game, then stop the mods again." : "GTA VI is open. Save, close the game, then start GTA Reset again.";
+		if (k != QSSR && (!ON_ID[k] || is_on(on, ON_ID[k]))) wanted |= 1u << k;
+	static const char *const OPEN[] = {"GTA VI is open. Save, close the game, then start GTA Reset again.", "GTA VI is open. Save, close the game, then stop the mods again.", "GTA VI is open. Save, close the game, then start GTA 6 Mod Manager again."};
+	const char *OPENED = OPEN[inside];
 	const char *left = NULL;
 	char line[256];
 	int stopped = 0;
@@ -203,8 +322,22 @@ int run_reset(int inside, int every, const char *on)
 		tell(line);
 		return 1;
 	}
+	int stuck = stop_added(&stopped);
+	if (stuck < 0) {
+		tell(OPENED);
+		return 1;
+	}
+	if (stuck) {
+		tell("The pack's mods are stopped, but a mod that you added is still running. Restart the PS5 before you start it again.");
+		return 0;
+	}
 	char kept[160] = "";
 	if (g_stuck[0]) snprintf(kept, sizeof(kept), "\nNot closed: %s. The next Start keeps using what still runs.", g_stuck);
+	if (inside == AT_THE_START) {
+		snprintf(line, sizeof(line), "%s%s", stopped ? "The mods from before are stopped." : "None of the pack's mods were running.", kept);
+		tell(line);
+		return 0;
+	}
 	if (inside) {
 		snprintf(line, sizeof(line), "The mods are stopped. You can start them again.%s", kept);
 		tell(line);

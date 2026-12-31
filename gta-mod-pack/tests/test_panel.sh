@@ -64,4 +64,21 @@ rm /tmp/fake/log/start.log; HAND_LEONIDA=1 start "$1"; post /on leonida; post /r
 is "or when the list does not have it" "$(grep -c 'stopped 145' /tmp/fake/out)/$(grep -c 'left running: Leonida' /tmp/fake/log/start.log)" 0/1
 post /start; until_phase running; is "and Start goes on with it" "$(grep -c 'Leonida is running already' /tmp/fake/log/start.log)" 1
 kill $P; wait $P 2>/dev/null
+# VI.QSSR, added at the top: started once per PS5 session, whatever Stop, Reset or a new pack does
+rm -f /tmp/fake/log/settings.txt /tmp/fake/log/start.log /tmp/fake/log/added.txt; QSSR=1 start "$1"
+post /add local/VI.QSSR; post /add local/my-mod
+post /on $'x0,x1,leonida\nx0,tuner,leonida,x1,vimod,replay,game,debug,malice,shortcuts,sliders'
+sends() { grep -c "load local/VI.QSSR" /tmp/fake/out; }
+said() { grep -c "$1" /tmp/fake/log/start.log; }
+post /start; until_phase running; is "VI.QSSR is sent first" "$(sends)/$(grep -m1 '^load' /tmp/fake/out)" "1/load local/VI.QSSR"
+post /stop; until_phase idle; is "Stop leaves VI.QSSR, ends the other added mod" "$(grep -c 'stopped 88' /tmp/fake/out)/$(grep -c 'stopped 77' /tmp/fake/out)/$(said 'left running: an added mod that is started once per PS5 session: VI.QSSR.elf')" 0/1/1
+post /start; until_phase running; is "Start doesn't send it again" "$(sends)/$(said 'VI.QSSR runs already')/$(grep -c 'load local/my-mod' /tmp/fake/out)" 1/1/2
+is "Reset" "$(post /reset)" ""; until_phase idle; is "Reset leaves VI.QSSR" "$(grep -c 'stopped 88' /tmp/fake/out)/$(grep -c 'stopped 145' /tmp/fake/out)/$(said 'left running: VI.QSSR (88)')/$(get "d['says']")" "0/1/1/The mods are stopped. You can start them again."
+post /start; until_phase running; is "nor Start after Reset" "$(sends)/$(said 'VI.QSSR runs already')" 1/1
+post /stop; until_phase idle; kill $P; wait $P 2>/dev/null
+QSSR=1 QSSR_RUNS=1 start "$1"; post /start; until_phase running
+is "a new pack sees it by its lock" "$(sends)/$(said 'VI.QSSR runs already')/$(get "d['mods']['x0']")" 0/1/runs
+kill $P; wait $P 2>/dev/null
+BOOT=2 QSSR=1 start "$1"; post /start; until_phase running; is "after a restart of the PS5 it is sent again" "$(sends)" 1
+kill $P; wait $P 2>/dev/null
 grep -E "ERROR|WARNING|runtime error" /tmp/fake/err && fail=1; [ $fail = 0 ] && echo "panel: all ok"

@@ -32,4 +32,6 @@ post /back; post /switch; on 3.22; sleep .5; is "back to the starter" "$(post /b
 $W/c 2>>$W/err & on 3.24; is "and it is" "$(get 'use before')" "3.24|3.22"
 quit; rm $D/versions/*; printf 'starter=3.24\nuse=../x\nbefore=3.99\n' > $D/version.txt; $W/c 2>>$W/err & on 3.24; is "odd choice" "$(get use)" 3.24; is "its file is gone" "$(post /back)" "There is no other version to go to."
 printf 'POST /install HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999\r\n\r\nx' | timeout 1 nc -q0 127.0.0.1 9895 | tail -1; echo; is "broken off" "$(get version)" 3.24
+quit; python3 -I -c "import socket,time; s=socket.socket(); s.bind(('127.0.0.1',17446)); s.listen(1); time.sleep(4)" & H=$!; sleep .5
+$W/c 2>>$W/err & on 3.24; is "takes over from one that does not answer" "$(grep -c 'the one that runs does not answer' $D/reset.log)/$(grep -c "None of the pack's mods were running" $D/reset.log)" 1/1; wait $H
 quit; kill $L; pkill -f "$W/(a|b|c|sent)"; grep -E "ERROR|runtime error" $W/err && fail=1; [ $fail = 0 ] && echo "update: all ok"

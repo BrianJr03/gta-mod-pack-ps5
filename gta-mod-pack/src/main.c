@@ -37,10 +37,16 @@ extern const uint8_t elf_vimod[], elf_vimod_end[], elf_replay[], elf_replay_end[
     elf_shortcuts[], elf_shortcuts_end[], elf_sliders[], elf_sliders_end[];
 time_t g_began;
 static struct stat g_malice_log; /* its log before this start */
+static const char *g_log = LOG_PATH;
+
+int run_reset(int inside, int every, const char *on); /* reset.h, whose names clash with order.h's */
+const char *switched_on(const char *path, char *line, int cap);
+const char *reset_on(const char *on, const char *list, char *out, size_t cap);
+#define AT_THE_START 2
 
 void note(const char *text)
 {
-	FILE *f = fopen(LOG_PATH, "a");
+	FILE *f = fopen(g_log, "a");
 	if (!f) return;
 	fprintf(f, "%5ld s  %s\n", (long)(time(NULL) - g_began), text);
 	fclose(f);
@@ -256,6 +262,20 @@ static int take_lock(int lock)
 	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	return bind(lock, (struct sockaddr *)&sa, sizeof(sa)) || listen(lock, 1);
 }
+/* The one that runs answers nothing: it hangs, or is older than its page.  Ends it and its mods, as GTA Reset does. */
+static int take_over(int lock)
+{
+	static char settings[512], on[512];
+	g_log = LOG_DIR "/reset.log";
+	unlink(g_log);
+	note("GTA 6 Mod Manager " VERSION ": the one that runs does not answer");
+	int bad = run_reset(AT_THE_START, 1, reset_on(switched_on(SETTINGS, settings, sizeof(settings)), web(MANAGER, 0, "/list_payloads"), on, sizeof(on)));
+	g_log = LOG_PATH;
+	for (int i = 0; !bad && i < 20; ++i, usleep(250000))
+		if (!take_lock(lock)) return 0;
+	return 1;
+}
+
 int main(void)
 {
 	signal(SIGPIPE, SIG_IGN);
@@ -272,6 +292,13 @@ int main(void)
 		for (int i = 0; gives_way && bad && i < 20; ++i) {
 			usleep(250000);
 			bad = take_lock(lock);
+		}
+		if (bad && !gives_way && !web(PANEL_PORT, 0, "/state")) {
+			if (take_over(lock)) { /* it told why */
+				update_ready();
+				return 1;
+			}
+			bad = 0;
 		}
 		if (bad) {
 			update_ready();

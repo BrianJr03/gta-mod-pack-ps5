@@ -31,6 +31,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 - `gta-mod-pack/parts/`: the five bundled ELFs, embedded byte for byte.
 - `gta-mod-pack/web/`: `page.in.html` (markup, CSS, early error reporter), `page.js` (the app, modern JS), `build.sh`, the generated `page.html`, and the Barlow fonts `a/b/c.woff2` (OFL).
 - `gta-mod-pack/tests/`: a fake PS5 host (`fake_ps5.c`, `host.c`, `server.py`, `loader.py`), C unit tests, headless browser tests, and `docker.sh` with its `Dockerfile` to run them.
+- `gta-reset/`: standalone GTA Reset (`main.c`, and `manager.c`, which asks the open page to reset). It builds the pack's own `src/reset.c` and `src/reset_ps5.c`; see [One reset](#one-reset-for-the-pack-and-gta-reset).
 - `tools/`: Python helpers for the computer (`vimod.py`, `together.py`). `source/`: source archives and patches for the bundled mods. Also `docs/`, `licenses/`, `versions.json`, `repo.json` (the Payload Manager source), and the release ELFs at the root.
 
 ## 2. Build
@@ -141,6 +142,14 @@ The product is called **GTA 6 Mod Manager** wherever people read it. These inter
 
 One version showed a blank TV screen yet worked on a laptop, and the cause was never found. Stay inside the lists in [PS5 browser limits](#ps5-browser-limits), keep the early error reporter, and test every build on a real PS5.
 
+### One reset, for the pack and GTA Reset
+
+- **One source:** what is closed, in which order, what stays (ps5debug-NG, the jailbreak, VI.QSSR, Leonida and ViceTuner when off or not in Payload Manager's list), the added mods and the messages are all in `src/reset.c`, with the console's side in `src/reset_ps5.c`. `GTA6 MM.elf` and `GTA Reset.elf` both build these files. Only the entry points differ: the page's `/stop` and `/reset` (`stop_mods` in `panel.c`), the pack's start when the one that runs doesn't answer (`take_over` in `main.c`), and `gta-reset/src/main.c`. `run_reset`'s first argument says which (`BY_GTA_RESET`, `FOR_THE_PAGE`, `AT_THE_START`).
+- **Added mods** are known by `/data/gta-mod-pack/added.txt` (number, pid, keep, process name, after the PS5's boot time), which `added.c` writes and `reset.c` reads, so GTA Reset and a later start of the pack end the same ones. An entry from before a restart of the PS5 is ignored.
+- **VI.QSSR** is recognized by its two texts and is never ended, and an added VI.QSSR is never sent twice in one PS5 session (`qssr_runs`: its lock, UDP 47992). Its code comes from Leonida's, so it holds one of Leonida's texts; the pack's own image holds VI.QSSR's texts (from `reset.c`), so `look_at` checks the pack first, then VI.QSSR, then the rest.
+- **Enforced by the tests:** both Makefiles put `GTA-RESET-SOURCE=<SHA-256 of reset.c, reset.h, reset_ps5.c>` into the ELF. `test_sources.cjs` fails when the root `GTA Reset.elf` doesn't carry the hash of the files as they are, when the last line of `gta-reset/versions.txt` isn't that hash with the version in `gta-reset/src/main.c`, when a version appears there twice, or when `gta-reset.json` doesn't offer that file. For `GTA6 MM.elf`, the same check runs when the root file is the version in `panel.h`, that is at a release. `test_reset.c` runs all three entry modes on the same programs and checks that they end the same ones.
+- **So, after any change to the shared files:** give GTA Reset a new version (`VERSION` in `gta-reset/src/main.c` and a new line in `gta-reset/versions.txt`), build it (`gta-reset/Makefile`), copy `gta-reset.elf` to `GTA Reset.elf` at the root and commit it, then point `gta-reset.json` (its own Payload Manager source, id `gta-reset` forever) at that commit in a second commit.
+
 ### Security
 
 - Only `localhost` or an IP Host gets an answer, and every POST needs `X-GTA-Mod-Pack` (see [The HTTP API](#3-the-http-api)).
@@ -174,7 +183,8 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings, the tabs in the address on the laptop (opened from a link, back and forward, Escape, reload, title) and the TV ignoring them. |
 | `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
-| `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
+| `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c` (all three entry modes, VI.QSSR, the added mods' list), Malice log parsing, `web()` against `server.py` (port 18999). |
+| `test_sources.cjs` | `repo.json` against `versions.json`, and `gta-reset.json`, `GTA Reset.elf` and `gta-reset/versions.txt` against the shared reset (see [One reset](#one-reset-for-the-pack-and-gta-reset)). |
 
 ### Setup and run (Docker)
 

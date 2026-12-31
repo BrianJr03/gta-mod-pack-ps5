@@ -17,12 +17,29 @@ int stop_proc(int pid);                           /* 0: it is gone */
 void nap(int seconds);
 void tell(const char *text);                      /* the PS5's notification, and the log */
 void note(const char *text);                      /* the log only */
-/* `inside`: it is the pack that does it, for its page.  `every`: also GTA Sliders, and ViceTuner and Leonida when `on` (the
+/* `inside`: who does it, one of the three below.  `every`: also GTA Sliders, and ViceTuner and Leonida when `on` (the
  * pack's ids, as after "on=" in its settings.txt) has them, because the next Start loads only those again.  `on` NULL: all
  * are on, as without settings.  0: all are gone. */
 int run_reset(int inside, int every, const char *on);
+enum { BY_GTA_RESET, FOR_THE_PAGE, AT_THE_START }; /* the last: the pack, as it starts, when the one that runs doesn't answer */
 
 /* EVERY and after: only with `every`.  ps5debug-NG is not among them: it lives inside the system's SceShellCore. */
-enum { PACK, MALICE, SHORTCUTS, REPLAY, REPLAY_MENU, VIMOD, EVERY, SLIDERS = EVERY, TUNER, LEONIDA, KINDS };
+/* QSSR, VI.QSSR, is never ended: it waits for every new run of the game, and is to be started once per PS5 session. */
+enum { PACK, MALICE, SHORTCUTS, REPLAY, REPLAY_MENU, VIMOD, EVERY, SLIDERS = EVERY, TUNER, LEONIDA, QSSR, KINDS };
 int kind_of(int pid, int everywhere);             /* one of the above, or -1 */
+
+/* The added mods that the pack started, in ADDED_LIST, so that GTA Reset and the next start of the pack know them too.
+ * Its first line is booted(): after a restart of the PS5 the list is of no use.  `keep`: never ended (VI.QSSR). */
+#define ADDED_MOST 12
+typedef struct { Proc p; int keep; } Added;
+extern const char ADDED_LIST[];                   /* each program's own path */
+long booted(void);                                /* when the PS5 started; 0: not known */
+void added_read(Added *out);                      /* ADDED_MOST of them; pid 0: none */
+void added_write(const Added *in);
+int qssr_runs(void);                              /* VI.QSSR holds its lock, UDP 127.0.0.1:47992 */
+/* The ids after "on=" in settings.txt at `path`, which the pack's next Start goes by.  NULL: none are saved, so all are on. */
+const char *switched_on(const char *path, char *line, int cap);
+/* `on` without ViceTuner and Leonida when Payload Manager's `list` (NULL: no answer) has no file of theirs: the next Start
+ * could not load them again, so Reset leaves them.  `on` NULL: all.  The same for the pack's page and for GTA Reset. */
+const char *reset_on(const char *on, const char *list, char *out, size_t cap);
 #endif

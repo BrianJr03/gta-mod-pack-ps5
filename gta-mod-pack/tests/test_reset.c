@@ -1,6 +1,6 @@
 /* reset.c on made-up programs, whose memory is that of the real files as the ELF loader puts them down.  argv[1]: the
- * pack's folder, with the built gta-mod-pack.elf.  VICETUNER, LEONIDA, PS5DEBUG: their real files, when there; without
- * them ViceTuner and Leonida are made up of their two texts. */
+ * pack's folder, with the built gta-mod-pack.elf.  VICETUNER, LEONIDA, QSSR, PS5DEBUG: their real files, when there;
+ * without them ViceTuner and Leonida are made up of their two texts, and VI.QSSR of its two and Leonida's. */
 #include "../src/reset.h"
 #include <assert.h>
 #include <elf.h>
@@ -12,6 +12,8 @@ typedef struct { Proc p; uint8_t *mem; size_t code, size; int kind, dead, hard, 
 static Fake g[32];
 static int g_n, g_game, g_game_at, g_time, g_blind, g_asked, g_no_list;
 static char g_said[65536], g_order[1024];
+const char ADDED_LIST[] = "/tmp/test_reset_added.txt";
+long booted(void) { return 1234; }
 void nap(int s) { g_time += s; }
 void note(const char *t) { strcat(strcat(g_said, t), "|"); }
 void tell(const char *t) { strcat(g_said, "TELL "); note(t); }
@@ -102,6 +104,7 @@ static void fresh(void)
 	for (int i = 0; i < g_n; ++i) free(g[i].mem);
 	g_n = g_game = g_game_at = g_time = g_blind = g_asked = g_no_list = 0;
 	g_said[0] = g_order[0] = 0;
+	remove(ADDED_LIST);
 	char parts[512];
 	snprintf(parts, sizeof(parts), "%s/parts", g_parts);
 	add(parts, "-vimodloader.elf", "payload.elf", VIMOD);
@@ -113,6 +116,9 @@ static void fresh(void)
 	add(parts, "gta-sliders.elf", "payload.elf", SLIDERS);
 	real_or_made_up("VICETUNER", "ViceTuner.elf", TUNER, "ViceTuner: Preset %u/%u", "/data/vicetuner/config.txt");
 	real_or_made_up("LEONIDA", "leonida-ee.elf", LEONIDA, "Leonida Enhanced: ", "/data/leonida-ee/settings.txt");
+	/* never ended, even with Leonida's texts in it */
+	real_or_made_up("QSSR", "VI.QSSR.elf", QSSR, "[VI.QSSR] %s\n", "/data/VI-QSSR/payload.log");
+	if (!getenv("QSSR")) strcpy((char *)g[g_n - 1].mem + 0x7000, "Leonida Enhanced: "), strcpy((char *)g[g_n - 1].mem + 0x8000, "/data/leonida-ee/settings.txt");
 	/* not to be touched, whatever is in their memory */
 	static const char *const JAILBREAK[] = {"pldmgr.elf", "elfldr.elf", "kstuff.elf", "nanodns.elf", "shadowmountplus.elf", "ftpsrv.elf", "klogsrv.elf", "nexhen.elf", "fs_cleaner.elf", "SceShellUI", "SceShellCore", "ps5debug-NG_v1.3.5."};
 	for (size_t i = 0; i < sizeof(JAILBREAK) / sizeof(*JAILBREAK); ++i) add(g_parts, "gta-mod-pack.elf", JAILBREAK[i], -1), g[g_n - 1].posing = 1;
@@ -124,7 +130,7 @@ static void fresh(void)
 static int posing_leonida(void) { return g_n - 1 - !!getenv("PS5DEBUG") - !!getenv("OTHER"); }
 /* Before a reset that ends every mod: the made-up Leonida with the pack's memory would go too, and rightly. */
 static void every_fresh(void) { fresh(); g[posing_leonida()].dead = 1; }
-static void others_live(void) { for (int i = 0; i < g_n; ++i) assert(g[i].kind >= 0 || !g[i].dead || i == posing_leonida()); }
+static void others_live(void) { for (int i = 0; i < g_n; ++i) assert((g[i].kind >= 0 && g[i].kind != QSSR) || !g[i].dead || i == posing_leonida()); }
 static void stays_live(void) { others_live(); for (int i = 0; i < g_n; ++i) assert(g[i].kind < EVERY || !g[i].dead); }
 int main(int argc, char **argv)
 {
@@ -132,7 +138,7 @@ int main(int argc, char **argv)
 	g_parts = argv[1];
 	fresh();
 	for (int i = 0; i < g_n; ++i) if (!g[i].posing) { int k = kind_of(g[i].p.pid, 0); if (k != g[i].kind) { printf("%d %s: %d not %d\n", i, g[i].p.name, k, g[i].kind); return 1; } }
-	assert(!run_reset(0, 0, NULL) && strstr(g_said, "TELL Done.") && !strcmp(g_order, "0 1 2 3 4 5 ") && strstr(g_said, "left running: ViceTuner")); stays_live();
+	assert(!run_reset(0, 0, NULL) && strstr(g_said, "TELL Done.") && !strcmp(g_order, "0 1 2 3 4 5 ") && strstr(g_said, "left running: ViceTuner") && strstr(g_said, "left running: VI.QSSR")); stays_live();
 	/* nothing runs */
 	fresh(); for (int i = 0; i < 6; ++i) g[i].dead = 1;
 	assert(!run_reset(0, 0, NULL) && strstr(g_said, "None of") && !g_order[0]); stays_live();
@@ -150,7 +156,7 @@ int main(int argc, char **argv)
 	fresh(); assert(!run_reset(1, 0, "tuner,leonida") && strstr(g_said, "The mods are stopped.") && !strstr(g_said, "Not closed")); stays_live();
 
 	/* every mod: GTA Sliders always, ViceTuner and Leonida when they are switched on */
-	every_fresh(); assert(!run_reset(0, 1, NULL) && strstr(g_said, "TELL Done.") && !strcmp(g_order, "0 1 2 3 4 5 6 7 8 ")); others_live();
+	every_fresh(); assert(!run_reset(0, 1, NULL) && strstr(g_said, "TELL Done.") && !strcmp(g_order, "0 1 2 3 4 5 6 7 8 ") && strstr(g_said, "left running: VI.QSSR")); others_live();
 	every_fresh(); assert(!run_reset(1, 1, "replay,sliders,tuner,leonida,x0") && !strcmp(g_order, "0 1 2 3 4 5 6 7 8 ") && strstr(g_said, "The mods are stopped.")); others_live();
 	every_fresh(); assert(!run_reset(1, 1, "leonida,vimod") && !strcmp(g_order, "0 1 2 3 4 5 6 8 ") && strstr(g_said, "left running: ViceTuner")); others_live();
 	every_fresh(); assert(!run_reset(1, 1, "") && !strcmp(g_order, "0 1 2 3 4 5 6 ") && strstr(g_said, "left running: Leonida")); others_live();
@@ -163,6 +169,27 @@ int main(int argc, char **argv)
 	/* the game is opened meanwhile */
 	every_fresh(); g_game_at = 3; assert(run_reset(0, 1, NULL) == 1 && strstr(g_said, "GTA VI is open") && !g_order[0]); others_live();
 	every_fresh(); for (int i = 0; i < g_n; ++i) g[i].shy = 1; assert(!run_reset(0, 1, NULL) && g_asked && !strcmp(g_order, "0 1 2 4 5 6 7 8 ")); others_live(); /* GTA Replay was asked */
+	/* the pack, as it starts, in place of one that does not answer: that one goes too, and VI.QSSR stays */
+	every_fresh(); assert(!run_reset(AT_THE_START, 1, "tuner") && strstr(g_said, "TELL The mods from before are stopped.") && !strcmp(g_order, "0 1 2 3 4 5 6 7 ") && strstr(g_said, "left running: VI.QSSR")); others_live();
+	every_fresh(); g_game = 1; assert(run_reset(AT_THE_START, 1, NULL) == 1 && strstr(g_said, "then start GTA 6 Mod Manager again") && !g_order[0]);
+	every_fresh(); for (int i = 0; i < 9; ++i) g[i].dead = 1; assert(!run_reset(AT_THE_START, 1, NULL) && strstr(g_said, "None of the pack's mods were running.") && !g_order[0]); others_live();
+	/* the added mods that the pack started, by its list: the same from the page, at its start and from GTA Reset */
+	for (int by = BY_GTA_RESET; by <= AT_THE_START; ++by) {
+		every_fresh(); made_up("My Mod.elf", -1, "x", "y"); made_up("VI.QSSR.elf", -1, "x", "y"); made_up("payload.elf", -1, "x", "y");
+		Added list[ADDED_MOST] = {0};
+		list[0] = (Added){g[g_n - 2].p, 1}, list[1] = (Added){g[g_n - 3].p, 0}, list[2] = (Added){{g[g_n - 1].p.pid, "other.elf"}, 0}, list[3] = (Added){{4242, "gone.elf"}, 0};
+		added_write(list);
+		assert(!run_reset(by, 1, NULL) && !strcmp(g_order, "0 1 2 3 4 5 6 7 8 -1 "));
+		assert(g[g_n - 3].dead && !g[g_n - 2].dead && !g[g_n - 1].dead && strstr(g_said, "stopped an added mod: My Mod.elf") && strstr(g_said, "left running: an added mod that is started once per PS5 session: VI.QSSR.elf"));
+		added_read(list); assert(list[0].p.pid == g[g_n - 2].p.pid && list[0].keep && !list[1].p.pid && !list[2].p.pid && !list[3].p.pid);
+	}
+	/* one that will not end; an old list from before a restart of the PS5 */
+	every_fresh(); made_up("My Mod.elf", -1, "x", "y"); g[g_n - 1].hard = 1;
+	{ Added list[ADDED_MOST] = {{g[g_n - 1].p, 0}}; added_write(list); }
+	assert(!run_reset(FOR_THE_PAGE, 0, NULL) && strstr(g_said, "TELL The pack's mods are stopped, but a mod that you added is still running."));
+	every_fresh(); made_up("My Mod.elf", -1, "x", "y");
+	{ FILE *f = fopen(ADDED_LIST, "w"); fprintf(f, "boot 1\n0 %d 0 My Mod.elf\n", g[g_n - 1].p.pid); fclose(f); }
+	assert(!run_reset(FOR_THE_PAGE, 0, NULL) && !g[g_n - 1].dead && !strstr(g_said, "an added mod"));
 	puts("reset: all ok");
 	return 0;
 }
