@@ -36,7 +36,8 @@ static const char *const THEME[] = {"teal", "neon", "blue", "ember"};
 enum { X0 = M_GAME + 1, ALL = X0 + ADDED, LISTED = 192 }; /* the added ones are X0, X0 + 1, ... */
 typedef struct { int on[ALL], order[ALL]; } Choice; /* order: ends with -1 */
 typedef struct { char name[NAME_LEN]; Choice c; } Profile;
-typedef struct { char slot[128], file[128], name[64]; int port; } Added; /* no slot: free.  port: of its web page, 0 when nobody said */
+/* No slot: free.  port: of its web page, 0 when nobody said.  path: where Payload Manager last said its file is, not saved. */
+typedef struct { char slot[128], file[128], name[64], path[384]; int port; } Added;
 
 static struct {
 	Added added[ADDED];                    /* the settings */
@@ -275,6 +276,7 @@ static const char *add_mod(const char *slot)
 		memcpy(g.added[i].slot, all[at].slot, sizeof(g.added->slot));
 		memcpy(g.added[i].file, all[at].file, sizeof(g.added->file));
 		name_of(&all[at], g.added[i].name);
+		memcpy(g.added[i].path, all[at].path, sizeof(g.added->path));
 		g.added[i].port = 0;
 		g.now.on[X0 + i] = 1;
 		g.listed[X0 + i] = 1;
@@ -329,6 +331,16 @@ static const char *remove_mod(const char *id)
 
 static int leftovers(void) { return port_open(VIMOD_LOCK) || port_open(REPLAY); }
 
+/* With g_lock: which added ones are in the list, and where their files are. */
+static void know(const Listed *all, int n)
+{
+	for (int i = 0; i < ADDED; ++i) {
+		if (!g.added[i].slot[0]) continue;
+		int at = find_listed(all, n, g.added[i].slot, g.added[i].file);
+		g.listed[X0 + i] = at >= 0;
+		memcpy(g.added[i].path, at >= 0 ? all[at].path : "", at >= 0 ? sizeof(g.added->path) : 1);
+	}
+}
 static void look(void) /* which of the three are in Payload Manager's list */
 {
 	static const struct { int mod; const char *word; } THREE[] = {{M_LEONIDA, "leonida"}, {M_TUNER, "vicetuner"}, {M_DEBUG, "ps5debug"}};
@@ -341,8 +353,7 @@ static void look(void) /* which of the three are in Payload Manager's list */
 	Listed *all = list ? malloc(sizeof(*all) * LISTED) : NULL;
 	int n = all ? read_payloads(list, all, LISTED) : 0;
 	pthread_mutex_lock(&g_lock);
-	for (int i = 0; i < ADDED && all; ++i)
-		if (g.added[i].slot[0]) g.listed[X0 + i] = find_listed(all, n, g.added[i].slot, g.added[i].file) >= 0;
+	if (all) know(all, n);
 	pthread_mutex_unlock(&g_lock);
 	free(all);
 }
@@ -381,6 +392,7 @@ static void *start_mods(void *old)
 		if (how == DONE) g.says[0] = 0;
 	}
 	pthread_mutex_unlock(&g_lock);
+	look(); /* for the page: where the added ones are now */
 	return NULL;
 }
 static void *stop_mods(void *old)
@@ -547,6 +559,10 @@ static size_t state(char *into, size_t cap)
 		fclose(f);
 	}
 	log[n] = 0;
+	static char paths[ADDED][sizeof(g.added->path)];
+	int gone[ADDED];
+	LOCKED(for (int i = 0; i < ADDED; ++i) memcpy(paths[i], g.added[i].path, sizeof(*paths)));
+	for (int i = 0; i < ADDED; ++i) gone[i] = file_gone(paths[i]);
 	pthread_mutex_lock(&g_lock);
 	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s", PHASE[g.phase], g.by_itself ? "true" : "false");
 	put(&o, ",\"layout\":\"%s\",\"theme\":\"%s\"", LAYOUT[g.layout], THEME[g.theme]);
@@ -559,7 +575,9 @@ static size_t state(char *into, size_t cap)
 		put_text(&o, g.added[i].name);
 		put(&o, ",\"file\":");
 		put_text(&o, g.added[i].file);
-		put(&o, ",\"port\":%d}", g.added[i].port);
+		put(&o, ",\"path\":");
+		put_text(&o, g.added[i].path);
+		put(&o, ",\"port\":%d,\"missing\":%s}", g.added[i].port, gone[i] && !strcmp(paths[i], g.added[i].path) ? "true" : "false");
 	}
 	put(&o, "]");
 	put(&o, ",\"profiles\":[");
@@ -591,6 +609,7 @@ static size_t offer(char *into, size_t cap)
 	int n, k = 0;
 	Listed *all = read_list(&n);
 	if (!all) return 0;
+	LOCKED(know(all, n)); /* a file put back shows at once */
 	put(&o, "[");
 	for (int i = 0; i < n && o.n + 1000 < cap; ++i) {
 		char name[64];

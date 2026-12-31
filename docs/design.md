@@ -109,7 +109,9 @@ The ring is a `box-shadow`, so a control that needs an outline of its own draws 
 
 ### States to design
 
-Loading, empty (with a next action), error, connection lost and reconnecting, "Missing" (a mod switched on but not in Payload Manager's list, which today contradicts itself as "On" plus "left out"), running, failed, done. Every state also has a focus target for the D-pad.
+Loading, empty (with a next action), error, connection lost and reconnecting, "Missing", running, failed, done. Every state also has a focus target for the D-pad.
+
+**Missing (built, #22).** An added mod whose file is gone, or that left Payload Manager's list. Its row shows a cross icon and "Missing" in `--bad` where "On" or "Off" would be, the hint says why ("Its file is gone, so it is left out"), and the switch reads off with `aria-disabled`. The row stays a focus stop: Cross on it only shows its details. The details panel has a danger line with the same icon, where the file was, how to fix it (put the .elf back in Payload Manager; on the TV also "on a computer"), and Remove on both screens. Start ("Start 3 mods") and the Launcher tiles ("8 mods" and the names) count it out, and Status shows "File missing" for it after a run. The pack's own mods that aren't in the list (ViceTuner, Leonida) keep their old hint.
 
 ## 5. Flows
 

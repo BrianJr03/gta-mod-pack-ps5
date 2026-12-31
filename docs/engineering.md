@@ -44,7 +44,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 `panel.c` serves everything (`panel.c:733-786`). Every response carries `Connection: close`, `nosniff` and `X-Frame-Options: DENY`. Fonts are cached for a day and everything else is `no-store` (`panel.c:610-612`).
 
 - **`GET /`** the page, **`/a.woff2 /b.woff2 /c.woff2`** the fonts.
-- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `port`), `profiles[]`, `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
+- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `path`, `port`, `missing`; see [Added mods](#added-mods)), `profiles[]`, `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
 - **`GET /list`**: payloads in Payload Manager that can be added (`panel.c:565`).
 - **POST** `/note /on /by-itself /look /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user. `/look` takes `<layout> <theme>` (one space, no newline, for example `launcher teal`) and refuses any name not in `LAYOUT` or `THEME` in `panel.c` with "That look is not known.", so a bad value can never reach the page.
 - **Guards:** `host_ok` accepts only `localhost` or a numeric IP as the Host (`panel.c:633`), which blocks DNS rebinding. Every POST needs the `X-GTA-Mod-Pack` header (`panel.c:747`), which another site's page can't send without a preflight. A laptop that opens the page as `ps5.local` gets a 403, so docs must say "the PS5's IP address".
@@ -56,6 +56,15 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 - Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, the home layout and the theme) is saved on the PS5, so the TV and the laptop always match.
 
 - **Older versions and the new lines.** `load()` skips any line it doesn't know, so 3.25.1 and older read a file with `layout=` and `theme=` without trouble. They write the file without those lines, though, so going back to one of them and changing a setting returns the look to Start first. An unknown `layout=` or `theme=` value (a newer version's theme) also falls back to the first entry of its list.
+
+### Added mods
+
+- An added mod is kept as Payload Manager's `slot` and `filename` (`settings.txt`, `mod=`), and started with `/loadpayload:<slot>` on port 8084. The pack never holds the file itself.
+- **Where its file is:** Payload Manager's `/list_payloads` gives each item a `path`. The pack keeps it in memory per added mod (`Added.path`, never saved), from `look()` when it starts, `/add`, the Add a mod list (`offer()`) and the end of every Start. A path that is too long (384 bytes or more) or holds a `?` (a letter `json_string()` could not keep) is treated as not known.
+- **`missing`** is true when that path is known and `stat()` says nothing is there any more (`ENOENT` or `ENOTDIR`, `file_gone()` in `order.c`). Any other answer, an empty path or an older Payload Manager without `path` counts as there, so a mod is never left out by mistake. The check runs on every `/state` (at most 12 `stat()` calls, outside the lock): the page polls about once a second, and a `stat()` costs far less than asking Payload Manager for its list, which takes a 512 KB answer and up to 4 s.
+- Payload Manager lists a slot from its own records, not from the file, so deleting only the `.elf` keeps it in the list and its `/loadpayload` fails. Deleting the slot's folder, or removing it in Payload Manager, takes it out of the list: then it shows in `unlisted[]` instead. The page treats both as Missing. Payload Manager's own guide asks other payloads not to read or write `/data/pldmgr/`; a `stat()` of the path it publishes opens nothing there.
+- **At Start** (`run_extra`, `order.c`): an added mod that isn't in the list, or whose file is gone, is not started. Its state is `failed`, `start.log` gets "<name>: its file is gone from <path>, so it is left out", and the run ends with "Not loaded this time: <name>. The other mods keep running." The rest start as usual.
+- When the file is put back at the same path, the next `/state` clears `missing`. A copy that comes back under another slot is found by its file name the next time the list is read (Start, Add a mod, or a restart of the pack).
 
 ### Updates
 
@@ -160,7 +169,7 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 57 KB (57,531 bytes with the four themes and the Launcher polish; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 57 KB (58,905 bytes with the four themes, the Launcher polish and the Missing state; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing
@@ -179,6 +188,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings, the tabs in the address on the laptop (opened from a link, back and forward, Escape, reload, title) and the TV ignoring them. |
 | `test_launcher.cjs` | The Launcher: the layout chosen on Settings with the D-pad on the TV and shown on an open laptop page and back, Start <profile> focused on open, Left/Right and Cross on a tile, Customize, L1 (dialog, Change order, Customize, leave), Escape and Back to profiles, and the theme picker (D-pad to it, Cross applies it at once, the other screen follows). `SHOTS=<dir>` saves its screenshots there. |
 | `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
+| `test_missing.cjs` | An added mod whose file is deleted (#22): `missing` in `/state`, the Missing row and details on the TV and the laptop, the D-pad on and around that row, Start and the Launcher tiles counting it out, Start leaving it out with its log line while the rest run, "File missing" on Status, and the file put back. `SHOTS=<dir>` saves its screenshots there. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
 
@@ -199,6 +209,7 @@ The full run takes about 3 minutes. It rebuilds `page.html` from the sources, so
 - **Laptop:** open `http://<this computer's IP>:9895`. The server only accepts `localhost` or an IP address as the host.
 - **Open or close the game after Start:** `docker exec fakeps5 touch /tmp/fake/game`, then `rm` the same file.
 - **Make Malice Menu fail:** `docker exec fakeps5 touch /tmp/fake/malice-fails`.
+- **Make an added mod go missing:** add FPS <Counter>, then `docker exec fakeps5 rm /tmp/fake/pl/fps.elf` (the fake makes it again each time it starts).
 - **Settings and logs:** they're in `/tmp/fake/log`. A command sent by hand needs the header `X-GTA-Mod-Pack: 1`.
 - **Stop it:** `docker rm -f fakeps5`. Stop it before a full run, which needs the same ports.
 
@@ -213,6 +224,7 @@ node tests/test_added.cjs /tmp/fake_ps5
 node tests/test_pages.cjs /tmp/fake_ps5
 node tests/test_stopped.cjs /tmp/fake_ps5
 node tests/test_launcher.cjs /tmp/fake_ps5
+node tests/test_missing.cjs /tmp/fake_ps5
 bash tests/test_update.sh && node tests/test_switch.cjs
 ```
 
