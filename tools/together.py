@@ -32,7 +32,7 @@ STAGES = ["vimodloader", "replay", "all"]
 FILES = {
     "-vimodloader.elf": "798b1d6a221e275b8824c99adfa239a89f01dd7a3e1569a9aaba979de4a3799e",
     "-mission-replay.elf": "9845ccb9a203f5fbd681c22dd54cda8af219b0215478b60ce470b5c1d22f4ff9",
-    "-malice.elf": "0c0f3634b0600a6be206d9dad1fe360511c81c2af3ebdce498c13a707ad28989",
+    "-malice.elf": "83f1cd0079a9a9525f6c10452947aaa06a90c1ae0900ea5d0b1cf9fc5b18f0df",
 }
 DEBUG_PORT = 744
 

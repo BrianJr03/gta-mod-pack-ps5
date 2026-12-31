@@ -48,7 +48,7 @@ Each point says how sure it is. **Seen** = seen on that console. **Source** = re
 - **Mission Replay and Leonida Enhanced:** made to run together. Leonida goes first, before the game starts.
 - **Mission Replay and the normal Malice Menu:** not together. Both replace the same script slot and each expects the game's own function there.
 - **The normal Malice Menu and Leonida:** not together. They change more than 25 of the same places in the game's code.
-- **The Malice build "beside" (malice-beside) and Leonida:** together (Seen, version 2). It goes in through data alone, like Malice does for store copies, takes its moment of memory at 0xE6E3BF0 (0x100 bytes), and calls what was in the slots before.
+- **The Malice build "beside" (malice-beside) and Leonida:** together (Seen, version 2). It goes in through data alone, like Malice does for store copies, takes its moment of memory at 0xE6E3BF0 (0x100 bytes; from pack 3.25.1 at 0xE6E3280 when the first is taken, as VI.QSSR 0.2.7 does), and calls what was in the slots before.
 - **All three:** Mission Replay has to be in before the Malice build (Untested on the console, ok in the simulated game). Only one of them may replay missions, as both change the same marks.
 - **Replay in the Malice build:** the replay itself needs only data and natives. Only its button in the Story Recap needs the text lookup at 0x1E19C40, which Leonida also hooks. So it has a list in the menu instead (Untested on the console, ok in the simulated game).
 - **Malice's check that the game runs:** it looks at the game's clock at 0xDC08A38 for two seconds. Its first try on the console said the game was not running. Looking at the game's milliseconds at 0xE6B5D30 too, and waiting for up to two minutes, fixed it.

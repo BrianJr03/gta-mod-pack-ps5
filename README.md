@@ -54,6 +54,8 @@ Leonida Enhanced has to be in the list while it is switched on, and ps5debug-NG 
 
 ## Status
 
+**Tested: 3.25.1 with [VI.QSSR](https://github.com/Clippy95/VI.QSSR) 0.2.7 on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42): QSSR upscaled from 1080p to 1440p while all the pack's mods ran (Leonida Enhanced on, and once off), and Malice Menu loaded and worked beside it over a long session. ViceTuner was off: it makes VI.QSSR skip itself. See [VI.QSSR](#viqssr).
+
 **Tested: 3.25 ran on a PS5 on 2026-12-30** (PPSA38500, firmware 14.42), with the page on the TV: the page opened by itself, starting and stopping the mods with GTA VI closed, and the mods in the game. Installing it from the Payload Manager source worked too.
 
 **Tested: pack 3.24 ran on a PS5 on 2026-12-30** (PPSA38500, 01.003.001, firmware 14.42), with the page on the TV and on a computer: starting the mods, an added mod, moving mods and back to the standard order, opening the mods' pages, Reset, and an update and back. Not tested yet: downloading an update from GitHub, and playing with the pack's mods in another order. [GTA Reset 2](#play-again-without-restarting-the-ps5) ran there with pack 3.20.
@@ -201,6 +203,19 @@ A mod that does not go in never holds back the ones after it. At the end a messa
 
 GTA Replay waits for VIModLoader up to three minutes, and up to one minute when VIModLoader does nothing, for example with all its mods off.
 
+## VI.QSSR
+
+From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI.QSSR) (Sony's QSSR upscaler as a GTA VI mod, by Clippy95). Before 3.25.1, Malice Menu didn't load next to it (`cannot ask for memory (room 0x0 ...)` in `/data/malice_loader.log`).
+
+1. Restart the PS5 and jailbreak it.
+2. Start VI.QSSR from Payload Manager (or send it to the ELF loader) **before** GTA VI. It needs `libScePsmlMfsr2b.prx` in `/data/VI-QSSR/`, which is not included anywhere here.
+3. In GTA 6 Mod Manager, **switch ViceTuner off**, then press Start as usual.
+4. Turn QSSR on in the game under Settings > Display > Upscaling.
+
+- With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
+- With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
+- Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
+
 ## Good to know
 
 - Malice goes in after the first three and in three stages, a few seconds apart. The build that did it all at once crashed the game.
@@ -216,7 +231,7 @@ GTA Replay waits for VIModLoader up to three minutes, and up to one minute when 
 | Folder | Content |
 |---|---|
 | `gta-mod-pack/` | source of the single file, its page in `web/`, its tests, and in `parts/` the five builds in it |
-| `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`. VIModLoader: 32 bytes of beta 0.35 |
+| `source/` | the whole source of GTA Replay, GTA Shortcuts, GTA Sliders and GTA Reset, and how the others differ from the originals. Malice: `malice-beside-3.patch` on commit d82dfd8, then `malice-beside-8.patch`, then `malice-beside-9.patch`. VIModLoader: 32 bytes of beta 0.35 |
 | `tools/` | `together.py`, the same from a computer, one mod more each time. It wants the files of `gta-mod-pack/parts/` next to it |
 | `licenses/` | notices of what the mods contain, see [LICENSES.md](LICENSES.md) |
 | `docs/` | what we learned about the game on this console, [how the control page was built](docs/mod-manager-page.md), and guides for working on it: [design](docs/design.md) and [engineering](docs/engineering.md) |
