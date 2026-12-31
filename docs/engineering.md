@@ -2,7 +2,7 @@
 
 How the pack and its web page fit together, the rules that keep users' consoles working, and how to test a change. Read it before touching `gta-mod-pack/`. Designers start with [design.md](design.md); the story of how the page came to be is in [mod-manager-page.md](mod-manager-page.md).
 
-Line references are to the `chore/rename-gta-mod-manager` branch and drift as the code changes: search for the name next to them.
+Line references are to `main` with the Start first layout (#8) and drift as the code changes: search for the name next to them.
 
 **Contents:** [1. The system](#1-the-system) · [2. Build](#2-build) · [3. The HTTP API](#3-the-http-api) · [4. The page in the browser](#4-the-page-in-the-browser) · [5. Rules that must hold](#5-rules-that-must-hold) · [6. Testing](#6-testing) · [7. Shipping a change](#7-shipping-a-change) · [8. Planned work](#8-planned-work) · [9. Open items](#9-open-items)
 
@@ -35,7 +35,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 
 ## 2. Build
 
-- **Page:** `gta-mod-pack/web/build.sh <dir>` needs `typescript@5` in `<dir>/node_modules`. It compiles `page.js` to ES5 (`build.sh:6`), refuses output that contains `</script`, syntax-checks it with `new Function`, and puts it in the `@SCRIPT@` slot of `page.in.html`. **Always rebuild and commit `page.html`**, because the ELF embeds it, not the sources.
+- **Page:** `gta-mod-pack/web/build.sh <dir>` needs `typescript@5` in `<dir>/node_modules`. It compiles `page.js` to ES5 and leaves out comments and indentation (`build.sh:7`), refuses output that contains `</script`, syntax-checks it with `new Function`, and puts it in the `@SCRIPT@` slot of `page.in.html`. **Always rebuild and commit `page.html`**, because the ELF embeds it, not the sources.
 - **ELF:** run `make` in `gta-mod-pack/` with `PS5_PAYLOAD_SDK` set (SDK 2026-12-17 or newer, firmware 14.42). The one target, `gta-mod-pack.elf`, depends on `web/*` and `parts/*.elf` (`Makefile:6`).
 - **Embedding:** `parts.S` `.incbin`s the five ELFs, `page.html` and the three fonts into `.rodata` (`parts.S:2-28`). Its `.section` directives are ELF-style, so it does not assemble on macOS. Use `tests/docker.sh` (see [Testing](#6-testing)).
 
@@ -51,66 +51,68 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 
 ### State and storage
 
-- The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:353`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:180`).
+- The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:375`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:191`).
 - Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles), `start.log`, `version.txt`, `handover.txt`, `versions/`.
-- Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV.
+- Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, and later the home layout and theme) is saved on the PS5, so the TV and the laptop always match.
 
 ### Updates
 
-1. The browser fetches `versions.json` from GitHub (`LIST`, `page.js:17`). It accepts an entry only if the version and SHA-256 look right and the `url` matches `FROM`, which accepts both the `gta6-mod-pack-ps5` and the `gta6-mod-manager-ps5` prefixes.
-2. It downloads the ELF and POSTs it to `/install` with `X-SHA256` (`page.js:208`).
+1. The browser fetches `versions.json` from GitHub (`LIST`, `page.js:16`). It accepts an entry only if the version and SHA-256 look right and the `url` matches `FROM`, which accepts both the `gta6-mod-pack-ps5` and the `gta6-mod-manager-ps5` prefixes.
+2. It downloads the ELF and POSTs it to `/install` with `X-SHA256` (`install`, `page.js:217`).
 3. `update_install` checks the hash (when `X-SHA256` is sent), the ELF magic and the embedded `GTA-MOD-PACK-VERSION=` marker, writes `versions/<v>`, sets `use` to it and `before` to the running version, and deletes older kept files (`update.c:226-246`). `/back` swaps `use` and `before` (`update.c:248`), so the previous version is always kept.
 
 ### Early error reporter
 
-A tiny ES3-safe script in `page.in.html:85-90` runs before the main one. It hooks `window.onerror`, shows the fault on the page, and sends up to 10 lines to `/note`, which writes them to `start.log` (fewer than 60 lines, `panel.c:757`). So a script the PS5 can't parse still leaves a trace. Keep it first and keep it ES3.
+A tiny ES3-safe script in `page.in.html:103-110` runs before the main one. It hooks `window.onerror`, shows the fault on the page, and sends up to 10 lines to `/note`, which writes them to `start.log` (fewer than 60 lines, `panel.c:757`). So a script the PS5 can't parse still leaves a trace. Keep it first and keep it ES3.
 
 ## 4. The page in the browser
 
 ### TV or laptop
 
-`onTv` (`page.js:27`) is true for `127.0.0.1` and `localhost`. It hides typing and file features (port field, `.elf` upload, auto open) and decides whether "Open page" links get a `target`.
+`onTv` (`page.js:26`) is true for `127.0.0.1` and `localhost`. It hides typing and file features (port field, `.elf` upload, auto open), decides whether "Open page" links get a `target`, and keeps the TV out of the hash routing (see [Back, reload and hover](#back-reload-and-hover)).
 
 ### D-pad mode and Cross
 
-- An arrow key calls `setPad(true)`, which adds `body.pad` (`page.js:298`, `:329`). A mouse move of 12 px or more turns it off, except within 500 ms of a key (`:299-302`).
-- `.pad :focus` draws the focus ring (`page.in.html:17`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer.
-- Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:303`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:304-308`).
+- An arrow key calls `setPad(true)`, which adds `body.pad` (`page.js:315`, `:349`). The TV starts in D-pad mode (`:316`), so Cross on open presses the focused Start, not whatever lies under the pointer. On the laptop, `body.calm` hides the ring on Start until the first key, since script focus would draw it for a mouse. A mouse move of 12 px or more turns it off, except within 500 ms of a key (`:317-320`).
+- `.pad :focus` draws the focus ring (`page.in.html:22`), because focus set from script doesn't always match `:focus-visible`. `.pad *` hides the pointer.
+- Cross arrives as a click wherever the pointer is. In D-pad mode `mousedown` is canceled (`:321`), and a real click goes to `document.activeElement`. Links are re-clicked behind the `mine` flag (`:322-326`).
 
-### Spatial navigation (`move`, `page.js:335-355`)
+### Spatial navigation (`move`, `page.js:352-372`)
 
-- With nothing focused, it goes to `d-no` when a dialog is open, `m-<selected>` on Mods, otherwise `go` (`:337`); if that id isn't on screen, nothing happens instead of throwing. Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`.
+- With nothing focused, it goes to `d-no` when a dialog is open, otherwise to Start (`go`, `:354`); if that id isn't on screen, nothing happens instead of throwing. Left from `#detail` goes back to the selected row. Left and Right inside a `.line` walk the row, then jump into `#detail`. Down from `nav` goes to the first control in `main`. Up into `nav` from the page lands on the open tab, not the nearest one (`:371`). Left and Right stay in their part of the page, the tabs, the page or the bar with Start (`zone`, `:366`): Right from Start does nothing, instead of jumping to the details panel's GitHub link or to Reset.
 - Otherwise it scores every `button:not(:disabled), a[href], input` inside `#dialog` (when one is open) or the document: gap, plus side offset ×3, plus alignment ×0.05.
-- Elements without an `offsetParent` are skipped (`:345`). That covers `display:none`, but **not** `visibility:hidden` or `opacity:0`: those still take focus while invisible. A control that is itself `position:fixed` has no `offsetParent` either, so the D-pad can never reach it.
-- In an input, Left and Right stay in the field and Up and Down leave it. Enter blurs `#port` or saves the profile name (`:326-328`).
+- Elements without an `offsetParent` are skipped (`:366`). That covers `display:none`, but **not** `visibility:hidden` or `opacity:0`: those still take focus while invisible. A control that is itself `position:fixed` has no `offsetParent` either, so the D-pad can never reach it.
+- In an input, Left and Right stay in the field and Up and Down leave it. Enter blurs `#port` or saves the profile name (`:346`).
 
 ### Redraws and focus
 
-`draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:130`, `:140`). It skips the redraw while `#port` has focus. **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
+`draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:135`, `:150`). On its first run it focuses Start (`go`), so the TV needs 0 presses to start (in D-pad mode, so Cross presses it). It skips the redraw while `#port` has focus. It also sets `document.title` to the open tab ("Status · GTA 6 Mod Manager", "Stopped · …" on the stopped screen). **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
 
 - Per item: `t-<tab>`, `m-<mod>`, `up-<mod>`, `down-<mod>`, `w-<mod>`, `s-<mod>`, `p-<n>`, `o-<n>`.
-- Single: `go auto save del add usual reset check update switch back pages seen remove src web port pname file retry d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`.
+- Single: `go auto save del add order usual reset check update switch back pages seen remove src web port pname file retry d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
+- `up-<mod>`, `down-<mod>` and the "Pinned" mark exist only in Change order (`ordering`). Outside it they aren't rendered at all, so the D-pad can't land on them.
 
-Every control dispatches through `data-a` / `data-v` (`act()`). Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:145`). `close()` returns focus to `from` (`:230`), and `follow()` moves to the other arrow when one becomes disabled (`:241`).
+Every control dispatches through `data-a` / `data-v` (`act()`). Rows and buttons come from shared builders, `sw()` (a switch row: the mods, Start by itself, auto open), `btn()`, `modRow()`, `line()`, `groups()` and `profileRow()`, so a second home layout can arrange the same controls. Dialogs open on a safe button (`d-yes` for save, `o-0` for add, otherwise `d-no`, `:156`). `close()` returns focus to `from` (`:244`), and `follow()` moves to the other arrow when one becomes disabled (`:254`).
 
 ### Back, reload and hover
 
-- `guard()` pushes one history entry when you leave Mods or open a dialog (`page.js:228`, `:229`, `:270`). L1 is the browser's Back: `popstate` (`:294`) closes a dialog first, then returns to Mods, and only then leaves the page. Escape does the same on the laptop (`:325`).
+- One history entry stands while something is open for L1: a dialog, Change order, or (on the TV) a tab other than Mods. `settle()` (`page.js:242`, run by every `draw()`) pushes it with `guard()` and, when that thing ends another way (Done, Escape, Cancel, a tab), takes it back with `history.back()` and a `skip` flag, so L1 never does nothing. L1 is the browser's Back: `popstate` (`:309`) closes a dialog first, then ends Change order, then returns to Mods, and only then leaves the page. Escape does the same (`:345`). A reload on that entry finds it again (`history.state===1`).
+- **Tabs in the address, laptop only.** `go()` sets `location.hash` (replacing the entry when one stands for Change order) (`#mods`, `#status`, `#updates`, `#settings`), so each tab is a link, a reload keeps it, and back and forward move between tabs (`popstate` reads `fromHash()`, `:28`). The TV ignores the hash and always opens on the default tab with Start focused, so Triangle never strands it on another tab.
 - Triangle reloads the page, which is safe only because all state lives on the pack.
-- The pointer has to rest on a row for 180 ms before `#detail` changes (`:310-319`). Focus changes it at once.
+- The pointer has to rest on a row for 180 ms before `#detail` changes (`:329-337`). Focus changes it at once.
 
 ### PS5 browser limits
 
 `build.sh` lowers syntax to ES5 with `downlevelIteration:false` and adds **no polyfills**.
 
-- **JavaScript:** use only APIs `page.js` already uses (`includes`, `find`, `closest`, `Math.hypot`, `localStorage`). `XMLHttpRequest` only, never `fetch` (`page.js:164`). Never spread or `for...of` over a `Set`, `Map` or iterator.
+- **JavaScript:** use only APIs `page.js` already uses (`includes`, `find`, `closest`, `Math.hypot`, `localStorage`). `XMLHttpRequest` only, never `fetch` (`page.js:176`). Never spread or `for...of` over a `Set`, `Map` or iterator.
 - **CSS:**
 
 | Proven on the TV (ships in 3.24) | Not proven: avoid, or test on the console first |
 |---|---|
 | custom properties, flex and grid with `gap`, `clamp()`, `position:sticky`, `:focus-visible`, `place-items`, `fit-content()` | `:has()`, `:is()`, container queries, nesting, `@layer`, `color-mix()`, `backdrop-filter`, `aspect-ratio`, `inset`, `dvh`/`svh`, `subgrid` |
 
-- **Layout:** the TV viewport is about 1540 × 700 (`page.in.html:75`). The core controls must fit without scrolling.
+- **Layout:** the TV viewport is about 1540 × 700 (`page.in.html:94`). The core controls must fit without scrolling.
 
 ### Do and don't
 
@@ -124,7 +126,7 @@ Each rule protects people who already run the pack.
 ### Updates and the repo rename
 
 - **`versions.json` keeps old-name URLs** (`raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/<sha>/...`, `versions.json:7`). The 3.24 page that users already have accepts only that prefix (`git show 1b2ceee:gta-mod-pack/web/page.js`, lines 16 and 198). A new-name URL fails silently, and those users never see the update.
-- **New pages accept both prefixes** (`FROM`, `page.js:17`, checked at `:199`).
+- **New pages accept both prefixes** (`FROM`, `page.js:16`, checked at `:210`).
 - **Never create a repo named `gta6-mod-pack-ps5` again.** GitHub's redirect from the old name would stop, and old packs would fetch from, and could install, whatever that repo serves.
 
 ### Names that must not change
@@ -149,11 +151,11 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 ### Focus safety
 
 - A dialog keeps focus inside it and returns it where it came from on close.
-- The D-pad must never be left with nothing focused. `page.js:337` recovers focus from `body`. The stopped screen (`:134`) has its own target, Try again (`retry`), which `draw()` focuses. While stopped, the arrows only bring the focus back to it, and Cross on it asks the pack again (`A.retry`).
+- The D-pad must never be left with nothing focused. `page.js:354` recovers focus from `body`. The stopped screen (`:143`) has its own target, Try again (`retry`), which `draw()` focuses. While stopped, the arrows only bring the focus back to it, and Cross on it asks the pack again (`A.retry`).
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 54 KB and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 51 KB (51.0 KB after Start first and its D-pad review; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, leaving room for the Launcher layout and the themes, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing
@@ -167,9 +169,9 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_panel.sh` | The HTTP API with curl: header and Host checks (403), profiles, order, added mods, ports, start and stop, game open or closed, broken requests. |
 | `test_update.sh` | The real `main.c` with `host.c` and `loader.py` (port 9021): install, switch, go back, a broken version, the handover. Builds `/tmp/e2e/{a,b,broken,c}`. |
 | `test_switch.cjs` | The same updates in the browser. Run it after `test_update.sh`. |
-| `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
-| `test_added.cjs` | Adding a mod, moving rows, the warning for the pack's own parts, the Updates page with canned GitHub answers (old and new repo prefixes). |
-| `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings. |
+| `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: Start focused on open and Up into the list, the two groups, Change order (arrows only after it, its warning once, L1 and Escape end it), focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
+| `test_added.cjs` | Adding a mod, moving rows in Change order, Standard order, Reset on Settings, the Updates page with canned GitHub answers (old and new repo prefixes). |
+| `test_pages.cjs` | "Open page" links, auto open (laptop only), the blocked-popup message, TV vs laptop Settings, the tabs in the address on the laptop (opened from a link, back and forward, Escape, reload, title) and the TV ignoring them. |
 | `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
@@ -212,7 +214,7 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 - A pass is `... all ok` with no `BAD`, `ERR`, assertion or sanitizer line. Don't go by the exit code alone.
 - **Sizes:** TV 1540 × 700 at `127.0.0.1`, laptop 1300 × 800 at `127.0.0.2`, and phone width 390 px with no sideways scroll on any tab.
 - **One run at a time:** the tests use ports 9895, 9021 and 18999, wipe `/tmp/fake` and `/tmp/e2e`, and write screenshots to `/tmp/*.png`.
-- **Element ids:** the tests rely on the ids in [Redraws and focus](#redraws-and-focus), the `.box` and `.veil` classes, `aria-selected`, `aria-pressed`, `aria-checked`, and the title `GTA 6 Mod Manager`. A redesign keeps them or updates the tests in the same change.
+- **Element ids:** the tests rely on the ids in [Redraws and focus](#redraws-and-focus), the `.box` and `.veil` classes, `aria-selected`, `aria-pressed`, `aria-checked`, and the title `<Tab> · GTA 6 Mod Manager`. A redesign keeps them or updates the tests in the same change.
 - **ES5 check:** `build.sh` only runs `new Function(js)`, which modern Node accepts even for ES2015+. Add a strict parse of the extracted script with `npx acorn --ecma5 --silent`.
 
 ### On a real PS5
@@ -235,10 +237,10 @@ bash tests/test_update.sh && node tests/test_switch.cjs
 
 The owner picked these after comparing three flow concepts (see [design.md](design.md)):
 
-- **Two home layouts the user chooses between:** *Start first* (Start has focus on open, the list is split into "Before GTA VI" and "After your save loads", reordering sits behind "Change order") and *Launcher* (profile tiles are home, with one press on "Start <profile>" and "Customize mods" for the list). Both reuse the same rows, ids and actions. Only the arrangement and starting focus differ.
+- **Two home layouts the user chooses between:** *Start first* (built in #8 and the only layout for now: Start has focus on open, the list is split into "Before GTA VI" and "After your save loads", reordering sits behind "Change order") and *Launcher* (still to build: profile tiles are home, with one press on "Start <profile>" and "Customize mods" for the list). Both reuse the same builders (`sw`, `btn`, `modRow`, `line`, `groups`, `profileRow`), ids and actions. Only the arrangement and starting focus differ. The choice between them goes in Settings.
 - **Themes:** the night teal look with coral is the default. Themes swap the CSS custom properties on `:root` only (one class on `<html>`), so no component hardcodes a color.
 - **The new look and a tab icon:** an inline SVG data URI replaces `<link rel="icon" href="data:,">`, so the pack needs no new route.
-- **Proposed storage:** save the layout and theme per browser in `localStorage` like auto open, so the TV and the laptop can differ. If the owner wants them shared instead, add them to `settings.txt` and `/state`, which also means a POST route and a test.
+- **Storage (owner's decision, 2026-12-30):** the layout and theme choice are saved once, on the PS5, so the TV and the laptop always match. Add them to `settings.txt` (next to `by_itself`) and to `/state`, with a POST route (like `/by-itself`) and a `test_panel.sh` case for it. Don't use `localStorage` for them: that stays for auto open only.
 
 ## 9. Open items
 
@@ -246,4 +248,5 @@ The owner picked these after comparing three flow concepts (see [design.md](desi
 - The four C unit tests have no recorded commands.
 - The "Changing to version" screen (`going`, up to 45 s) also has nothing to focus. It recovers by itself, but it's the same kind of D-pad dead end.
 - `prefers-reduced-motion` isn't honored anywhere yet.
+- The details panel's GitHub link (`src`) is on the TV too, though design.md keeps GitHub links on the laptop; Cross on it leaves the manager. `test_page` checks Malice Menu's credit link there, so hiding it is a design call.
 - The unproven CSS list is a caution list, not a tested one. Move items to the proven column once they pass on the TV.
