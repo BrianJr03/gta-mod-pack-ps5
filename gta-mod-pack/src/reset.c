@@ -17,7 +17,7 @@
 /* In the order in which they are ended: the pack first, or it would go on starting mods.  The pack's file has all the
  * others in it and GTA Replay's has its menu, so what comes first here also wins. */
 static const struct { const char *name, *text[2]; } MODS[KINDS] = {
-	[PACK] = {"GTA Mod Pack", {"The mods are being started already", "/data/gta-mod-pack/start.log"}},
+	[PACK] = {"GTA 6 Mod Manager", {"The mods are being started already", "/data/gta-mod-pack/start.log"}},
 	[MALICE] = {"Malice", {"Malice Menu is loading.", "/data/malice_loader.log"}},
 	[SHORTCUTS] = {"GTA Shortcuts", {"It is already running. Hold L1", "/data/mod-shortcuts/loader.lock"}},
 	[REPLAY] = {"GTA Replay", {"GTA Replay has stopped.", "/data/mission-replay/replay.log"}},
