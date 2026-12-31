@@ -131,7 +131,8 @@ function draw(focus){
  $('state').textContent=going?'Changing the version':lost?'Stopped':S?`${S.version} · ${status()}`:'';
  if(going){$('tabs').innerHTML=$('bar').innerHTML='';$('main').innerHTML=`<h2>Changing to version ${esc(going)}</h2><p>This page comes back by itself, in about half a minute at most.</p>`;return}
  if(lost||!S){$('tabs').innerHTML=$('bar').innerHTML='';
-  $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p>`:'<p>Loading</p>';return}
+  $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p><div class="row"><button class="btn main big" id="retry" data-a="retry">Try again</button></div>`:'<p>Loading</p>';
+  if(lost)$('retry').focus({preventScroll:true});return}
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" id="t-${k}" aria-selected="${tab===k}" data-a="tab" data-v="${k}">${n}${k==='updates'&&fresh()?' (1)':''}</button>`).join('');
  $('main').innerHTML=(oops?`<p class="bad-line" role="alert">${esc(oops)}</p>`:S.says?`<p class="say" role="status" style="white-space:pre-line">${esc(S.says)}</p>`:'')+blockedNote()+V[tab]();
  const n=S.on.length;
@@ -288,6 +289,7 @@ back(){from='t-updates';if(dlg)close();send('/back','',ok=>{if(ok&&S.use!==S.ver
 switch(){change()},
 pages(){autoOpen=!autoOpen;stored('pages',autoOpen?'1':'0');draw('pages')},
 seen(){blocked=[];draw('t-'+tab)},
+retry(){read(()=>{if(lost)draw('retry')})},
 auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')}
 };
 /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
@@ -320,7 +322,9 @@ const show=e=>{
 document.addEventListener('change',e=>{if(e.target.id==='port'){const v=e.target.value.trim();return send('/port',sel+' '+(v||'0'))}const f=e.target.files&&e.target.files[0];if(!f||load)return;load={version:'from your file',at:0,doing:''};oops='';draw('t-updates');install(f,'')});
 document.addEventListener('focusin',show);document.addEventListener('mouseover',show);
 addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey||!S||lost)return;
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(lost){if(/^Arrow/.test(e.key)){e.preventDefault();keyAt=Date.now();setPad(true);$('retry')?.focus()}return}
+ if(!S)return;
  const typing=e.target.tagName==='INPUT',k=e.key;
  if(k==='Escape'){if(dlg)close();else if(tab!=='mods')go('mods','t-mods');return}
  if(typing&&k==='Enter'){e.preventDefault();if(e.target.id==='port')e.target.blur();else A.save();return}
@@ -330,7 +334,7 @@ addEventListener('keydown',e=>{
 });
 function move(dir){
  const root=dlg?$('dialog'):document,here=document.activeElement;
- if(!here||here===document.body||!root.contains(here))return $(dlg?'d-no':tab==='mods'?'m-'+sel:'go').focus();
+ if(!here||here===document.body||!root.contains(here))return $(dlg?'d-no':tab==='mods'?'m-'+sel:'go')?.focus();
  if(dir[0]<0&&here.closest('#detail'))return $('m-'+sel).focus();
  const row=here.closest('.line');
  if(dir[0]&&row&&!dlg){ /* along the row, then to the panel */
