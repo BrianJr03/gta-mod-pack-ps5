@@ -89,12 +89,12 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 | Component | Spec |
 |---|---|
 | **Header** | Slim `--surface` bar with the icon, "GTA 6 Mod Manager", a status pill (dot plus text: "Nothing running", "Running 8", "Reconnecting…") and the tabs as text with a 3 px coral underline on the active one. |
-| **Mod row** | Fixed grid so every row lines up: index · name and hint · switch · Earlier/Later segment. The name is `--fs-md` and the hint is muted `--fs-sm`. An off mod drops to about 55% opacity. A pinned mod (ps5debug-NG, needed by Malice Menu) shows a lock and "Pinned" in the arrow column, so its switch stays aligned. |
-| **Earlier/Later** | One joined two-button segment, 48 × 48 px each. An arrow that can't move is hidden but keeps its space, so columns don't shift. |
-| **Divider** | "GTA VI opens, your save loads" in `--warn`, between the mods that start before the game and those that start after the save loads. |
+| **Mod row** | Fixed grid so every row lines up: index · name and hint · switch, plus the Earlier/Later segment in Change order. One focus stop per row (the switch), plus "Open page" while a mod with a web page runs. The name is `--fs-md` and the hint is muted `--fs-sm`. An off mod drops to about 55% opacity. In Change order a pinned mod (ps5debug-NG, needed by Malice Menu) shows a lock and "Pinned" in the arrow column, so its switch stays aligned. |
+| **Earlier/Later** | One joined two-button segment, 48 × 48 px each, shown only after "Change order" (not rendered at all otherwise, so the D-pad can't land on them). An arrow that can't move is disabled and hidden but keeps its space, so columns don't shift. |
+| **Group headings** | "Before GTA VI" and "After your save loads", in the `h3` label style, split the list at the moment the game opens (they replace the old "GTA VI opens" divider). "Change order" and "Add a mod" sit at the right of the first heading. An empty group says "None". |
 | **Details panel** | `--surface` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
-| **Start** | The one coral button: 54 px tall in the bar (Start first: 96 px card). Loading and done states; after success, one short check-mark fade. |
-| **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Launcher* they become big tiles. |
+| **Start** | The one coral button: 54 px tall at the left of the bottom bar, alone there (Start by itself moved to Settings). Loading and done states; after success, one short check-mark fade. |
+| **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Start first* they sit beside the list, above the details panel, so the list fits the TV. In *Launcher* they become big tiles. |
 | **Key hints** | TV only: caps for "D-pad move", "Cross choose", "L1 back". |
 | **Banners** | Reconnecting: an amber strip under the header with text and a spinner. Failed: a danger tint with an icon. |
 | **"Computer only" badge** | Marks laptop-only controls (port field, update from a file, auto open). |
@@ -121,6 +121,13 @@ Start is one press away, and everything else is out of the way.
 4. Load the save. Status ends with "All 8 running. Have fun."
 
 "Change order" shows the Earlier/Later arrows and its warning once. "Add a mod" sits next to it. "Start by itself" and Reset (under Troubleshooting) move to Settings, away from Start and Stop. On the laptop each tab has its own link (`#status`) and the page title follows it ("Status · GTA 6 Mod Manager").
+
+**As built (#8), the only layout for now:**
+
+- Starting focus is Start, on every open and after the stopped screen recovers. With nothing focused, any arrow goes back to Start. Up from Start reaches the last row, then Up walks the rows to Change order and the tabs; Up into the tabs lands on the open one.
+- The warning comes the first time Change order is pressed in a visit (a reload asks again). Cancel leaves the list as it was. While the arrows show, the button reads "Done"; Done, L1 and Escape all end it, and so does changing tab. The "Standard order" banner stays the way back.
+- Settings: **Starting** (the Start by itself switch, with a note that the PS5 says how to turn it off each time) and **Pages of the mods** on the left; **Troubleshooting** (Reset, with what it does) above VIModLoader on the right. Status keeps a one-line pointer to Reset in Settings.
+- The TV ignores the `#tab` link and opens as always, because Triangle reloads and it has no address bar.
 
 *Pros:* fastest start, a calm list, a clear ending. *Cons:* reordering is one step deeper, and Start by itself moves.
 
@@ -149,7 +156,7 @@ The night teal look above is the default theme. A theme is a set of values for t
 - Each theme keeps one accent for Start, focus and "on", with a contrasting `--accent-ink`.
 - Check every theme for text at 4.5:1, the focus ring at 3:1 against the row it sits on, and the ring being visible on both dark surfaces and light dialogs.
 - The theme picker lives in Settings next to the layout choice. It works with the D-pad and shows a live preview.
-- Where the choice is saved (per browser or on the PS5) is still open, see [engineering.md § Planned work](engineering.md#8-planned-work).
+- The layout and theme choice are saved once, on the PS5 (owner's decision, 2026-12-30), so the TV and the laptop always match. Only auto open stays per browser. See [engineering.md § Planned work](engineering.md#8-planned-work).
 
 ## 7. Limits to design within
 

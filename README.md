@@ -100,20 +100,19 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 
 | On the page | What it does |
 |---|---|
-| The switches | Turn each mod on or off. ps5debug-NG follows Malice Menu. Changes made while the mods run apply the next time they start |
-| **The arrows** | Start a mod earlier or later. See [the order](#your-own-mods-and-the-order) |
+| The switches | Turn each mod on or off, in two groups: before GTA VI opens, and after your save loads. ps5debug-NG follows Malice Menu. Changes made while the mods run apply the next time they start |
+| **Change order** | Shows arrows to start a mod earlier or later. **Done** hides them again. See [the order](#your-own-mods-and-the-order) |
 | **Add a mod** | Puts a mod from Payload Manager's list into this one, up to 12 |
 | **Profiles** | "Everything" and "Only Replay and Sliders" are there already. You can save up to 8 of your own. Each remembers its mods and their order |
-| **Start** | Starts the mods that are on. Nothing starts before you press it |
-| **Start by itself next time** | The pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again |
+| **Start** | Starts the mods that are on. Nothing starts before you press it. On the TV it is already highlighted when the page opens, so Cross starts them |
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
 | **Open page** | Next to a mod that runs and has a web page: GTA Replay, GTA Sliders and ViceTuner. For a mod you added, choose it on a computer and type the port of its page |
-| **Settings** | On a computer, the pages of the mods can open by themselves in new tabs as the mods start. Off at first. Keep the manager open and allow pop-ups for it |
+| **Settings** | **Start the mods by themselves**: the pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again. **Reset** is here too. On a computer, the pages of the mods can also open by themselves in new tabs as the mods start: off at first, keep the manager open and allow pop-ups for it |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
-| **Reset** | On the Status page. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
+| **Reset** | In Settings, under Troubleshooting. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
 
-On the TV, the D-pad moves, Cross chooses and L1 goes back. The mods of VIModLoader, such as Kerosene, are switched on its own page, which opens on the PS5 only.
+On the TV, the D-pad moves, Cross chooses and L1 goes back. On a computer, each tab has its own address (such as `#status`), so you can bookmark it. The mods of VIModLoader, such as Kerosene, are switched on its own page, which opens on the PS5 only.
 
 The page has no password: anyone in your home network can open it. Don't forward its port to the internet.
 
@@ -123,11 +122,11 @@ If the page does not open, go to `127.0.0.1:9895` in the PS5's browser. If it sa
 
 1. Put the mod's `.elf` file into Payload Manager.
 2. Press **Add a mod** on the page and choose it. It is added at the end of the list, after your save is loaded.
-3. Move it with the arrows if it has to start earlier, for example before GTA VI opens.
+3. If it has to start earlier, for example before GTA VI opens, press **Change order** and move it with the arrows.
 
 The manager starts an added mod as it is and can't tell if it works in the game. "Stop the mods" ends it too, if the pack could tell which program it is. Otherwise it runs until the PS5 restarts.
 
-The pack's own mods can be moved as well, after a warning. **Only the standard order is tested.** In another one a mod may not load, or the game may crash. **Standard order** puts them back. Malice Menu can't start before GTA VI, and ps5debug-NG goes with it.
+The pack's own mods can be moved as well. The first time you press **Change order**, a warning comes. **Only the standard order is tested.** In another one a mod may not load, or the game may crash. **Standard order** puts them back. Malice Menu can't start before GTA VI, and ps5debug-NG goes with it.
 
 ### Update the pack
 
