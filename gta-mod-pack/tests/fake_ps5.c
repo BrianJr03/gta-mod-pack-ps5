@@ -1,5 +1,6 @@
 /* The real panel.c, order.c, reset.c and page on a computer, with a made-up console.  /tmp/fake/game: the game is open;
- * /tmp/fake/malice-fails: Malice doesn't load.  A second of waiting takes SLOW milliseconds. */
+ * /tmp/fake/malice-fails: Malice doesn't load.  A second of waiting takes SLOW milliseconds.  FPS: the file of an added mod,
+ * made at the start; delete it to make that mod missing. */
 #include "../src/order.h"
 #include "../src/panel.h"
 #include "../src/update.h"
@@ -15,6 +16,7 @@
 #ifndef SLOW
 #define SLOW 25
 #endif
+#define FPS "/tmp/fake/pl/fps.elf"
 time_t g_began;
 static volatile int mine, vimod, rep, sliders, debug, leonida, tuner, starts;
 static int file(const char *p) { struct stat s; return !stat(p, &s); }
@@ -36,7 +38,7 @@ const char *web(int port, int post, const char *path)
 	if (port == 9896) return !rep ? NULL : game_open() ? "{\"world\":true}" : "{\"world\":false,\"text\":\"waiting\"}";
 	if (post) { printf("load %s\n", path + 13); fflush(stdout); if (strstr(path, "my-mod")) mine = 1; if (strstr(path, "debug")) debug = 1; if (strstr(path, "leonida")) leonida = 1; if (strstr(path, "vice")) tuner = 1; return "{}"; }
 	if (!strcmp(path, "/get_config")) return "{\"AUTOLOAD_ENABLED\":false}";
-	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
+	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"path\":\"" FPS "\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
 	return leonida ? "{\"processes\":[{\"name\":\"leonida.elf\"}]}" : "{}";
 }
 void open_page(void) { puts("page"); fflush(stdout); }
@@ -49,4 +51,4 @@ int file_locked(const char *p) { (void)p; return 0; }
 void ask_replay_to_stop(void) {}
 int stop_proc(int p) { printf("stopped %d\n", p); fflush(stdout); if (p == 77) mine = 0; return 0; }
 int start_file(const char *p) { (void)p; return -1; }
-int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); vimod = getenv("LEFT") != NULL; if (update_begin()) return 0; return panel_run(); }
+int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); mkdir("/tmp/fake/pl", 0777); FILE *f = fopen(FPS, "a"); if (f) fclose(f); vimod = getenv("LEFT") != NULL; if (update_begin()) return 0; return panel_run(); }

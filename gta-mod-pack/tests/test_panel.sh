@@ -12,6 +12,10 @@ is "nothing starts by itself" "$(get "d['phase'],len(d['on'])")" "('idle', 8)"
 is "no header" "$(curl -s -o /dev/null -w '%{http_code}' -d x $U/start)" 403
 is "other name" "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example:9895' $U/state)" 403
 is "ViceTuner not listed" "$(get "d['unlisted']")" "['tuner']"
+is "the look at first" "$(get "d['layout'],d['theme']")" "('start', 'teal')"
+no="That look is not known."; is "unknown looks refused" "$(post /look 'nope teal'; post /look 'launcher pink'; post /look launcher; post /look ''; post /look 'launcher teal '; get "d['layout']")" "$no$no$no$no${no}start"
+is "the themes" "$(for t in neon blue ember; do post /look "start $t"; get "d['theme']"; done | tr '\n' ' ')" "neon blue ember "
+is "the look" "$(post /look 'launcher teal'; get "d['layout'],d['theme']")" "('launcher', 'teal')"
 post /on sliders,malice,nonsense; is "debug follows Malice" "$(get "d['on']")" "['sliders', 'malice', 'debug']"
 post /profile $'A "b" <i>|\xc3\xa9\nreplay,malice'; is "profile" "$(get "[{'n': p['n'], 'on': p['on']} for p in d['profiles']]")" "[{'n': 'A \"b\" <i> é', 'on': ['replay', 'malice', 'debug']}]"
 for i in 1 2 3 4 5 6 7; do post /profile "p$i"$'\nreplay'; done
@@ -44,11 +48,12 @@ told() { grep -c "$1" /tmp/fake/notified; }
 is "no word of it before" "$(told 'by themselves\. To')" 0
 post /by-itself 1; post /by-itself 1; is "told once when switched on" "$(told 'start by themselves')/$(told '^http://192.0.2.7:9895$')" 1/1
 is "not on the page" "$(get "'themselves' in d['says']")" False
-post /by-itself 0; is "nothing when switched off" "$(told 'start by themselves')" 1; post /by-itself 1; rm /tmp/fake/notified; post /on leonida; post /quit; wait $P; is "gives way" $? 0
+post /by-itself 0; is "nothing when switched off" "$(told 'start by themselves')" 1; post /by-itself 1; rm /tmp/fake/notified; post /on leonida; post /look 'launcher ember'; post /quit; wait $P; is "gives way" $? 0
 start "$1"; until_phase running; is "by itself, last choices" "$(get "d['ran'],len(d['profiles'])")" "(['leonida'], 7)"
+is "the look is kept" "$(get "d['layout'],d['theme']")/$(grep -c '^layout=launcher$' /tmp/fake/log/settings.txt)/$(grep -c '^theme=ember$' /tmp/fake/log/settings.txt)" "('launcher', 'ember')/1/1"
 is "told at the start" "$(told 'start by themselves')/$(told '^http://192.0.2.7:9895$')" 1/1
 printf 'POST /on HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999999\r\n\r\nx' | timeout 1 nc 127.0.0.1 9895; head -c 20000 /dev/urandom | timeout 1 nc 127.0.0.1 9895 >/dev/null 2>&1; is "still there" "$(get "d['on']")" "['leonida']"
 kill $P; wait $P 2>/dev/null; post /x >/dev/null
-printf 'on=\nby_itself=2\nprofile=|x\nprofile=\nzzz\n' > /tmp/fake/log/settings.txt; LEFT=1 start "$1"; is "odd settings, mods left" "$(get "d['on'],d['profiles'],d['phase']")" "([], [], 'left')"
+printf 'on=\nby_itself=2\nprofile=|x\nprofile=\nzzz\nlayout=launcherx\ntheme=../x\n' > /tmp/fake/log/settings.txt; LEFT=1 start "$1"; is "odd settings, mods left" "$(get "d['on'],d['profiles'],d['phase'],d['layout'],d['theme']")" "([], [], 'left', 'start', 'teal')"
 is "no start then" "$(post /start)" "The mods are being started already, or they run."; post /stop; until_phase idle; kill $P; wait $P 2>/dev/null
 grep -E "ERROR|WARNING|runtime error" /tmp/fake/err && fail=1; [ $fail = 0 ] && echo "panel: all ok"

@@ -36,7 +36,7 @@ From Peach (UI) and Talanah (UX), learned on 3.16 to 3.24:
 
 ## 3. The look
 
-Night blue-teal surfaces with one coral accent, in Barlow and Barlow Condensed (already served by the pack). All of it lives as CSS custom properties on `:root` in `gta-mod-pack/web/page.in.html`. Components use only these tokens, which is also what makes [themes](#6-themes) possible.
+Night blue-teal surfaces with one coral accent, in Barlow and Barlow Condensed (already served by the pack). This is the default theme, Night teal. All of it lives as CSS custom properties in `gta-mod-pack/web/page.in.html`: the colors in `:root,.theme-teal`, everything else on `:root`. Components use only these tokens, which is also what makes [themes](#6-themes) possible.
 
 ### Color
 
@@ -58,7 +58,7 @@ Night blue-teal surfaces with one coral accent, in Barlow and Barlow Condensed (
 | `--focus` | `var(--accent)` | the focus ring (dialogs set it dark locally) |
 | `--paper`, `--paper-ink`, `--paper-raised` | `#f5efe4`, `#071a20`, `#e1dacd` | the light dialog |
 
-Spacing, radius, ring width and motion are tokens on `:root` too (`--sp-*`, `--r-*`, `--ring`). Only `:root`, the tab icon and `<meta name="theme-color">` hold raw hex.
+Spacing, radius, ring width and motion are tokens on `:root` too (`--sp-*`, `--r-*`, `--ring`). Only the theme blocks and the tab icon hold raw hex. `<meta name="theme-color">` starts as Night teal's `--surface` and the script sets it to the current theme's.
 
 Contrast: text at least 4.5:1, UI parts (switches, focus ring) at least 3:1. State is never shown by color alone: pair it with an icon or a word.
 
@@ -95,17 +95,23 @@ An original mark: a coral rounded tile with a dark "M" and a chevron, drawn as i
 | **Details panel** | `--surface` card: name, what it does, made by, open with, when it starts, a GitHub link (laptop only). |
 | **Start** | The one coral button: 54 px tall at the left of the bottom bar, alone there (Start by itself moved to Settings). Loading and done states; after success, one short check-mark fade. |
 | **Profiles** | Pill buttons, `aria-pressed` for the active one, plus "Save as profile". In *Start first* they sit beside the list, above the details panel, so the list fits the TV. In *Launcher* they become big tiles. |
+| **Profile tile** | Launcher only. The name at `--fs-lg`, then "8 mods" (with a check and "Selected" on the pressed one), then the mods in their start order. The pressed tile is light (`--text` background). On the TV, while 4 or fewer profiles exist, tiles are 17rem tall and list one mod per line at `--fs-md`; with more they wrap to two rows and the names run on one line, separated by " · ". |
+| **Theme button** | A `.btn` with a round chip that shows the theme's own `--accent` inside its `--bg`, drawn from that theme's tokens (the chip carries the `theme-<name>` class). |
 | **Key hints** | TV only: caps for "D-pad move", "Cross choose", "L1 back". |
 | **Banners** | Reconnecting: an amber strip under the header with text and a spinner. Failed: a danger tint with an icon. |
 | **"Computer only" badge** | Marks laptop-only controls (port field, update from a file, auto open). |
 
 ### D-pad focus
 
-On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`.
+On `.pad :focus` and `:focus-visible`: the row goes to `--high`, gets a 3 px `--accent` ring drawn with `box-shadow` (it follows the radius on old WebKit, unlike `outline`) and a 6 px accent bar on the left edge, and moves `translateX(4px)`. There's no layout shift. Buttons in the details panel and dialogs get the same ring. On a light dialog the ring uses `--paper-ink`. Launcher tiles and Customize mods get a thicker ring (`--ring2`), go to `--high` (the pressed tile stays light) and lift 4 px.
+
+The ring is a `box-shadow`, so a control that needs an outline of its own draws it with `border` (Add a mod, the dashed "+ New profile" tile), never with another `box-shadow`: an id rule with a `box-shadow` beats `.pad :focus` and the ring disappears (#17).
 
 ### States to design
 
-Loading, empty (with a next action), error, connection lost and reconnecting, "Missing" (a mod switched on but not in Payload Manager's list, which today contradicts itself as "On" plus "left out"), running, failed, done. Every state also has a focus target for the D-pad.
+Loading, empty (with a next action), error, connection lost and reconnecting, "Missing", running, failed, done. Every state also has a focus target for the D-pad.
+
+**Missing (built, #22).** An added mod whose file is gone, or that left Payload Manager's list. Its row shows a cross icon and "Missing" in `--bad` where "On" or "Off" would be, the hint says why ("Its file is gone, so it is left out"), and the switch reads off with `aria-disabled`. The row stays a focus stop: Cross on it only shows its details. The details panel has a danger line with the same icon, where the file was, how to fix it (put the .elf back in Payload Manager; on the TV also "on a computer"), and Remove on both screens. Start ("Start 3 mods") and the Launcher tiles ("8 mods" and the names) count it out, and Status shows "File missing" for it after a run. The pack's own mods that aren't in the list (ViceTuner, Leonida) keep their old hint.
 
 ## 5. Flows
 
@@ -141,6 +147,14 @@ Profiles are home. Pick a setup, then play.
 
 "Customize mods" opens the full list with switches and order. A strip at the bottom shows the last run. On the laptop, the tiles sit in a grid at left and the selected profile's editable list at right, with the Updates card below the tiles.
 
+**As built (#12):**
+
+- Settings has **Look** at the top of the right panel, with **Home layout**: two buttons, "Start first" and "Launcher", the current one pressed, and **Theme** under it (see [Themes](#6-themes)). The choice is saved on the PS5, so the other screen changes within a second. The VIModLoader note moved to the left column, under Pages of the mods, so the panel fits the TV.
+- Home: a "Profiles" label over the profiles as big tiles (name, number of mods and the mods themselves, see [Profile tile](#4-components)), the one whose mods are on now pressed with "Selected", then a dashed "+ New profile" tile ("Keeps the mods that are on now"; gone once 8 are saved). Under them, in one band: "Customize mods" (with "Switch them one by one, or change the order") at left, above Start, and a "Last run" card at right (the profile's name as the value, plus the status while mods run). It all fits 1540 × 700 with no scrolling (polished in #12).
+- Start in the bar reads "Start <profile>" (the number of mods when no profile matches) and has the focus on open. Left or Right from Start goes to the tile beside the current one; Cross on it picks it and puts the focus back on Start. So another profile is 2 presses, plus Cross on Start.
+- "Customize mods" shows the Start first list, profiles and details, with "Back to profiles" beside "Change order". L1 closes a dialog, then ends Change order, then Customize, and only then leaves. Escape does the same. Another tab also ends Customize.
+- Laptop: the tiles and an Updates card ("Open Updates") at left, the list with its switches, Change order and Add a mod at right.
+
 *Pros:* simplest for casual players, and it makes profiles a real feature. *Cons:* changing one mod is a level deeper, and it's the bigger rebuild.
 
 ### What both keep
@@ -153,9 +167,44 @@ Profiles are home. Pick a setup, then play.
 
 The night teal look above is the default theme. A theme is a set of values for the [color tokens](#color) only, applied with one class on `<html>`. Components never hardcode a color, so a new theme is one block of CSS.
 
+**Built (#16):** four themes, picked under Settings > Look > Theme (ids `th-<name>`, `aria-pressed` on the current one). Cross applies it at once on that screen, and the other screen follows within a second.
+
+| Token | Night teal (`teal`) | Neon (`neon`) | Deep blue (`blue`) | Ember (`ember`) |
+|---|---|---|---|---|
+| `--bg` | `#071a20` | `#120a1d` | `#070f1f` | `#16110d` |
+| `--surface` | `#0c252d` | `#1b102b` | `#0c172d` | `#201914` |
+| `--raised` | `#13333c` | `#28183d` | `#14223c` | `#2d241c` |
+| `--high` | `#1d4652` | `#3a2356` | `#1f3354` | `#40332a` |
+| `--line` | `#28535e` | `#4b3168` | `#2b4266` | `#524337` |
+| `--text`, `--paper` | `#f5efe4` | `#f8eefb` | `#eef3fb` | `#f7efe5` |
+| `--soft` | `#a3c3c4` | `#c7b3dc` | `#a9bbd6` | `#c6b7a5` |
+| `--accent` | `#ff6f61` coral | `#ff5cab` pink | `#4fc3ff` sky | `#ff9a3c` orange |
+| `--accent-ink` | `#2a0805` | `#2e0419` | `#021a2b` | `#2b1500` |
+| `--bad-bg` | `#3b1d22` | `#3e1630` | `#361a26` | `#3c1d18` |
+| `--paper-ink` | `#071a20` | `#120a1d` | `#070f1f` | `#16110d` |
+| `--paper-raised` | `#e1dacd` | `#e6d8ee` | `#d9e2ef` | `#e6dbcd` |
+| `--veil` | `rgba(3,12,15,.86)` | `rgba(10,4,16,.86)` | `rgba(3,7,15,.86)` | `rgba(12,8,5,.86)` |
+
+`--ok`, `--warn` and `--bad` keep their meaning in every theme and their Night teal values, except Ember's `--warn`, `#ffe066`, a yellow that stays apart from its orange accent.
+
+Contrast (WCAG ratio, needed in brackets):
+
+| Check | teal | neon | blue | ember |
+|---|---|---|---|---|
+| Text on the page, a row, a focused row (4.5) | 8.95 | 11.97 | 11.36 | 10.69 |
+| Muted text, lowest case: on a focused row (4.5) | 5.44 | 7.02 | 6.49 | 6.21 |
+| Text on the accent (Start) (4.5) | 6.78 | 6.42 | 8.93 | 8.21 |
+| Running and error text on a row (4.5) | 6.11 | 7.43 | 7.23 | 6.94 |
+| Ring on a focused row (accent on `--high`) (3) | 3.76 | 4.74 | 6.38 | 5.76 |
+| Ring around rows, tiles, buttons (accent on `--bg`) (3) | 6.54 | 6.78 | 9.65 | 8.87 |
+| Ring in the bar and panels (accent on `--surface`) (3) | 5.84 | 6.38 | 9.00 | 8.21 |
+| Start's ring in the bar (`--text` on `--surface`) (3) | 13.92 | 16.11 | 16.03 | 15.23 |
+| Start's ring gap against the accent button (3) | 6.54 | 6.78 | 9.65 | 8.87 |
+| Light dialog: text and ring (`--paper-ink`), lowest (4.5) | 12.83 | 14.19 | 14.65 | 13.73 |
+| Switch on (accent on `--bg`) (3) | 6.54 | 6.78 | 9.65 | 8.87 |
+
 - Each theme keeps one accent for Start, focus and "on", with a contrasting `--accent-ink`.
-- Check every theme for text at 4.5:1, the focus ring at 3:1 against the row it sits on, and the ring being visible on both dark surfaces and light dialogs.
-- The theme picker lives in Settings next to the layout choice. It works with the D-pad and shows a live preview.
+- A new theme: a `.theme-<name>` block after `:root,.theme-teal` in `page.in.html`, the name in `THEME` in `panel.c` (keep `teal` first) and in `THEMES` in `page.js`, and its numbers in the table above. Check text at 4.5:1, the focus ring at 3:1 against the row it sits on, and the ring on both dark surfaces and the light dialog.
 - The layout and theme choice are saved once, on the PS5 (owner's decision, 2026-12-30), so the TV and the laptop always match. Only auto open stays per browser. See [engineering.md § Planned work](engineering.md#8-planned-work).
 
 ## 7. Limits to design within

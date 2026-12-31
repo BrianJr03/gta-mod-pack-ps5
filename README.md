@@ -109,7 +109,7 @@ It opens on the TV by itself. On a computer or phone in the same network, go to 
 | **Start** | Starts the mods that are on. Nothing starts before you press it. On the TV it is already highlighted when the page opens, so Cross starts them |
 | **Status** | Shows each mod as it loads, which ones did not load, and the log |
 | **Open page** | Next to a mod that runs and has a web page: GTA Replay, GTA Sliders and ViceTuner. For a mod you added, choose it on a computer and type the port of its page |
-| **Settings** | **Start the mods by themselves**: the pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again. **Reset** is here too. On a computer, the pages of the mods can also open by themselves in new tabs as the mods start: off at first, keep the manager open and allow pop-ups for it |
+| **Settings** | **Home layout**: *Start first* (the list of mods, with Start ready) or *Launcher* (your profiles as big tiles, with **Customize mods** for the list). **Theme**: Night teal, Neon, Deep blue or Ember. Both are saved on the PS5, so the TV and your computer always show the same. **Start the mods by themselves**: the pack then starts your last choice without waiting for the button. Each time, a notification shows the address to open on your computer to turn it off again. **Reset** is here too. On a computer, the pages of the mods can also open by themselves in new tabs as the mods start: off at first, keep the manager open and allow pop-ups for it |
 | **Updates** | Installs a new version of the pack, and goes back to the one before. See [Update the pack](#update-the-pack) |
 | **Stop the mods** | Clears them away, so that you can start again. See [the next part](#play-again-without-restarting-the-ps5) |
 | **Reset** | In Settings, under Troubleshooting. Does the same as `GTA Reset.elf`: it searches for the pack's mods and ends them, even when the page says that nothing is running |
@@ -217,8 +217,9 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 
 - With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
+- **40 FPS with QSSR:** in the game's Settings > LEONIDA, switch on **40 FPS** and **120 Hz**, and keep **1080p** (and 720p) off. With 1080p on, VI.QSSR skips itself ("QSSR skipped. Check Leonida resolution and Pro settings."). Close and reopen GTA VI after the change. Tested: QSSR active at 1080p to 1440p, and Leonida measured 39.4 FPS at 120 Hz. The TV must accept 120 Hz.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
-- Start VI.QSSR only once per PS5 session. After [Stop the mods](#play-again-without-restarting-the-ps5), switch it off on the page before you press Start again, or restart the PS5.
+- [Stop the mods](#play-again-without-restarting-the-ps5) stops VI.QSSR too when you added it on the page, and Start starts it again. That works in the same PS5 session (tested three times in a row). Only one copy can run at a time: if you started it by hand, don't add it on the page as well.
 
 ## Good to know
 
