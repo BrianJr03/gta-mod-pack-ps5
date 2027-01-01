@@ -212,10 +212,10 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 2. Start VI.QSSR in either of two ways:
    - **From the manager:** add `VI.QSSR.elf` to Payload Manager. On the page, press **Add a mod** and choose it. It is added at the end, so move it to the top of the list with the arrows. Save it as a [profile](#the-control-page) to keep that order.
    - **By hand:** start VI.QSSR from Payload Manager (or send it to the ELF loader) before you start GTA 6 Mod Manager.
-3. In GTA 6 Mod Manager, **switch ViceTuner off**, then press Start as usual and open GTA VI when the page tells you to.
+3. In GTA 6 Mod Manager, **switch ViceTuner off**, then press Start as usual and open GTA VI when the page tells you to. In versions after 3.25.1 the page does this for you: once VI.QSSR is added, ViceTuner is switched off, and only one of the two can be on at a time (switching one on switches the other off).
 4. Turn QSSR on in the game under Settings > Display > Upscaling.
 
-- With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
+- With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran. The page says so when VI.QSSR is on and ViceTuner still runs.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
 - **40 FPS with QSSR:** in the game's Settings > LEONIDA, switch on **40 FPS** and **120 Hz**, and keep **1080p** (and 720p) off. With 1080p on, VI.QSSR skips itself ("QSSR skipped. Check Leonida resolution and Pro settings."). Close and reopen GTA VI after the change. Tested: QSSR active at 1080p to 1440p, and Leonida measured 39.4 FPS at 120 Hz. The TV must accept 120 Hz.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.

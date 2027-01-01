@@ -163,7 +163,8 @@ else
 first.push(x); });
 return USUAL.reduce(function (all, x) { return all.concat(x, behind[x] || []); }, first);
 }
-var profiles = function () { return BUILT_IN.map(function (p) { return ({ n: p.n, on: p.on || mods().map(function (m) { return m.id; }), order: tidied(S.order) }); }).concat(S.profiles.map(function (p) { return (p.own = 1, p); })); };
+var qOn = function () { return S.qssr.find(function (x) { return S.on.includes(x); }); };
+var profiles = function () { return BUILT_IN.map(function (p) { return ({ n: p.n, on: p.on || mods().map(function (m) { return m.id; }).filter(function (x) { return x !== 'tuner' || !S.qssr.length; }), order: tidied(S.order) }); }).concat(S.profiles.map(function (p) { return (p.own = 1, p); })); };
 var isNow = function (p) { return key(p.on, p.order) === key(S.on, S.order); };
 var nowAt = function (P) { var own = P.findIndex(function (p) { return p.own && isNow(p); }); return own < 0 ? P.findIndex(isNow) : own; };
 var choice = function () { return S.on.join() + '\n' + S.order.join(); };
@@ -182,11 +183,17 @@ return { idle: 'Nothing is running', starting: 'Starting the mods', stopping: 'S
 }
 var sw = function (id, a, on, label, note, more, w) { return "<button class=\"mod".concat(on ? '' : ' off', "\" id=\"").concat(id, "\" role=\"switch\" aria-checked=\"").concat(on, "\" data-a=\"").concat(a, "\"").concat(more || '', "><span><b>").concat(label, "</b>").concat(note ? "<small>".concat(note, "</small>") : '', "</span><span class=\"w\">").concat(w || (on ? 'On' : 'Off'), "</span><span class=\"sw\"></span></button>"); };
 var MISS = ['', 'Its file is gone', 'Not in Payload Manager’s list'];
+function pairNote(m, on) {
+var q = qOn();
+if (m.id === 'tuner')
+return !on && q ? "Off, because ".concat(name(q), " is on. ViceTuner stops QSSR.") : '';
+return !S.qssr.includes(m.id) ? '' : on ? 'On, so ViceTuner stays off' : S.on.includes('tuner') ? 'Off, because ViceTuner is on. ViceTuner stops QSSR.' : '';
+}
 function modRow(m) {
 if (m.miss)
 return sw('m-' + m.id, 'toggle', false, m.n, MISS[m.miss] + ', so it is left out', " data-v=\"".concat(m.id, "\" aria-disabled=\"true\""), "<span class=\"miss\">".concat(icon('failed'), "Missing</span>"));
 var on = S.on.includes(m.id), lock = m.id === 'debug', gone = on && S.unlisted.includes(m.id), list = 'Not in Payload Manager’s list';
-return sw('m-' + m.id, 'toggle', on, m.n, gone ? list + (m.id === 'tuner' ? ', so it is left out' : ' yet. Add it there') : lock ? (on ? 'On' : 'Off') + ', because Malice Menu ' + (on ? 'needs it' : 'is off') : m.o, " data-v=\"".concat(m.id, "\"") + (lock ? ' aria-disabled="true"' : ''));
+return sw('m-' + m.id, 'toggle', on, m.n, gone ? list + (m.id === 'tuner' ? ', so it is left out' : ' yet. Add it there') : lock ? (on ? 'On' : 'Off') + ', because Malice Menu ' + (on ? 'needs it' : 'is off') : pairNote(m, on) || m.o, " data-v=\"".concat(m.id, "\"") + (lock ? ' aria-disabled="true"' : ''));
 }
 var url = function (m) { return "http://".concat(location.hostname, ":").concat(m.web, "/"); };
 var pageLink = function (m, c, k) { return m.web && S.mods[m.id] === 'runs' ? "<a class=\"".concat(c, "\" id=\"").concat(k, "-").concat(m.id, "\" href=\"").concat(url(m), "\" ").concat(onTv ? '' : "target=\"gta-".concat(m.id, "\""), " aria-label=\"Open the page of ").concat(m.n, "\">Open page</a>") : ''; };
@@ -222,7 +229,7 @@ return "<div class=\"list\"><div class=\"row\"><h3>Before GTA VI</h3><span class
 var V = {
 mods: function () {
 var waiting = S.phase !== 'idle' && S.phase !== 'left' && key(S.ran, S.ran_order) !== key(S.on, S.order);
-return (waiting ? '<p class="say">Your changes apply the next time the mods start.</p>' : '') + (usualNow() ? '' : "<div class=\"say row\"><span>The pack\u2019s mods are not in their standard order, so some may not load.</span>".concat(btn('usual', 'usual', '', 'Standard order'), "</div>")) + (home() ? launcher() : "<div class=\"two home\">".concat(groups() + profileRow(), "<aside id=\"detail\">").concat(detail(), "</aside></div>"));
+return (waiting ? '<p class="say">Your changes apply the next time the mods start.</p>' : '') + (qOn() && S.tuner_runs ? "<p class=\"say\">ViceTuner is still running, so ".concat(name(qOn()), " can\u2019t work yet. Stopping the mods doesn\u2019t end ViceTuner: Restart the PS5, then start the mods.</p>") : '') + (usualNow() ? '' : "<div class=\"say row\"><span>The pack\u2019s mods are not in their standard order, so some may not load.</span>".concat(btn('usual', 'usual', '', 'Standard order'), "</div>")) + (home() ? launcher() : "<div class=\"two home\">".concat(groups() + profileRow(), "<aside id=\"detail\">").concat(detail(), "</aside></div>"));
 },
 status: function () {
 var rows = S.ran_order.filter(function (x) { return S.mods[x] && S.mods[x] !== 'off'; });
@@ -538,7 +545,8 @@ toggle: function (v) {
 sel = v;
 if (v === 'debug' || gone(v))
 return draw('m-' + v);
-S.on = S.on.includes(v) ? S.on.filter(function (x) { return x !== v; }) : S.on.concat(v);
+var off = !S.qssr.length ? [] : v === 'tuner' ? S.qssr : S.qssr.includes(v) ? ['tuner'] : [];
+S.on = S.on.includes(v) ? S.on.filter(function (x) { return x !== v; }) : S.on.concat(v).filter(function (x) { return !off.includes(x); });
 S.on = mods().map(function (m) { return m.id; }).filter(function (x) { return x === 'debug' ? S.on.includes('malice') : S.on.includes(x); });
 draw('m-' + v);
 send('/on', choice());

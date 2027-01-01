@@ -1,6 +1,6 @@
 /* The real panel.c, order.c, reset.c and page on a computer, with a made-up console.  /tmp/fake/game: the game is open;
  * /tmp/fake/malice-fails: Malice doesn't load.  A second of waiting takes SLOW milliseconds.  FPS: the file of an added mod,
- * made at the start; delete it to make that mod missing. */
+ * made at the start; delete it to make that mod missing.  TUNER: ViceTuner and VI.QSSR are in Payload Manager's list too. */
 #include "../src/order.h"
 #include "../src/panel.h"
 #include "../src/update.h"
@@ -38,7 +38,9 @@ const char *web(int port, int post, const char *path)
 	if (port == 9896) return !rep ? NULL : game_open() ? "{\"world\":true}" : "{\"world\":false,\"text\":\"waiting\"}";
 	if (post) { printf("load %s\n", path + 13); fflush(stdout); if (strstr(path, "my-mod")) mine = 1; if (strstr(path, "debug")) debug = 1; if (strstr(path, "leonida")) leonida = 1; if (strstr(path, "vice")) tuner = 1; return "{}"; }
 	if (!strcmp(path, "/get_config")) return "{\"AUTOLOAD_ENABLED\":false}";
+	if (!strcmp(path, "/list_payloads") && getenv("TUNER")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"vicetuner\",\"filename\":\"ViceTuner_v2.4.4.elf\"},{\"slot\":\"local/qssr\",\"filename\":\"vi-qssr.elf\",\"name\":\"VI.QSSR\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"}]}";
 	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"path\":\"" FPS "\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
+	if (tuner) return "{\"processes\":[{\"name\":\"ViceTuner_v2.4.4.elf\"}]}";
 	return leonida ? "{\"processes\":[{\"name\":\"leonida.elf\"}]}" : "{}";
 }
 void open_page(void) { puts("page"); fflush(stdout); }

@@ -42,7 +42,9 @@ function tidied(o){
  o.forEach(x=>{if(USUAL.includes(x))last=x==='debug'?last:x;else if(last)(behind[last]=behind[last]||[]).push(x);else first.push(x)});
  return USUAL.reduce((all,x)=>all.concat(x,behind[x]||[]),first);
 }
-const profiles=()=>BUILT_IN.map(p=>({n:p.n,on:p.on||mods().map(m=>m.id),order:tidied(S.order)})).concat(S.profiles.map(p=>(p.own=1,p)));
+/* ViceTuner stops VI.QSSR, so while both are there only one is on (the pack sees to it).  S.qssr: the QSSR ones then. */
+const qOn=()=>S.qssr.find(x=>S.on.includes(x));
+const profiles=()=>BUILT_IN.map(p=>({n:p.n,on:p.on||mods().map(m=>m.id).filter(x=>x!=='tuner'||!S.qssr.length),order:tidied(S.order)})).concat(S.profiles.map(p=>(p.own=1,p)));
 const isNow=p=>key(p.on,p.order)===key(S.on,S.order);
 /* The profile of the mods that are on now, the user's own first; -1 for none. */
 const nowAt=P=>{const own=P.findIndex(p=>p.own&&isNow(p));return own<0?P.findIndex(isNow):own};
@@ -63,10 +65,15 @@ function status(){
 /* A switch on a row: the mods, and the settings.  Every home layout builds its rows with it. */
 const sw=(id,a,on,label,note,more,w)=>`<button class="mod${on?'':' off'}" id="${id}" role="switch" aria-checked="${on}" data-a="${a}"${more||''}><span><b>${label}</b>${note?`<small>${note}</small>`:''}</span><span class="w">${w||(on?'On':'Off')}</span><span class="sw"></span></button>`;
 const MISS=['','Its file is gone','Not in Payload Manager’s list'];
+function pairNote(m,on){
+ const q=qOn();
+ if(m.id==='tuner')return!on&&q?`Off, because ${name(q)} is on. ViceTuner stops QSSR.`:'';
+ return!S.qssr.includes(m.id)?'':on?'On, so ViceTuner stays off':S.on.includes('tuner')?'Off, because ViceTuner is on. ViceTuner stops QSSR.':'';
+}
 function modRow(m){
  if(m.miss)return sw('m-'+m.id,'toggle',false,m.n,MISS[m.miss]+', so it is left out',` data-v="${m.id}" aria-disabled="true"`,`<span class="miss">${icon('failed')}Missing</span>`);
  const on=S.on.includes(m.id),lock=m.id==='debug',gone=on&&S.unlisted.includes(m.id),list='Not in Payload Manager’s list';
- return sw('m-'+m.id,'toggle',on,m.n,gone?list+(m.id==='tuner'?', so it is left out':' yet. Add it there'):lock?(on?'On':'Off')+', because Malice Menu '+(on?'needs it':'is off'):m.o,` data-v="${m.id}"`+(lock?' aria-disabled="true"':''));
+ return sw('m-'+m.id,'toggle',on,m.n,gone?list+(m.id==='tuner'?', so it is left out':' yet. Add it there'):lock?(on?'On':'Off')+', because Malice Menu '+(on?'needs it':'is off'):pairNote(m,on)||m.o,` data-v="${m.id}"`+(lock?' aria-disabled="true"':''));
 }
 /* The mod's own page, while it runs: in a tab of its own on a computer, in this one on the TV. */
 const url=m=>`http://${location.hostname}:${m.web}/`;
@@ -110,7 +117,7 @@ function groups(){
 const V={
 mods(){
  const waiting=S.phase!=='idle'&&S.phase!=='left'&&key(S.ran,S.ran_order)!==key(S.on,S.order);
- return(waiting?'<p class="say">Your changes apply the next time the mods start.</p>':'')+(usualNow()?'':`<div class="say row"><span>The pack’s mods are not in their standard order, so some may not load.</span>${btn('usual','usual','','Standard order')}</div>`)+(home()?launcher():`<div class="two home">${groups()+profileRow()}<aside id="detail">${detail()}</aside></div>`);
+ return(waiting?'<p class="say">Your changes apply the next time the mods start.</p>':'')+(qOn()&&S.tuner_runs?`<p class="say">ViceTuner is still running, so ${name(qOn())} can’t work yet. Stopping the mods doesn’t end ViceTuner: Restart the PS5, then start the mods.</p>`:'')+(usualNow()?'':`<div class="say row"><span>The pack’s mods are not in their standard order, so some may not load.</span>${btn('usual','usual','','Standard order')}</div>`)+(home()?launcher():`<div class="two home">${groups()+profileRow()}<aside id="detail">${detail()}</aside></div>`);
 },
 status(){
  const rows=S.ran_order.filter(x=>S.mods[x]&&S.mods[x]!=='off');
@@ -293,7 +300,8 @@ function offer(){
 const A={
 tab(v){go(v,'t-'+v)},
 toggle(v){sel=v;if(v==='debug'||gone(v))return draw('m-'+v);
- S.on=S.on.includes(v)?S.on.filter(x=>x!==v):S.on.concat(v);
+ const off=!S.qssr.length?[]:v==='tuner'?S.qssr:S.qssr.includes(v)?['tuner']:[]; /* the other one of the two */
+ S.on=S.on.includes(v)?S.on.filter(x=>x!==v):S.on.concat(v).filter(x=>!off.includes(x));
  S.on=mods().map(m=>m.id).filter(x=>x==='debug'?S.on.includes('malice'):S.on.includes(x));draw('m-'+v);send('/on',choice())},
 profile(v){const p=profiles()[v];S.on=p.on.slice();S.order=p.order.slice();draw(home()?'go':'p-'+v);send('/on',choice())},
 custom(){custom=!custom;ordering=false;draw('custom')},
