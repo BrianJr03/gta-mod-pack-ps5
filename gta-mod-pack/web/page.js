@@ -96,6 +96,8 @@ function detail(){
  const page=m.web?`<dt>Web page</dt><dd>${S.mods[m.id]==='runs'?`<a id="web" href="${url(m)}" ${onTv?'':`target="gta-${m.id}"`}>port ${m.web}</a>`:`port ${m.web}, while it runs`}</dd>`:'';
  return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl>${onTv?'':`<div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`}`;
 }
+/* "Stop the mods when GTA VI closes", with a switch for each added mod: on as Reset has it, VI.QSSR off. */
+const closing=()=>`<h2>When GTA VI closes</h2>${sw('closed','closed',S.stop_on_close,'Stop the mods when GTA VI closes','A few seconds after the game is gone, the same as Reset. Then the mods are ready to start again.')}${S.stop_on_close?S.added.map(a=>sw('c-'+a.id,'also',a.also,`Stop ${esc(a.n)}`,a.also?(a.stays?'It is sent again with the next Start':'Stopped with the others'):'It keeps running for the next run of the game',` data-v="${a.id}"`)).join(''):''}`;
 const btn=(id,a,v,text,more,c)=>`<button class="btn${c?' '+c:''}" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
 function profileRow(){
  const P=profiles(),at=nowAt(P),own=at>=0&&P[at].own;
@@ -128,7 +130,7 @@ status(){
 },
 settings(){
  return`<div class="two"><div class="stack"><h2>Starting</h2>${sw('auto','auto',S.by_itself,'Start the mods by themselves','As soon as GTA 6 Mod Manager starts in Payload Manager')}
- <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p><h2>Pages of the mods</h2>
+ <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p>${closing()}<h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':sw('pages','pages',autoOpen,'Open them by themselves on this computer')+`
  <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}<p>VIModLoader’s page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></div>
@@ -148,7 +150,7 @@ updates(){
  <aside><h2>How each mod updates</h2><dl>${mods().map(m=>`<dt>${m.n}</dt><dd>${m.in?'With this pack':'In Payload Manager'}</dd>`).join('')}</dl><p class="soft">Kerosene and the other mods of VIModLoader are updated on its own page.</p></aside></div>`;
 }};
 const D={
-reset:()=>`<h2>Reset the mods?</h2><p>Save by hand and close GTA VI first. Reset searches the PS5 for all the mods of this pack and ends them, even when this page says that nothing is running. “Stop the mods” does the same, but that button is only there while this page knows that mods run.</p><p>Leonida, ViceTuner and ps5debug-NG keep running. Your settings and saves stay.</p><div class="row"><button class="btn main" id="d-yes" data-a="reset">GTA VI is closed, reset</button>`,
+reset:()=>`<h2>Reset the mods?</h2><p>Save by hand and close GTA VI first. Reset searches the PS5 for all the mods of this pack and ends them, even when this page says that nothing is running.</p><p>It also ends Leonida and ViceTuner when they are switched on here, so that the next Start loads them fresh. “Stop the mods” leaves them running. ps5debug-NG and VI.QSSR keep running. Your settings and saves stay.</p><div class="row"><button class="btn main" id="d-yes" data-a="reset">GTA VI is closed, reset</button>`,
 reorder:()=>`<h2>Change the order?</h2><p>Only the standard order of the pack’s mods is tested. In another order a mod may not load, or GTA VI may crash. Save your game by hand before you try it.</p><p>“Standard order” on the Mods page puts it back.</p><div class="row"><button class="btn main" id="d-yes" data-a="reorder">Change the order</button>`,
 add:()=>`<h2>Add a mod</h2>${!offers?`<p>${offerWhy||'Reading Payload Manager’s list'}</p>`:offers.length?`<p>These are in Payload Manager’s list. Choose the one to add.</p><div class="pick">${offers.map((o,i)=>`<button class="btn" id="o-${i}" data-a="add" data-v="${i}">${esc(o.n)}<small>${esc(o.by||o.file)}</small></button>`).join('')}</div>`:'<p>There is nothing else in Payload Manager’s list. Add the mod’s .elf file there first, then come back.</p>'}<div class="row">`,
 remove:()=>`<h2>Remove ${by(sel).n}?</h2><p>It is taken out of this list and out of your profiles. It stays in Payload Manager.</p><div class="row"><button class="btn main" id="d-yes" data-a="remove">Remove</button>`,
@@ -156,7 +158,7 @@ save:()=>`<h2>Name this profile</h2><label for="pname">It remembers which mods a
 drop:()=>`<h2>Delete this profile?</h2><p>The mods stay switched as they are.</p><div class="row"><button class="btn main" id="d-yes" data-a="drop">Delete</button>`,
 update:()=>`<h2>Update to ${esc(fresh().version)}?</h2><p>${S.phase==='idle'?'It takes about a minute, and this page opens again by itself.':'The mods that run now stay as they are. The new version is used after you stop them.'} ${S.version} is kept so that you can go back.</p><div class="row"><button class="btn main" id="d-yes" data-a="update">Update</button>`,
 back:()=>`<h2>${newer(S.use,S.before)?'Go back':'Change'} to ${esc(S.before)}?</h2><p>${S.before===S.starter?'It is used the next time you start GTA 6 Mod Manager in Payload Manager.':S.phase==='idle'?'This page opens again by itself.':'It is used after you stop the mods.'} Your switches and profiles stay.</p><div class="row"><button class="btn main" id="d-yes" data-a="back">${newer(S.use,S.before)?'Go back':'Change'}</button>`,
-stop:()=>`<h2>Stop the mods?</h2><p>Save by hand and close GTA VI first. ${S.added.length?'Your added mods are stopped too. ':''}Leonida, ViceTuner and ps5debug-NG keep running.</p><div class="row"><button class="btn main" id="d-yes" data-a="stop">GTA VI is closed, stop them</button>`};
+stop:()=>`<h2>Stop the mods?</h2><p>Save by hand and close GTA VI first. ${S.added.length?'Your added mods are stopped too, except VI.QSSR. ':''}Leonida, ViceTuner and ps5debug-NG keep running.</p><div class="row"><button class="btn main" id="d-yes" data-a="stop">GTA VI is closed, stop them</button>`};
 function free(){let i=1;while(S.profiles.some(p=>p.n==='My profile '+i))++i;return'My profile '+i}
 function draw(focus){
  const here=(document.activeElement||document.body).id;
@@ -336,7 +338,9 @@ switch(){change()},
 pages(){autoOpen=!autoOpen;stored('pages',autoOpen?'1':'0');draw('pages')},
 seen(){blocked=[];draw('t-'+tab)},
 retry(){read(()=>{if(lost)draw('retry')})},
-auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')}
+auto(){S.by_itself=!S.by_itself;draw('auto');send('/by-itself',S.by_itself?'1':'0')},
+closed(){S.stop_on_close=!S.stop_on_close;draw('closed');send('/stop-on-close',S.stop_on_close?'1':'0')},
+also(v){const a=S.added.find(a=>a.id===v);if(!a)return;a.also=!a.also;draw('c-'+v);send('/also-stop',v+' '+(a.also?'1':'0'))}
 };
 /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
 addEventListener('popstate',()=>{guarded=false;if(skip)return skip=false;

@@ -10,7 +10,7 @@ docker build -q -t gta-fakeps5 -f "$here/Dockerfile" "$here" >/dev/null
 
 build='mkdir -p /tmp/fake
 bash web/build.sh /opt/node || { echo "FAIL  page build"; exit 1; }
-cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined "-DLOG_DIR=\"/tmp/fake/log\"" -o /tmp/fake_ps5 tests/fake_ps5.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/parts.S -lpthread || { echo "FAIL  fake PS5 build"; exit 1; }'
+cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined "-DLOG_DIR=\"/tmp/fake/log\"" -o /tmp/fake_ps5 tests/fake_ps5.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/closed.c src/parts.S -lpthread || { echo "FAIL  fake PS5 build"; exit 1; }'
 
 if [ "$1" = serve ]; then
 	docker rm -f fakeps5 >/dev/null 2>&1 || true
@@ -39,6 +39,9 @@ t test_qssr node tests/test_qssr.cjs /tmp/fake_ps5
 t test_update bash tests/test_update.sh
 t test_switch node tests/test_switch.cjs
 t test_sources node tests/test_sources.cjs
+cc -std=gnu17 -g -Wall -Wextra -fsanitize=address,undefined -o /tmp/test_closed tests/test_closed.c src/closed.c && t test_closed /tmp/test_closed
+if [ -f gta-mod-pack.elf ]; then cc -std=gnu17 -g -Wall -Wextra -fsanitize=address,undefined -o /tmp/test_reset tests/test_reset.c src/reset.c && t test_reset /tmp/test_reset .
+else echo "skip  test_reset (needs gta-mod-pack.elf, built with the SDK)"; fi
 t test_es5 node tests/test_es5.cjs
 echo "skip  test_lost (needs a computer build of GTA Reset)"
 exit $fail'

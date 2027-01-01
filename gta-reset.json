@@ -1,0 +1,19 @@
+{
+ "name": "GTA Reset",
+ "payloads": [
+  {
+   "id": "gta-reset",
+   "name": "GTA Reset",
+   "filename": "GTA Reset.elf",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/7b73d48acf11935f3ee5ccc90d9ef54a5de9238d/GTA%20Reset.elf",
+   "version": "5",
+   "last_update": "2026-12-31",
+   "checksum": "e593fe6c3728609ca0d5f12f10ddca8a2627b68ffa89dadee7a45997178d9d1b",
+   "description": "Ends the mods that GTA 6 Mod Manager started, when the manager hangs or can't be started, so that it can start them again without a restart of the PS5. The same reset as the manager's Reset button.",
+   "category": "Game Mods",
+   "author": "BrianJr03",
+   "source": "https://github.com/BrianJr03/gta6-mod-manager-ps5",
+   "details_url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/gta-reset/README.md"
+  }
+ ]
+}

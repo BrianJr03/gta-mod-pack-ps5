@@ -37,6 +37,9 @@ int read_payloads(const char *json, Listed *out, int cap); /* all of Payload Man
 /* The place in the list of an added one: the same slot, or else the newest file of that name.  -1: not there. */
 int find_listed(const Listed *all, int n, const char *slot, const char *file);
 int is_ours(const char *file); /* the pack itself, or one that it starts anyway */
+/* VI.QSSR, by an added mod's file or slot: Stop and Reset leave it running, and only "Stop the mods when GTA VI closes"
+ * ends it, when the person asks for that. */
+int once_per_session(const char *file, const char *slot);
 int file_gone(const char *path); /* 1 only when nothing is at that path any more; 0 when it is there, or not known */
 
 /* for the test */

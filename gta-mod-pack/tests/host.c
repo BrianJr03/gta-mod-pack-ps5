@@ -15,6 +15,8 @@ int port_taken(int p) { (void)p; return 0; }
 int file_locked(const char *p) { (void)p; return 0; }
 void ask_replay_to_stop(void) {}
 int stop_proc(int p) { (void)p; return 0; }
+int qssr_runs(void) { return 0; }
+long booted(void) { return 1; }
 #ifdef BROKEN
 __attribute__((constructor)) static void broken(void) { _exit(3); }
 #endif

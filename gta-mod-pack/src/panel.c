@@ -5,6 +5,7 @@
  */
 #include "panel.h"
 #include "added.h"
+#include "closed.h"
 #include "order.h"
 #include "update.h"
 #include <arpa/inet.h>
@@ -20,7 +21,10 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-int run_reset(int inside); /* reset.h */
+int run_reset(int inside, int every, const char *on); /* reset.h */
+typedef struct { unsigned added; int qssr; } Picked;
+int run_reset_picked(int inside, int every, const char *on, const Picked *pick);
+const char *reset_on(const char *on, const char *list, char *out, size_t cap);
 
 #define NAMES 8
 #define NAME_LEN 64
@@ -43,6 +47,7 @@ static struct {
 	Added added[ADDED];                    /* the settings */
 	Choice now, ran;
 	int by_itself, profiles, layout, theme;
+	int stop_on_close, also[ADDED];        /* "Stop the mods when GTA VI closes", and the added ones that it ends */
 	Profile profile[NAMES];
 	int phase, state[ALL], listed[ALL], tuner_runs;
 	char says[512];
@@ -51,6 +56,9 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_worker;
 static int g_has_worker;
 static _Atomic int g_end;
+static _Atomic int g_every; /* Reset, not "Stop the mods": also the ones that stay for every game */
+static _Atomic int g_before; /* mods of an earlier run were found at the start: Stop does what Reset does */
+static _Atomic int g_after_game; /* this stop is the one for "Stop the mods when GTA VI closes" */
 static __thread int g_is_worker;
 #define LOCKED(what) do { pthread_mutex_lock(&g_lock); what; pthread_mutex_unlock(&g_lock); } while (0)
 
@@ -225,7 +233,8 @@ static int which(const char *const *names, int n, const char *word, size_t len)
 static void load(void)
 {
 	char line[512];
-	for (int m = 0; m < MODS; ++m) g.now.on[m] = 1;
+	int m, picked = 0;
+	for (m = 0; m < MODS; ++m) g.now.on[m] = 1;
 	read_order("", g.now.order);
 	FILE *f = fopen(SETTINGS, "r");
 	while (f && fgets(line, sizeof(line), f)) {
@@ -251,7 +260,12 @@ static void load(void)
 			int t = which(THEME, THEMES, line + 6, strlen(line + 6));
 			g.theme = t > 0 ? t : 0;
 		}
-		else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
+		else if (!strncmp(line, "stop_on_close=", 14)) g.stop_on_close = line[14] == '1';
+		else if (!strncmp(line, "stops_on_close=", 15)) {
+			picked = 1;
+			for (const char *at = line + 15; (m = next_id(&at)) != -2;)
+				if (m >= X0) g.also[m - X0] = 1;
+		} else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
 			*bar = 0;
 			snprintf(g.profile[g.profiles].name, NAME_LEN, "%s", line + 8);
 			read_order("", g.profile[g.profiles].c.order);
@@ -259,6 +273,7 @@ static void load(void)
 		} else if (!strncmp(line, "profile_order=", 14) && g.profiles) read_order(line + 14, g.profile[g.profiles - 1].c.order);
 	}
 	if (f) fclose(f);
+	for (int i = 0; i < ADDED && !picked; ++i) g.also[i] = !once_per_session(g.added[i].file, g.added[i].slot); /* as Reset does */
 	tidy(&g.now);
 }
 /* Written whole and then put in place, so that it is never half. */
@@ -273,6 +288,9 @@ static int save(void)
 		if (g.added[i].slot[0] && g.added[i].port) fprintf(f, "mod_port=%d|%d\n", i, g.added[i].port);
 	fprintf(f, "on=%s\n", write_ids(g.now.on, ids, sizeof(ids)));
 	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
+	int also[ALL] = {0};
+	for (int i = 0; i < ADDED; ++i) also[X0 + i] = g.added[i].slot[0] && g.also[i];
+	fprintf(f, "stop_on_close=%d\nstops_on_close=%s\n", g.stop_on_close, write_ids(also, ids, sizeof(ids)));
 	fprintf(f, "layout=%s\ntheme=%s\n", LAYOUT[g.layout], THEME[g.theme]); /* 3.25.1 and older skip these lines */
 	for (int i = 0; i < g.profiles; ++i) {
 		fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].c.on, ids, sizeof(ids)));
@@ -327,6 +345,7 @@ static const char *add_mod(const char *slot)
 		name_of(&all[at], g.added[i].name);
 		memcpy(g.added[i].path, all[at].path, sizeof(g.added->path));
 		g.added[i].port = 0;
+		g.also[i] = !once_per_session(g.added[i].file, g.added[i].slot);
 		g.now.on[X0 + i] = 1;
 		g.listed[X0 + i] = 1;
 		one_of_two(g.now.on, 0);
@@ -365,6 +384,8 @@ static const char *remove_mod(const char *id)
 	if (m >= X0 && g.phase != IDLE) no = "Stop the mods first.";
 	else if (m >= X0) {
 		memset(&g.added[m - X0], 0, sizeof(*g.added));
+		g.also[m - X0] = 0;
+		added_forget(m - X0);
 		g.now.on[m] = g.ran.on[m] = g.state[m] = 0;
 		tidy(&g.now);
 		for (int p = 0; p < g.profiles; ++p) {
@@ -452,10 +473,30 @@ static void *stop_mods(void *old)
 {
 	if (old) pthread_join(*(pthread_t *)old, NULL);
 	free(old);
+	char ids[160], on[160];
+	int now[ALL], after = g_after_game;
+	Picked pick = {0, 0};
 	g_end = 0;
+	pthread_mutex_lock(&g_lock);
+	memcpy(now, g.now.on, sizeof(now));
+	for (int i = 0; i < ADDED; ++i)
+		if (g.added[i].slot[0] && g.also[i]) {
+			pick.added |= 1u << i;
+			pick.qssr |= once_per_session(g.added[i].file, g.added[i].slot);
+		}
+	pthread_mutex_unlock(&g_lock);
+	write_ids(now, ids, sizeof(ids));
+	/* only those that the next Start can load again: one started by hand may be missing in the list */
+	if (g_every) reset_on(ids, web(MANAGER, 0, "/list_payloads"), on, sizeof(on));
+	else snprintf(on, sizeof(on), "%s", ids);
 	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
-	int bad = run_reset(1);
-	if (!bad && added_stop()) tell("The pack's mods are stopped, but a mod that you added is still running. Restart the PS5 before you start it again.");
+	int bad = after ? run_reset_picked(1, g_every, on, &pick) : run_reset(1, g_every, on);
+	if (after && bad && game_open()) {
+		note("GTA VI was opened again while the mods were being stopped");
+		panel_says("GTA VI was opened again before all the mods were stopped. When you close it, the rest stop by themselves.");
+	}
+	g_after_game = 0;
+	if (!bad) g_before = 0;
 	pthread_mutex_lock(&g_lock);
 	g.phase = bad ? LEFTOVER : IDLE;
 	if (!bad) memset(g.state, 0, sizeof(g.state));
@@ -526,8 +567,9 @@ static const char *do_start(void)
 	}
 	return NULL;
 }
-/* `anyway`: GTA Reset asks, which also clears mods away that the page knows nothing of. */
-static const char *do_stop(int anyway)
+/* `anyway`: Reset, on the page or from GTA Reset.  It also clears mods away that the page knows nothing of, and ends the
+ * switched-on ViceTuner and Leonida, which "Stop the mods" leaves for the next game. */
+static const char *do_stop(int anyway, int after_game)
 {
 	int phase;
 	LOCKED(phase = g.phase);
@@ -536,29 +578,45 @@ static const char *do_stop(int anyway)
 	if (game_open()) return "GTA VI is open. Save by hand, close the game, then stop the mods.";
 	LOCKED(g.phase = STOPPING; g.says[0] = 0);
 	g_end = 1;
+	g_every = anyway || g_before;
+	g_after_game = after_game;
 	if (work(stop_mods)) {
+		g_after_game = 0;
 		LOCKED(g.phase = LEFTOVER);
 		return "It could not be done. Try again.";
 	}
 	return NULL;
 }
 
-/* Malice ends with the game, so the mods have to be stopped and started for the next time. */
+/* Malice ends with the game, so the mods have to be stopped and started for the next time.  With "Stop the mods when
+ * GTA VI closes" that is done here, once the game has been gone for a while: the same as Reset. */
 static void watch_game(void)
 {
-	static int was_open;
-	int phase, malice;
-	LOCKED(phase = g.phase; malice = g.state[M_MALICE] == S_RUNS);
-	if (phase != RUNNING || !malice) {
-		was_open = 0;
-		return;
-	}
-	int open = game_open();
-	if (was_open && !open) {
-		tell("GTA VI was closed, and Malice Menu ended with it. Stop the mods and start them again before you play.");
+	static const char ENDED[] = "GTA VI was closed, and Malice Menu ended with it. Stop the mods and start them again before you play.";
+	static Closed seen;
+	static int untold; /* Malice ended, but the game came back before the mods were stopped */
+	struct timespec now;
+	int phase, malice, after;
+	LOCKED(phase = g.phase; malice = g.state[M_MALICE] == S_RUNS; after = g.stop_on_close);
+	int busy = phase == STARTING || phase == RUNNING || phase == LEFTOVER;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	int was = closed_tick(&seen, busy, busy && game_open(), now.tv_sec);
+	if (!busy) untold = 0;
+	if (was == JUST_CLOSED && phase == RUNNING && malice) {
+		if (after) untold = 1;
+		else tell(ENDED);
 		LOCKED(g.phase = LEFTOVER);
 	}
-	was_open = open;
+	if (was == BACK_AGAIN && untold) {
+		untold = 0;
+		tell(ENDED);
+	}
+	if (was != GONE) return;
+	untold = 0;
+	if (!after) return;
+	note("GTA VI is gone: stopping the mods by themselves");
+	const char *no = do_stop(1, 1);
+	if (no) note(no);
 }
 
 /* ---- the page */
@@ -617,7 +675,7 @@ static size_t state(char *into, size_t cap)
 	LOCKED(for (int i = 0; i < ADDED; ++i) memcpy(paths[i], g.added[i].path, sizeof(*paths)));
 	for (int i = 0; i < ADDED; ++i) gone[i] = file_gone(paths[i]);
 	pthread_mutex_lock(&g_lock);
-	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s", PHASE[g.phase], g.by_itself ? "true" : "false");
+	put(&o, "{\"version\":\"" VERSION "\",\"phase\":\"%s\",\"by_itself\":%s,\"stop_on_close\":%s", PHASE[g.phase], g.by_itself ? "true" : "false", g.stop_on_close ? "true" : "false");
 	put(&o, ",\"layout\":\"%s\",\"theme\":\"%s\"", LAYOUT[g.layout], THEME[g.theme]);
 	put_choice(&o, "", &g.now);
 	put_choice(&o, "ran_", &g.ran);
@@ -630,7 +688,7 @@ static size_t state(char *into, size_t cap)
 		put_text(&o, g.added[i].file);
 		put(&o, ",\"path\":");
 		put_text(&o, g.added[i].path);
-		put(&o, ",\"port\":%d,\"missing\":%s}", g.added[i].port, gone[i] && !strcmp(paths[i], g.added[i].path) ? "true" : "false");
+		put(&o, ",\"port\":%d,\"missing\":%s,\"stays\":%s,\"also\":%s}", g.added[i].port, gone[i] && !strcmp(paths[i], g.added[i].path) ? "true" : "false", once_per_session(g.added[i].file, g.added[i].slot) ? "true" : "false", g.also[i] ? "true" : "false");
 	}
 	put(&o, "]");
 	put(&o, ",\"profiles\":[");
@@ -774,6 +832,24 @@ static const char *drop_profile(const char *name)
 	return no;
 }
 
+/* "x0 1": the added mod is ended when GTA VI closes; "x0 0": it is left running then. */
+static const char *also_stop(const char *text)
+{
+	const char *no = "There is no such mod.", *space = strchr(text, ' ');
+	char id[8] = "";
+	const char *at = id;
+	if (!space || (size_t)(space - text) >= sizeof(id)) return no;
+	memcpy(id, text, (size_t)(space - text));
+	pthread_mutex_lock(&g_lock);
+	int m = next_id(&at);
+	if (m >= X0) {
+		g.also[m - X0] = space[1] == '1';
+		no = save() ? "The settings could not be saved." : NULL;
+	}
+	pthread_mutex_unlock(&g_lock);
+	return no;
+}
+
 /* A new version, sent by the page.  All else waits meanwhile. */
 static const char *take_file(int s, const char *ask, const char *body, size_t have, size_t need)
 {
@@ -862,7 +938,11 @@ static int serve(int s, int from_here)
 		LOCKED(before = g.by_itself; g.by_itself = now; bad = save());
 		if (now && !before && !bad) by_itself_is_on();
 		said(s, bad ? "The settings could not be saved." : NULL);
-	} else if (!strcmp(path, "/look")) { /* "launcher teal": the home layout and the theme */
+	} else if (!strcmp(path, "/stop-on-close")) {
+		LOCKED(g.stop_on_close = body[0] == '1'; bad = save());
+		said(s, bad ? "The settings could not be saved." : NULL);
+	} else if (!strcmp(path, "/also-stop")) said(s, also_stop(body));
+	else if (!strcmp(path, "/look")) { /* "launcher teal": the home layout and the theme */
 		const char *space = strchr(body, ' ');
 		int layout = space ? which(LAYOUT, LAYOUTS, body, (size_t)(space - body)) : -1;
 		int theme = space ? which(THEME, THEMES, space + 1, strlen(space + 1)) : -1;
@@ -874,8 +954,8 @@ static int serve(int s, int from_here)
 	else if (!strcmp(path, "/port")) said(s, set_port(body));
 	else if (!strcmp(path, "/remove")) said(s, remove_mod(body));
 	else if (!strcmp(path, "/start")) said(s, do_start());
-	else if (!strcmp(path, "/stop")) said(s, do_stop(0));
-	else if (!strcmp(path, "/reset")) said(s, do_stop(1));
+	else if (!strcmp(path, "/stop")) said(s, do_stop(0, 0));
+	else if (!strcmp(path, "/reset")) said(s, do_stop(1, 0));
 	else if (!strcmp(path, "/back")) said(s, update_back());
 	else if (!strcmp(path, "/switch")) {
 		int idle;
@@ -912,7 +992,8 @@ int panel_run(void)
 	update_ready();
 	if (left) {
 		g.phase = LEFTOVER;
-		panel_says("Mods are still running from before. Stop them first.");
+		g_before = 1;
+		panel_says("Mods are still running from before. Stop them first: that closes all of them, as Reset does.");
 	} else work(look_first);
 	if (door < 0) { /* without the page it works as it did before there was one */
 		tell("The page could not be opened. Starting the mods with your last choices.");

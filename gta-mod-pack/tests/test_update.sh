@@ -1,7 +1,7 @@
 #!/bin/bash
 # From one version to the other and back, with the real main.c.  Uses the pack's ports on this computer.
 set -u; cd "$(dirname "$0")/.."; W=/tmp/e2e; rm -rf $W; mkdir -p $W; U=http://127.0.0.1:9895; fail=0; D=$W/log
-build() { cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined -DPATIENCE=4 "-DLOG_DIR=\"$D\"" "-DVERSION=\"$1\"" ${3-} -o $W/$2 tests/host.c src/main.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/parts.S -lpthread; }
+build() { cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined -DPATIENCE=4 "-DLOG_DIR=\"$D\"" "-DVERSION=\"$1\"" ${3-} -o $W/$2 tests/host.c src/main.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/closed.c src/parts.S -lpthread; }
 build 3.21 a & build 3.22 b & build 3.23 broken -DBROKEN & build 3.24 c & wait
 python3 -I tests/loader.py & L=$!
 get() { curl -s -m 5 $U/state | python3 -I -c "import json,sys; d=json.load(sys.stdin); print(*[d[k] for k in '$1'.split()],sep='|')" 2>/dev/null; }
@@ -32,4 +32,6 @@ post /back; post /switch; on 3.22; sleep .5; is "back to the starter" "$(post /b
 $W/c 2>>$W/err & on 3.24; is "and it is" "$(get 'use before')" "3.24|3.22"
 quit; rm $D/versions/*; printf 'starter=3.24\nuse=../x\nbefore=3.99\n' > $D/version.txt; $W/c 2>>$W/err & on 3.24; is "odd choice" "$(get use)" 3.24; is "its file is gone" "$(post /back)" "There is no other version to go to."
 printf 'POST /install HTTP/1.1\r\nHost: 1.1.1.1\r\nX-GTA-Mod-Pack: 1\r\nContent-Length: 99999\r\n\r\nx' | timeout 1 nc -q0 127.0.0.1 9895 | tail -1; echo; is "broken off" "$(get version)" 3.24
+quit; python3 -I -c "import socket,time; s=socket.socket(); s.bind(('127.0.0.1',17446)); s.listen(1); time.sleep(4)" & H=$!; sleep .5
+$W/c 2>>$W/err & on 3.24; is "takes over from one that does not answer" "$(grep -c 'the one that runs does not answer' $D/reset.log)/$(grep -c "None of the pack's mods were running" $D/reset.log)" 1/1; wait $H
 quit; kill $L; pkill -f "$W/(a|b|c|sent)"; grep -E "ERROR|runtime error" $W/err && fail=1; [ $fail = 0 ] && echo "update: all ok"

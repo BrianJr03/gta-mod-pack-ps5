@@ -1,4 +1,4 @@
-/* The console's side of reset.c, as in GTA Reset's own main.c. */
+/* The console's side of reset.c, for the pack and for GTA Reset (gta-reset/). */
 #include "reset.h"
 #include <arpa/inet.h>
 #include <errno.h>
@@ -107,6 +107,26 @@ int port_taken(int port)
 	int taken = bind(s, (struct sockaddr *)&sa, sizeof(sa)) && errno == EADDRINUSE;
 	close(s);
 	return taken;
+}
+/* Tried as VI.QSSR claims it: a second VI.QSSR gives up when this is taken. */
+int qssr_runs(void)
+{
+	struct sockaddr_in sa = {0};
+	int s = socket(AF_INET, SOCK_DGRAM, 0);
+	if (s < 0) return 0;
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(47992);
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	int taken = bind(s, (struct sockaddr *)&sa, sizeof(sa)) && errno == EADDRINUSE;
+	close(s);
+	return taken;
+}
+long booted(void)
+{
+	struct timeval at = {0};
+	size_t len = sizeof(at);
+	int mib[2] = {CTL_KERN, KERN_BOOTTIME};
+	return sysctl(mib, 2, &at, &len, NULL, 0) ? 0 : (long)at.tv_sec;
 }
 int file_locked(const char *path)
 {

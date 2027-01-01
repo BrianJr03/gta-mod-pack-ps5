@@ -1,6 +1,20 @@
 {
  "versions": [
   {
+   "version": "3.26",
+   "size": 10853144,
+   "sha256": "5b97568edeb8cb2f21740844fb93b26ef962c3b35b5acc4e4471438a0a561cb6",
+   "url": "https://raw.githubusercontent.com/BrianJr03/gta6-mod-pack-ps5/f9e94a81ddbfc0e1c1a8f330f5a0b26b74f636e1/GTA6%20MM.elf",
+   "notes": [
+    "Stop the mods by themselves when GTA VI closes, with a switch for each added mod (Settings)",
+    "Stop the mods and Reset leave VI.QSSR running, and the next Start doesn't send it again",
+    "Reset also ends Leonida, ViceTuner and GTA Sliders",
+    "Only one of ViceTuner and VI.QSSR is on, since ViceTuner makes QSSR skip itself",
+    "A Launcher home layout with your profiles as tiles, and four themes",
+    "An added mod whose file is gone shows as Missing and is left out of Start"
+   ]
+  },
+  {
    "version": "3.25.1",
    "size": 10851728,
    "sha256": "03a19643ddd808b952ee5c73017a22fdb89c2bb99f3367df78fa2c2ff130dc8c",

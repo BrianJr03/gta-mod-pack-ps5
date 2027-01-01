@@ -31,6 +31,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 - `gta-mod-pack/parts/`: the five bundled ELFs, embedded byte for byte.
 - `gta-mod-pack/web/`: `page.in.html` (markup, CSS, early error reporter), `page.js` (the app, modern JS), `build.sh`, the generated `page.html`, and the Barlow fonts `a/b/c.woff2` (OFL).
 - `gta-mod-pack/tests/`: a fake PS5 host (`fake_ps5.c`, `host.c`, `server.py`, `loader.py`), C unit tests, headless browser tests, and `docker.sh` with its `Dockerfile` to run them.
+- `gta-reset/`: standalone GTA Reset (`main.c`, and `manager.c`, which asks the open page to reset). It builds the pack's own `src/reset.c` and `src/reset_ps5.c`; see [One reset](#one-reset-for-the-pack-and-gta-reset).
 - `tools/`: Python helpers for the computer (`vimod.py`, `together.py`). `source/`: source archives and patches for the bundled mods. Also `docs/`, `licenses/`, `versions.json`, `repo.json` (the Payload Manager source), and the release ELFs at the root.
 
 ## 2. Build
@@ -44,18 +45,18 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 `panel.c` serves everything (`panel.c:733-786`). Every response carries `Connection: close`, `nosniff` and `X-Frame-Options: DENY`. Fonts are cached for a day and everything else is `no-store` (`panel.c:610-612`).
 
 - **`GET /`** the page, **`/a.woff2 /b.woff2 /c.woff2`** the fonts.
-- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `path`, `port`, `missing`; see [Added mods](#added-mods)), `profiles[]`, `qssr[]` and `tuner_runs` (see [ViceTuner and VI.QSSR](#vicetuner-and-viqssr)), `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
+- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `stop_on_close`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `path`, `port`, `missing`, see [Added mods](#added-mods); `stays`: Stop and Reset leave it running, as VI.QSSR; `also`: stopped when GTA VI closes), `profiles[]`, `qssr[]` and `tuner_runs` (see [ViceTuner and VI.QSSR](#vicetuner-and-viqssr)), `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
 - **`GET /list`**: payloads in Payload Manager that can be added (`panel.c:565`).
-- **POST** `/note /on /by-itself /look /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user. `/look` takes `<layout> <theme>` (one space, no newline, for example `launcher teal`) and refuses any name not in `LAYOUT` or `THEME` in `panel.c` with "That look is not known.", so a bad value can never reach the page.
+- **POST** `/note /on /by-itself /stop-on-close /also-stop /look /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user. `/look` takes `<layout> <theme>` (one space, no newline, for example `launcher teal`) and refuses any name not in `LAYOUT` or `THEME` in `panel.c` with "That look is not known.", so a bad value can never reach the page.
 - **Guards:** `host_ok` accepts only `localhost` or a numeric IP as the Host (`panel.c:633`), which blocks DNS rebinding. Every POST needs the `X-GTA-Mod-Pack` header (`panel.c:747`), which another site's page can't send without a preflight. A laptop that opens the page as `ps5.local` gets a 403, so docs must say "the PS5's IP address".
 
 ### State and storage
 
 - The page polls `/state` every second, or every 5 s when the tab is hidden unless auto open is on (`page.js:375`), and redraws only when the text changes. It reloads itself when `version` changes (`page.js:191`).
-- Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles, and `layout=` and `theme=` after `by_itself=`), `start.log`, `version.txt`, `handover.txt`, `versions/`.
+- Saved on the PS5 under `/data/gta-mod-pack/` (`panel.h:10-13`, `update.c:12-13`): `settings.txt` (switches, order, profiles, `by_itself`, `layout=` and `theme=`, `stop_on_close`, `stops_on_close`; a key it doesn't know is skipped, so older files load with the stop off and each added mod as Reset has it), `start.log`, `version.txt`, `handover.txt`, `versions/`.
 - Saved per browser in `localStorage`: only auto open, so the laptop's choice doesn't affect the TV. Everything else people choose (switches, order, profiles, Start by itself, the home layout and the theme) is saved on the PS5, so the TV and the laptop always match.
 
-- **Older versions and the new lines.** `load()` skips any line it doesn't know, so 3.25.1 and older read a file with `layout=` and `theme=` without trouble. They write the file without those lines, though, so going back to one of them and changing a setting returns the look to Start first. An unknown `layout=` or `theme=` value (a newer version's theme) also falls back to the first entry of its list.
+- **Older versions and the new lines.** `load()` skips any line it doesn't know, so 3.25.1 and older read a file with `layout=`, `theme=`, `stop_on_close=` and `stops_on_close=` without trouble. They write the file without those lines, though, so going back to one of them and changing a setting returns the look to Start first. An unknown `layout=` or `theme=` value (a newer version's theme) also falls back to the first entry of its list.
 
 ### Added mods
 
@@ -111,8 +112,9 @@ A tiny ES3-safe script in `page.in.html:103-110` runs before the main one. It ho
 `draw()` rebuilds the content with `innerHTML` and puts focus back by element id (`page.js:135`, `:150`). On its first run it focuses Start (`go`), so the TV needs 0 presses to start (in D-pad mode, so Cross presses it). It skips the redraw while `#port` has focus. It also sets `document.title` to the open tab ("Status · GTA 6 Mod Manager", "Stopped · …" on the stopped screen). **Every focusable element needs a stable, unique id.** The ids in use, which the tests also depend on:
 
 - Per item: `t-<tab>`, `m-<mod>`, `up-<mod>`, `down-<mod>`, `w-<mod>`, `s-<mod>`, `p-<n>`, `o-<n>`.
+- Per added mod: `c-<mod>`, its switch for the stop when GTA VI closes, shown on Settings only while `closed` is on.
 - Per item: `l-<layout>` (the Home layout buttons on Settings, `aria-pressed`) and `th-<theme>` (the Theme buttons under it, `aria-pressed`, action `theme`).
-- Single: `go auto save del add order usual reset check update switch back pages seen remove src web port pname file retry custom upd d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
+- Single: `go auto closed save del add order usual reset check update switch back pages seen remove src web port pname file retry custom upd d-yes d-no`, plus the containers `#tabs #main #bar #dialog #detail #state`. `auto` (Start by itself), `closed` (Stop the mods when GTA VI closes) and `reset` live on Settings; `order` is Change order (it reads "Done" while the arrows show).
 - `up-<mod>`, `down-<mod>` and the "Pinned" mark exist only in Change order (`ordering`). Outside it they aren't rendered at all, so the D-pad can't land on them.
 - **Launcher** (`S.layout==='launcher'`): `home()` is true while Customize (`custom`) is closed. Home shows the profiles as `.tile` buttons (the same `p-<n>` ids and `profile` action, `aria-pressed` on the one whose mods are on now, `nowAt()`), `save` as the "+ New profile" tile (while fewer than 8 are saved), `custom` ("Customize mods") and the `.strip` with the last run (`S.ran`). On the laptop, home also has the Updates card (`upd`) and `groups()` at right. `custom` shows the Start first arrangement with `custom` reading "Back to profiles" beside Change order. Start (`go`) reads "Start <profile>" when the mods that are on match a profile. Left or Right from Start on home goes to the tile beside the current one, and Cross on a tile picks it and returns the focus to Start. Changing tab ends Customize, and so does a switch to Start first from the other screen.
 - **Theme:** `draw()` sets `<html class="theme-<S.theme>">` from every `/state`, and when it changes also sets `<meta name="theme-color">` to the new `--surface`. The names are `THEME` in `panel.c` (`teal` first, the fallback) and `THEMES` in `page.js` (with their labels); the colors are `.theme-<name>` blocks in `page.in.html` (Night teal is `:root,.theme-teal`, so a `.chip` with a theme's class shows that theme's colors inside any other). The `theme` action sets `S.theme`, redraws and sends `/look` with the current layout, so the preview is immediate.
@@ -166,6 +168,15 @@ The product is called **GTA 6 Mod Manager** wherever people read it. These inter
 
 One version showed a blank TV screen yet worked on a laptop, and the cause was never found. Stay inside the lists in [PS5 browser limits](#ps5-browser-limits), keep the early error reporter, and test every build on a real PS5.
 
+### One reset, for the pack and GTA Reset
+
+- **One source:** what is closed, in which order, what stays (ps5debug-NG, the jailbreak, VI.QSSR, Leonida and ViceTuner when off or not in Payload Manager's list), the added mods and the messages are all in `src/reset.c`, with the console's side in `src/reset_ps5.c`. `GTA6 MM.elf` and `GTA Reset.elf` both build these files. Only the entry points differ: the page's `/stop` and `/reset` (`stop_mods` in `panel.c`), the pack's start when the one that runs doesn't answer (`take_over` in `main.c`), and `gta-reset/src/main.c`. `run_reset`'s first argument says which (`BY_GTA_RESET`, `FOR_THE_PAGE`, `AT_THE_START`).
+- **Added mods** are known by `/data/gta-mod-pack/added.txt` (number, pid, keep, process name, after the PS5's boot time), which `added.c` writes and `reset.c` reads, so GTA Reset and a later start of the pack end the same ones. An entry from before a restart of the PS5 is ignored.
+- **VI.QSSR** is recognized by its two texts and is never ended, and an added VI.QSSR is never sent twice in one PS5 session (`qssr_runs`: its lock, UDP 47992). Its code comes from Leonida's, so it holds one of Leonida's texts; the pack's own image holds VI.QSSR's texts (from `reset.c`), so `look_at` checks the pack first, then VI.QSSR, then the rest.
+- **Enforced by the tests:** both Makefiles put `GTA-RESET-SOURCE=<SHA-256 of reset.c, reset.h, reset_ps5.c>` into the ELF. `test_sources.cjs` fails when the root `GTA Reset.elf` doesn't carry the hash of the files as they are, when the last line of `gta-reset/versions.txt` isn't that hash with the version in `gta-reset/src/main.c`, when a version appears there twice, or when `gta-reset.json` doesn't offer that file. For `GTA6 MM.elf`, the same check runs when the root file is the version in `panel.h`, that is at a release. `test_reset.c` runs all three entry modes on the same programs and checks that they end the same ones.
+- **Stop the mods when GTA VI closes** (#32, off by default): `watch_game` in `panel.c` checks the game every 3 s while mods are being started, run or were left. `closed.c` counts the game as gone only after `GONE_AFTER` (10) seconds closed in a row, so a quick close and open again changes nothing. Then it runs the same stop as Reset (`do_stop(1, 1)`), once per close, and never starts anything by itself afterward, so it can't loop with Start by itself. Each added mod has its own switch under it, on by default as Reset has it, except VI.QSSR, which is off. The pack passes them to `run_reset_picked` (a `Picked`: one bit per number in `added.txt`, and `qssr` for a VI.QSSR started by hand, found by its texts). `run_reset` is the same with no pick, so the Reset button, Stop and GTA Reset behave as before. The jailbreak's names are in one place, `stays_by_name` in `reset.c`.
+- **So, after any change to the shared files:** give GTA Reset a new version (`VERSION` in `gta-reset/src/main.c` and a new line in `gta-reset/versions.txt`), build it (`gta-reset/Makefile`), copy `gta-reset.elf` to `GTA Reset.elf` at the root and commit it, then point `gta-reset.json` (its own Payload Manager source, id `gta-reset` forever) at that commit in a second commit.
+
 ### Security
 
 - Only `localhost` or an IP Host gets an answer, and every POST needs `X-GTA-Mod-Pack` (see [The HTTP API](#3-the-http-api)).
@@ -191,7 +202,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 
 | Test | Checks |
 |---|---|
-| `test_panel.sh` | The HTTP API with curl: header and Host checks (403), profiles, order, added mods, ports, start and stop, game open or closed, broken requests. |
+| `test_panel.sh` | The HTTP API with curl: header and Host checks (403), profiles, order, added mods, ports, start and stop, game open or closed, Stop the mods when GTA VI closes (a relaunch, opened again while they stop, VI.QSSR switched on or not, one that can't be stopped), broken requests. |
 | `test_update.sh` | The real `main.c` with `host.c` and `loader.py` (port 9021): install, switch, go back, a broken version, the handover. Builds `/tmp/e2e/{a,b,broken,c}`. |
 | `test_switch.cjs` | The same updates in the browser. Run it after `test_update.sh`. |
 | `test_page.cjs` (via `page.sh`) | TV layout and D-pad flow: the focus ring on Add a mod (#17), Start focused on open and Up into the list, the two groups, Change order (arrows only after it, its warning once, L1 and Escape end it), focus order, Cross, Triangle reload, L1 closes the dialog, starting twice. |
@@ -202,7 +213,9 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_missing.cjs` | An added mod whose file is deleted (#22): `missing` in `/state`, the Missing row and details on the TV and the laptop, the D-pad on and around that row, Start and the Launcher tiles counting it out, Start leaving it out with its log line while the rest run, "File missing" on Status, and the file put back. `SHOTS=<dir>` saves its screenshots there. |
 | `test_qssr.cjs` | ViceTuner and VI.QSSR (#34), with `TUNER=1` (the fake lists both): settings with both on get ViceTuner switched off once and saved (also in a profile), a later choice survives a restart of the pack, the radio on `/on`, saving and picking profiles, the row notes on the TV and the laptop, the switch from the page, the Launcher's Everything tile, and the Restart note while ViceTuner still runs after Stop. `SHOTS=<dir>` saves its screenshots there. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
-| `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
+| `test_closed.c` | When the game counts as gone: the wait, a relaunch, a stop by hand in between. |
+| `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c` (all three entry modes, VI.QSSR, the added mods' list), Malice log parsing, `web()` against `server.py` (port 18999). |
+| `test_sources.cjs` | `repo.json` against `versions.json`, and `gta-reset.json`, `GTA Reset.elf` and `gta-reset/versions.txt` against the shared reset (see [One reset](#one-reset-for-the-pack-and-gta-reset)). |
 
 ### Setup and run (Docker)
 
@@ -230,7 +243,7 @@ The full run takes about 3 minutes. It rebuilds `page.html` from the sources, so
 
 ```sh
 cc -std=gnu17 -D_GNU_SOURCE -g -Wall -Wextra -fsanitize=address,undefined '-DLOG_DIR="/tmp/fake/log"' \
-  -o /tmp/fake_ps5 tests/fake_ps5.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/parts.S -lpthread
+  -o /tmp/fake_ps5 tests/fake_ps5.c src/panel.c src/order.c src/reset.c src/update.c src/added.c src/closed.c src/parts.S -lpthread
 bash tests/test_panel.sh /tmp/fake_ps5
 bash tests/page.sh /tmp/fake_ps5
 node tests/test_added.cjs /tmp/fake_ps5
