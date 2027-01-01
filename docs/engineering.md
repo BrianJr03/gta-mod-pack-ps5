@@ -44,7 +44,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 `panel.c` serves everything (`panel.c:733-786`). Every response carries `Connection: close`, `nosniff` and `X-Frame-Options: DENY`. Fonts are cached for a day and everything else is `no-store` (`panel.c:610-612`).
 
 - **`GET /`** the page, **`/a.woff2 /b.woff2 /c.woff2`** the fonts.
-- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `path`, `port`, `missing`; see [Added mods](#added-mods)), `profiles[]`, `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
+- **`GET /state`** (`panel.c:532-562`): `version`, `phase`, `by_itself`, `layout` (`start` or `launcher`), `theme` (`teal`, `neon`, `blue` or `ember`), the current and `ran_` choice (`on`, `order`), `added[]` (`id`, `n`, `file`, `path`, `port`, `missing`; see [Added mods](#added-mods)), `profiles[]`, `qssr[]` and `tuner_runs` (see [ViceTuner and VI.QSSR](#vicetuner-and-viqssr)), `mods{id: state}`, `unlisted[]`, `use`, `before`, `starter`, `says`, and the tail of `start.log`. The buffer is 96 KB (`panel.c:705`).
 - **`GET /list`**: payloads in Payload Manager that can be added (`panel.c:565`).
 - **POST** `/note /on /by-itself /look /profile /drop /add /port /remove /start /stop /reset /back /switch /quit /install` (`panel.c:752-786`). Each answers 200 with an empty body, or 409 with a message to show the user. `/look` takes `<layout> <theme>` (one space, no newline, for example `launcher teal`) and refuses any name not in `LAYOUT` or `THEME` in `panel.c` with "That look is not known.", so a bad value can never reach the page.
 - **Guards:** `host_ok` accepts only `localhost` or a numeric IP as the Host (`panel.c:633`), which blocks DNS rebinding. Every POST needs the `X-GTA-Mod-Pack` header (`panel.c:747`), which another site's page can't send without a preflight. A laptop that opens the page as `ps5.local` gets a 403, so docs must say "the PS5's IP address".
@@ -65,6 +65,17 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 - Payload Manager lists a slot from its own records, not from the file, so deleting only the `.elf` keeps it in the list and its `/loadpayload` fails. Deleting the slot's folder, or removing it in Payload Manager, takes it out of the list: then it shows in `unlisted[]` instead. The page treats both as Missing. Payload Manager's own guide asks other payloads not to read or write `/data/pldmgr/`; a `stat()` of the path it publishes opens nothing there.
 - **At Start** (`run_extra`, `order.c`): an added mod that isn't in the list, or whose file is gone, is not started. Its state is `failed`, `start.log` gets "<name>: its file is gone from <path>, so it is left out", and the run ends with "Not loaded this time: <name>. The other mods keep running." The rest start as usual.
 - When the file is put back at the same path, the next `/state` clears `missing`. A copy that comes back under another slot is found by its file name the next time the list is read (Start, Add a mod, or a restart of the pack).
+
+### ViceTuner and VI.QSSR
+
+ViceTuner makes VI.QSSR skip itself ("incompatible renderer", #34), so while both are there only one of them is on. The pack enforces it in `panel.c` (`one_of_two`), so the TV and the laptop always agree; the page only mirrors it for an instant redraw.
+
+- **There:** VI.QSSR is any added mod whose name or file contains `qssr` (any case). ViceTuner counts only when `look()` found it in Payload Manager's list (`g.listed[M_TUNER] == 1`; not while that is unknown). `/state` lists the QSSR ids in `qssr[]` only while both are there, so an empty `qssr` means no rule.
+- **Once, by default:** whenever the pack learns what is there (`look()` at start and after every Start, `/add` of a QSSR mod) and finds both on, in the switches or in a saved profile, it switches ViceTuner off and saves `settings.txt`. Nothing else remembers it: no new settings line. The saved `on=` is the memory, and since the radio rule keeps both from being on again, it never acts a second time unless something outside the rule (an older version, a hand-edited file) turns both on.
+- **Radio on `/on`:** when the only change is ViceTuner switched on, it stays and QSSR goes off. Any other request with both on (QSSR switched on, a profile picked, anything else) keeps QSSR and drops ViceTuner. Both off is fine.
+- **Profiles:** `/profile` drops ViceTuner from a profile with both on. The page's built-in "Everything" leaves ViceTuner out while `qssr` is not empty.
+- **`tuner_runs`:** `look()` also reads Payload Manager's `/processes_list` and is true while a `vicetuner` process runs. Stop and Reset leave ViceTuner running, so with QSSR on the page says to Restart the PS5.
+- No new line in `settings.txt`, so older versions read it as before. Going back to 3.25.1 keeps the last switches, but that version lets both be on again.
 
 ### Updates
 
@@ -169,7 +180,7 @@ One version showed a blank TV screen yet worked on a laptop, and the cause was n
 
 ### Size and accessibility
 
-- **Size:** `page.html` is about 57 KB (58,905 bytes with the four themes, the Launcher polish and the Missing state; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
+- **Size:** `page.html` is about 57 KB (59,753 bytes with the four themes, the Launcher polish, the Missing state and the ViceTuner and VI.QSSR notes; `build.sh` leaves comments and indentation out) and is sent in full on every load. Keep it under **64 KB**, with no images larger than an inline SVG. The fonts add about 46 KB on top and are cached.
 - **Accessibility:** focus visible from across the room, targets of at least 48 px, `aria-label` on icon-only buttons, `role="dialog"` with `aria-modal`, state never shown by color alone, and text that holds up at the `clamp()` root size. Honor `prefers-reduced-motion`, which isn't used yet.
 
 ## 6. Testing
@@ -189,6 +200,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 | `test_launcher.cjs` | The Launcher: the layout chosen on Settings with the D-pad on the TV and shown on an open laptop page and back, Start <profile> focused on open, Left/Right and Cross on a tile, Customize, L1 (dialog, Change order, Customize, leave), Escape and Back to profiles, and the theme picker (D-pad to it, Cross applies it at once, the other screen follows). `SHOTS=<dir>` saves its screenshots there. |
 | `test_stopped.cjs` | The stopped screen: Try again has the focus, the D-pad keeps it there, and Cross brings the page back once the pack answers. |
 | `test_missing.cjs` | An added mod whose file is deleted (#22): `missing` in `/state`, the Missing row and details on the TV and the laptop, the D-pad on and around that row, Start and the Launcher tiles counting it out, Start leaving it out with its log line while the rest run, "File missing" on Status, and the file put back. `SHOTS=<dir>` saves its screenshots there. |
+| `test_qssr.cjs` | ViceTuner and VI.QSSR (#34), with `TUNER=1` (the fake lists both): settings with both on get ViceTuner switched off once and saved (also in a profile), a later choice survives a restart of the pack, the radio on `/on`, saving and picking profiles, the row notes on the TV and the laptop, the switch from the page, the Launcher's Everything tile, and the Restart note while ViceTuner still runs after Stop. `SHOTS=<dir>` saves its screenshots there. |
 | `test_lost.cjs` | GTA Reset beside the open page, and the pack dying and coming back. |
 | `test_order.c`, `test_reset.c`, `test_log.c`, `test_web.c` | Start order, `reset.c`, Malice log parsing, `web()` against `server.py` (port 18999). |
 
@@ -209,6 +221,7 @@ The full run takes about 3 minutes. It rebuilds `page.html` from the sources, so
 - **Laptop:** open `http://<this computer's IP>:9895`. The server only accepts `localhost` or an IP address as the host.
 - **Open or close the game after Start:** `docker exec fakeps5 touch /tmp/fake/game`, then `rm` the same file.
 - **Make Malice Menu fail:** `docker exec fakeps5 touch /tmp/fake/malice-fails`.
+- **ViceTuner and VI.QSSR:** the fake lists them only with `TUNER=1`, which `test_qssr.cjs` sets and `serve` doesn't.
 - **Make an added mod go missing:** add FPS <Counter>, then `docker exec fakeps5 rm /tmp/fake/pl/fps.elf` (the fake makes it again each time it starts).
 - **Settings and logs:** they're in `/tmp/fake/log`. A command sent by hand needs the header `X-GTA-Mod-Pack: 1`.
 - **Stop it:** `docker rm -f fakeps5`. Stop it before a full run, which needs the same ports.
@@ -225,6 +238,7 @@ node tests/test_pages.cjs /tmp/fake_ps5
 node tests/test_stopped.cjs /tmp/fake_ps5
 node tests/test_launcher.cjs /tmp/fake_ps5
 node tests/test_missing.cjs /tmp/fake_ps5
+node tests/test_qssr.cjs /tmp/fake_ps5
 bash tests/test_update.sh && node tests/test_switch.cjs
 node tests/test_sources.cjs
 node tests/test_es5.cjs

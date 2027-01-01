@@ -44,7 +44,7 @@ static struct {
 	Choice now, ran;
 	int by_itself, profiles, layout, theme;
 	Profile profile[NAMES];
-	int phase, state[ALL], listed[ALL];
+	int phase, state[ALL], listed[ALL], tuner_runs;
 	char says[512];
 } g;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -161,6 +161,55 @@ static void tidy(Choice *c)
 		if (old[i] >= 0 && is_there(old[i])) c->order[k++] = old[i];
 	while (k < ALL) c->order[k++] = -1;
 	read_order(write_order(c->order, text, sizeof(text)), c->order);
+}
+
+/* ---- ViceTuner and VI.QSSR (#34): QSSR skips itself while ViceTuner runs, so while both are there only one is on. */
+
+static int has_word(const char *text, const char *word)
+{
+	for (size_t n = strlen(word); *text; ++text)
+		if (!strncasecmp(text, word, n)) return 1;
+	return 0;
+}
+static int is_qssr(int m)
+{
+	const Added *a = m >= X0 && m < ALL ? &g.added[m - X0] : NULL;
+	return a && a->slot[0] && (has_word(a->name, "qssr") || has_word(a->file, "qssr"));
+}
+static int pair_there(void)
+{
+	for (int m = X0; m < ALL && g.listed[M_TUNER] == 1; ++m)
+		if (is_qssr(m)) return 1;
+	return 0;
+}
+/* Both on: one goes off, ViceTuner unless keep_tuner.  1: something changed. */
+static int one_of_two(int *on, int keep_tuner)
+{
+	int qssr = 0;
+	for (int m = X0; m < ALL; ++m) qssr |= is_qssr(m) && on[m];
+	if (!qssr || !on[M_TUNER] || !pair_there()) return 0;
+	for (int m = X0; m < ALL && keep_tuner; ++m)
+		if (is_qssr(m)) on[m] = 0;
+	on[M_TUNER] = keep_tuner;
+	return 1;
+}
+/* With g_lock, each time the pack learns what is there.  It saves only when both were on, so it acts once. */
+static int save(void);
+static void keep_qssr(void)
+{
+	int changed = one_of_two(g.now.on, 0);
+	for (int p = 0; p < g.profiles; ++p) changed |= one_of_two(g.profile[p].c.on, 0);
+	if (changed) save();
+}
+/* /on: only ViceTuner switched on, from the page's switch, keeps it.  A profile or anything else keeps QSSR. */
+static void take_on(const char *ids)
+{
+	int was[ALL], only_tuner = 1;
+	memcpy(was, g.now.on, sizeof(was));
+	read_ids(ids, g.now.on);
+	for (int m = 0; m < ALL; ++m)
+		if (m != M_TUNER && m != M_DEBUG && was[m] != g.now.on[m]) only_tuner = 0;
+	one_of_two(g.now.on, only_tuner && !was[M_TUNER]);
 }
 
 /* ---- settings */
@@ -280,6 +329,7 @@ static const char *add_mod(const char *slot)
 		g.added[i].port = 0;
 		g.now.on[X0 + i] = 1;
 		g.listed[X0 + i] = 1;
+		one_of_two(g.now.on, 0);
 		tidy(&g.now);
 		for (int p = 0; p < g.profiles; ++p) tidy(&g.profile[p].c);
 		if (save()) no = "The settings could not be saved.";
@@ -354,8 +404,11 @@ static void look(void) /* which of the three are in Payload Manager's list */
 	int n = all ? read_payloads(list, all, LISTED) : 0;
 	pthread_mutex_lock(&g_lock);
 	if (all) know(all, n);
+	keep_qssr();
 	pthread_mutex_unlock(&g_lock);
 	free(all);
+	const char *running = list ? web(MANAGER, 0, "/processes_list") : NULL; /* list is used up by now */
+	if (running) LOCKED(g.tuner_runs = has_word(running, "vicetuner"));
 }
 static void *start_mods(void *old)
 {
@@ -587,7 +640,10 @@ static size_t state(char *into, size_t cap)
 		put_choice(&o, "", &g.profile[i].c);
 		put(&o, "}");
 	}
-	put(&o, "],\"mods\":{");
+	put(&o, "],\"qssr\":[");
+	for (int m = X0, k = 0; m < ALL && pair_there(); ++m)
+		if (is_qssr(m)) put(&o, "%s\"%s\"", k++ ? "," : "", id_of(m));
+	put(&o, "],\"tuner_runs\":%s,\"mods\":{", g.tuner_runs ? "true" : "false");
 	for (int m = 0; m < ALL; ++m)
 		if (is_there(m)) put(&o, "%s\"%s\":\"%s\"", m ? "," : "", id_of(m), STATE[g.state[m]]);
 	put(&o, "},\"unlisted\":[");
@@ -695,6 +751,7 @@ static const char *add_profile(char *body)
 	else {
 		snprintf(g.profile[i].name, NAME_LEN, "%s", body);
 		read_ids(ids, g.profile[i].c.on);
+		one_of_two(g.profile[i].c.on, 0);
 		read_order(order ? order + 1 : "", g.profile[i].c.order);
 		if (i == g.profiles) ++g.profiles;
 		if (save()) no = "The settings could not be saved.";
@@ -798,7 +855,7 @@ static int serve(int s, int from_here)
 	} else if (!strcmp(path, "/on")) {
 		char *order = strchr(body, '\n');
 		if (order) *order++ = 0;
-		LOCKED(read_ids(body, g.now.on); if (order) read_order(order, g.now.order); bad = save());
+		LOCKED(take_on(body); if (order) read_order(order, g.now.order); bad = save());
 		said(s, bad ? "The settings could not be saved." : NULL);
 	} else if (!strcmp(path, "/by-itself")) {
 		int now = body[0] == '1', before;
