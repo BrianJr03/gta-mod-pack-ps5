@@ -35,7 +35,7 @@ page.in.html + page.js --build.sh--> page.html --.incbin (parts.S)--> GTA6 MM.el
 
 ## 2. Build
 
-- **Page:** `gta-mod-pack/web/build.sh <dir>` needs `typescript@5` in `<dir>/node_modules`. It compiles `page.js` to ES5 and leaves out comments and indentation (`build.sh:7`), refuses output that contains `</script`, syntax-checks it with `new Function`, and puts it in the `@SCRIPT@` slot of `page.in.html`. **Always rebuild and commit `page.html`**, because the ELF embeds it, not the sources.
+- **Page:** `gta-mod-pack/web/build.sh <dir>` needs `typescript@5` and `acorn@8` in `<dir>/node_modules` (`npm i typescript@5 acorn@8`; without acorn it stops and says so). It compiles `page.js` to ES5 and leaves out comments and indentation (`build.sh:7`), refuses output that contains `</script`, syntax-checks it with `new Function`, then parses it and the early error reporter in `page.in.html` strictly as ES5 (`web/es5.cjs`, acorn `ecmaVersion: 5`). Anything that isn't ES5 fails the build with the line, column and the code around it. It then puts the output in the `@SCRIPT@` slot of `page.in.html`. **Always rebuild and commit `page.html`**, because the ELF embeds it, not the sources.
 - **ELF:** run `make` in `gta-mod-pack/` with `PS5_PAYLOAD_SDK` set (SDK 2026-12-17 or newer, firmware 14.42). The one target, `gta-mod-pack.elf`, depends on `web/*` and `parts/*.elf` (`Makefile:6`).
 - **Embedding:** `parts.S` `.incbin`s the five ELFs, `page.html` and the three fonts into `.rodata` (`parts.S:2-28`). Its `.section` directives are ELF-style, so it does not assemble on macOS. Use `tests/docker.sh` (see [Testing](#6-testing)).
 
@@ -117,7 +117,7 @@ Every control dispatches through `data-a` / `data-v` (`act()`). Rows and buttons
 
 ### PS5 browser limits
 
-`build.sh` lowers syntax to ES5 with `downlevelIteration:false` and adds **no polyfills**.
+`build.sh` lowers syntax to ES5 with `downlevelIteration:false` and adds **no polyfills**, then fails the build on any syntax that isn't ES5. It checks syntax only: an ES2015 API such as `Set` or `Object.assign` still gets through.
 
 - **JavaScript:** use only APIs `page.js` already uses (`includes`, `find`, `closest`, `Math.hypot`, `localStorage`). `XMLHttpRequest` only, never `fetch` (`page.js:176`). Never spread or `for...of` over a `Set`, `Map` or iterator.
 - **CSS:**
@@ -194,7 +194,7 @@ No computer test catches the blank TV screen, so every build also needs a run on
 
 ### Setup and run (Docker)
 
-`src/parts.S` uses ELF sections, so the fake PS5 only builds on Linux. `tests/docker.sh` does it all in a container (image `gta-fakeps5`, from `tests/Dockerfile`: Playwright's image plus gcc, make, python3, curl, netcat and procps). Start Docker first.
+`src/parts.S` uses ELF sections, so the fake PS5 only builds on Linux. `tests/docker.sh` does it all in a container (image `gta-fakeps5`, from `tests/Dockerfile`: Playwright's image plus gcc, make, python3, curl, netcat, procps, TypeScript and acorn). Start Docker first.
 
 ```sh
 gta-mod-pack/tests/docker.sh         # build the page and the fake PS5, run every test: pass / FAIL / skip
@@ -226,15 +226,17 @@ node tests/test_stopped.cjs /tmp/fake_ps5
 node tests/test_launcher.cjs /tmp/fake_ps5
 node tests/test_missing.cjs /tmp/fake_ps5
 bash tests/test_update.sh && node tests/test_switch.cjs
+node tests/test_sources.cjs
+node tests/test_es5.cjs
 ```
 
 - Rebuild `/tmp/fake_ps5` after every page change, because it embeds `page.html`.
 - `page.sh` looks for Playwright in `npm root -g`, so it must be installed globally (the image does that). The `.sh` tests aren't executable: run them with `bash`. `test_switch` needs `test_update` to run first.
+- `test_es5` feeds the ES5 check ES2015 snippets (`let`, arrows, classes, template strings and more, which `new Function` accepts) and expects each to fail with a line and column, then checks that both scripts in `page.html` pass.
 - A pass is `... all ok` with no `BAD`, `ERR`, assertion or sanitizer line. Don't go by the exit code alone.
 - **Sizes:** TV 1540 × 700 at `127.0.0.1`, laptop 1300 × 800 at `127.0.0.2`, and phone width 390 px with no sideways scroll on any tab.
 - **One run at a time:** the tests use ports 9895, 9021 and 18999, wipe `/tmp/fake` and `/tmp/e2e`, and write screenshots to `/tmp/*.png`.
 - **Element ids:** the tests rely on the ids in [Redraws and focus](#redraws-and-focus), the `.box` and `.veil` classes, `aria-selected`, `aria-pressed`, `aria-checked`, and the title `<Tab> · GTA 6 Mod Manager`. A redesign keeps them or updates the tests in the same change.
-- **ES5 check:** `build.sh` only runs `new Function(js)`, which modern Node accepts even for ES2015+. Add a strict parse of the extracted script with `npx acorn --ecma5 --silent`.
 
 ### On a real PS5
 
