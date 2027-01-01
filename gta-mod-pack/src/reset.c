@@ -4,7 +4,7 @@
  * The ELF loader calls nearly everything it starts "payload.elf", so the name says too little.  A program is one of
  * ours only when two texts of that mod stand in its own image.  GTA Sliders, ViceTuner and Leonida work for every new run
  * of the game, so they are only ended when asked to (`every`).  The jailbreak is never touched, and neither is
- * ps5debug-NG: it lives inside the system's SceShellCore.  VI.QSSR is recognized only to be left alone: its code comes
+ * ps5debug-NG: it lives inside the system's SceShellCore.  VI.QSSR is left alone unless it is picked: its code comes
  * from Leonida's, so it holds one of Leonida's texts.
  */
 #include "reset.h"
@@ -49,12 +49,17 @@ static int has(const char *text, const char *word)
 
 /* Worth a look: a payload, and not one that has to stay.  The jailbreak's are named, so that they are not even looked at,
  * and so is Leonida unless it is to be ended. */
-static int may_be_ours(const char *name, int every)
+int stays_by_name(const char *name)
 {
 	static const char *const STAYS[] = {"elfldr", "pldmgr", "payload-manager", "syscore", "shellcore", "shellui", "kstuff", "ps5debug", "nanodns", "shadowmount", "ftpsrv", "klogsrv", "nexhen", "fs_cleaner"};
-	static const char *const OURS[] = {".elf", "vimod", "malice", "replay", "shortcuts", "sliders", "vicetuner", "leonida", "mod pack", "mod-pack", "gta6 mm", "mod manager"};
 	for (size_t i = 0; i < sizeof(STAYS) / sizeof(*STAYS); ++i)
-		if (has(name, STAYS[i])) return 0;
+		if (has(name, STAYS[i])) return 1;
+	return 0;
+}
+static int may_be_ours(const char *name, int every)
+{
+	static const char *const OURS[] = {".elf", "vimod", "malice", "replay", "shortcuts", "sliders", "vicetuner", "leonida", "mod pack", "mod-pack", "gta6 mm", "mod manager"};
+	if (stays_by_name(name)) return 0;
 	if (!every && has(name, "leonida-ee")) return 0;
 	for (size_t i = 0; i < sizeof(OURS) / sizeof(*OURS); ++i)
 		if (has(name, OURS[i])) return 1;
@@ -248,7 +253,7 @@ const char *reset_on(const char *on, const char *list, char *out, size_t cap)
 
 /* The added mods that the pack started and that still run, by the same number and name: how many could not be ended, or
  * -1 when the game was opened.  `stopped` counts the others. */
-static int stop_added(int *stopped)
+static int stop_added(int *stopped, const Picked *pick)
 {
 	static Added all[ADDED_MOST];
 	static Proc now[512];
@@ -264,8 +269,9 @@ static int stop_added(int *stopped)
 			all[i].p.pid = 0;
 			continue;
 		}
-		if (all[i].keep) {
-			snprintf(line, sizeof(line), "left running: an added mod that is started once per PS5 session: %s (%d)", all[i].p.name, all[i].p.pid);
+		if (pick ? !(pick->added >> i & 1) : all[i].keep) {
+			if (all[i].keep) snprintf(line, sizeof(line), "left running: an added mod that is started once per PS5 session: %s (%d)", all[i].p.name, all[i].p.pid);
+			else snprintf(line, sizeof(line), "left running: an added mod, as chosen: %s (%d)", all[i].p.name, all[i].p.pid);
 			note(line);
 			continue;
 		}
@@ -283,9 +289,10 @@ static int stop_added(int *stopped)
 	return bad;
 }
 
-int run_reset(int inside, int every, const char *on)
+int run_reset(int inside, int every, const char *on) { return run_reset_picked(inside, every, on, NULL); }
+int run_reset_picked(int inside, int every, const char *on, const Picked *pick)
 {
-	unsigned wanted = (1u << EVERY) - 1;
+	unsigned wanted = ((1u << EVERY) - 1) | (pick && pick->qssr ? 1u << QSSR : 0);
 	for (int k = EVERY; k < KINDS && every; ++k)
 		if (k != QSSR && (!ON_ID[k] || is_on(on, ON_ID[k]))) wanted |= 1u << k;
 	static const char *const OPEN[] = {"GTA VI is open. Save, close the game, then start GTA Reset again.", "GTA VI is open. Save, close the game, then stop the mods again.", "GTA VI is open. Save, close the game, then start GTA 6 Mod Manager again."};
@@ -322,7 +329,7 @@ int run_reset(int inside, int every, const char *on)
 		tell(line);
 		return 1;
 	}
-	int stuck = stop_added(&stopped);
+	int stuck = stop_added(&stopped, pick);
 	if (stuck < 0) {
 		tell(OPENED);
 		return 1;

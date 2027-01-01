@@ -13,7 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "4"
+#define VERSION "5"
 #define LOG_DIR "/data/gta-mod-pack"
 #define LOG_PATH LOG_DIR "/reset.log"
 #define LOCK 17447

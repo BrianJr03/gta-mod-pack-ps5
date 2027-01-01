@@ -157,7 +157,7 @@ New versions are kept in `/data/gta-mod-pack/versions`. This works from 3.21 on.
 - **VIModLoader or GTA Replay still run from an earlier run** when you start the manager: the page says so, and **Stop the mods** then closes all of them, as Reset does.
 - **The manager that runs doesn't answer** (it hangs, or it is pack 3.18 or older, without a page): starting `GTA6 MM.elf` again ends it and its mods first, then goes on. Its log is `/data/gta-mod-pack/reset.log`.
 
-Keep `GTA Reset.elf` in Payload Manager anyway, [from its own source](#set-up-once), for when the manager can't even be started again. When the page is open, it asks the pack to reset the mods and leaves the page open. Use version 4, which is the one here: version 1 closes the pack and its page too, and versions 2 and 3 leave Leonida Enhanced, ViceTuner and (without the page) GTA Sliders running.
+Keep `GTA Reset.elf` in Payload Manager anyway, [from its own source](#set-up-once), for when the manager can't even be started again. When the page is open, it asks the pack to reset the mods and leaves the page open. Use version 5, which is the one here (4 does the same): version 1 closes the pack and its page too, and versions 2 and 3 leave Leonida Enhanced, ViceTuner and (without the page) GTA Sliders running.
 
 | | Stopped | Left running |
 |---|---|---|
@@ -227,7 +227,7 @@ From 3.25.1, the pack's mods run beside [VI.QSSR](https://github.com/Clippy95/VI
 - With ViceTuner running, VI.QSSR skips itself ("incompatible renderer"). ViceTuner keeps running until the PS5 restarts, so restart first if it already ran.
 - With Leonida Enhanced 3.4.0, VI.QSSR's Upscaling menu doesn't show ("Display menu unavailable"), but QSSR still runs with its saved settings. Switch Leonida off to change them.
 - Malice logs "VI.QSSR is in the game too, it stays in use" when it loads beside it.
-- Start VI.QSSR only once per PS5 session. It waits for each new run of GTA VI by itself. From 3.26, Stop the mods, Reset and GTA Reset 4 leave it running, and the next Start does not send it again (the log says "VI.QSSR runs already"), also when you added it on the page. With 3.25.1 or older, switch it off on the page before you press Start again, or restart the PS5.
+- Start VI.QSSR only once per PS5 session. It waits for each new run of GTA VI by itself. From 3.26, Stop the mods, Reset and GTA Reset 4 and 5 leave it running (unless you switch it on under "Stop the mods when GTA VI closes" in Settings), and the next Start does not send it again (the log says "VI.QSSR runs already"), also when you added it on the page. With 3.25.1 or older, switch it off on the page before you press Start again, or restart the PS5.
 
 ## Good to know
 

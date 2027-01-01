@@ -183,6 +183,19 @@ int main(int argc, char **argv)
 		assert(g[g_n - 3].dead && !g[g_n - 2].dead && !g[g_n - 1].dead && strstr(g_said, "stopped an added mod: My Mod.elf") && strstr(g_said, "left running: an added mod that is started once per PS5 session: VI.QSSR.elf"));
 		added_read(list); assert(list[0].p.pid == g[g_n - 2].p.pid && list[0].keep && !list[1].p.pid && !list[2].p.pid && !list[3].p.pid);
 	}
+	/* picked one by one, for "Stop the mods when GTA VI closes": VI.QSSR too when asked, an added mod left when not */
+	for (int q = 0; q < 2; ++q) {
+		every_fresh(); made_up("My Mod.elf", -1, "x", "y"); made_up("VI.QSSR.elf", -1, "x", "y");
+		Added list[ADDED_MOST] = {0};
+		list[0] = (Added){g[g_n - 1].p, 1}, list[1] = (Added){g[g_n - 2].p, 0};
+		added_write(list);
+		Picked pick = {q ? 1u : 0u, q};
+		assert(!run_reset_picked(FOR_THE_PAGE, 1, NULL, &pick) && !strcmp(g_order, q ? "0 1 2 3 4 5 6 7 8 9 -1 " : "0 1 2 3 4 5 6 7 8 "));
+		assert(!g[g_n - 2].dead && strstr(g_said, "left running: an added mod, as chosen: My Mod.elf") && g[g_n - 1].dead == q);
+		assert(q ? !strstr(g_said, "left running: VI.QSSR") : !!strstr(g_said, "left running: VI.QSSR"));
+	}
+	every_fresh(); for (int i = 0; i < g_n; ++i) if (g[i].kind == QSSR) g[i].hard = 1;
+	{ Picked pick = {0, 1}; assert(!run_reset_picked(FOR_THE_PAGE, 1, NULL, &pick) && strstr(g_said, "Not closed: VI.QSSR.")); }
 	/* one that will not end; an old list from before a restart of the PS5 */
 	every_fresh(); made_up("My Mod.elf", -1, "x", "y"); g[g_n - 1].hard = 1;
 	{ Added list[ADDED_MOST] = {{g[g_n - 1].p, 0}}; added_write(list); }

@@ -21,15 +21,22 @@ void note(const char *text);                      /* the log only */
  * pack's ids, as after "on=" in its settings.txt) has them, because the next Start loads only those again.  `on` NULL: all
  * are on, as without settings.  0: all are gone. */
 int run_reset(int inside, int every, const char *on);
+/* The same, with the added mods to end picked one by one (for "Stop the mods when GTA VI closes"): bit i of `added` for
+ * number i in ADDED_LIST, whether or not it is kept otherwise, and with `qssr` also a VI.QSSR that was started by hand.
+ * NULL: as run_reset(), the kept ones stay. */
+typedef struct { unsigned added; int qssr; } Picked;
+int run_reset_picked(int inside, int every, const char *on, const Picked *pick);
+/* Programs of the jailbreak, by a word of their name: never looked into, never ended.  The pack's added.c uses it too. */
+int stays_by_name(const char *name);
 enum { BY_GTA_RESET, FOR_THE_PAGE, AT_THE_START }; /* the last: the pack, as it starts, when the one that runs doesn't answer */
 
 /* EVERY and after: only with `every`.  ps5debug-NG is not among them: it lives inside the system's SceShellCore. */
-/* QSSR, VI.QSSR, is never ended: it waits for every new run of the game, and is to be started once per PS5 session. */
+/* QSSR, VI.QSSR, is left running: it waits for every new run of the game.  Only run_reset_picked() with `qssr` ends it. */
 enum { PACK, MALICE, SHORTCUTS, REPLAY, REPLAY_MENU, VIMOD, EVERY, SLIDERS = EVERY, TUNER, LEONIDA, QSSR, KINDS };
 int kind_of(int pid, int everywhere);             /* one of the above, or -1 */
 
 /* The added mods that the pack started, in ADDED_LIST, so that GTA Reset and the next start of the pack know them too.
- * Its first line is booted(): after a restart of the PS5 the list is of no use.  `keep`: never ended (VI.QSSR). */
+ * Its first line is booted(): after a restart of the PS5 the list is of no use.  `keep`: left running unless picked (VI.QSSR). */
 #define ADDED_MOST 12
 typedef struct { Proc p; int keep; } Added;
 extern const char ADDED_LIST[];                   /* each program's own path */

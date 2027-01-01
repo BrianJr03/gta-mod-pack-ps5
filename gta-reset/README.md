@@ -1,8 +1,8 @@
-# GTA Reset 4, for GTA 6 Mod Manager PS5
+# GTA Reset 5, for GTA 6 Mod Manager PS5
 
 Stops the mods that GTA 6 Mod Manager (called GTA Mod Pack up to 3.24) leaves running, so that you can start it again without restarting the PS5.
 
-GTA 6 Mod Manager has the same reset built in (its Reset button), from the same files: this one is for when the manager hangs or can't be started. Version 4 also closes GTA Sliders, and ViceTuner and Leonida Enhanced when they are switched on in GTA 6 Mod Manager, so that nothing builds up over many rounds and the next Start loads them fresh. Not yet tested on a PS5. **Version 2 was confirmed on a PS5 on 2026-12-30** with GTA Mod Pack 3.19 (PPSA38500, 01.003.001, firmware 14.42). Make a manual save first.
+GTA 6 Mod Manager has the same reset built in (its Reset button), from the same files: this one is for when the manager hangs or can't be started. Version 5 is built from the same reset as GTA 6 Mod Manager with "Stop the mods when GTA VI closes" and works as version 4. Version 4 also closes GTA Sliders, and ViceTuner and Leonida Enhanced when they are switched on in GTA 6 Mod Manager, so that nothing builds up over many rounds and the next Start loads them fresh. Not yet tested on a PS5. **Version 2 was confirmed on a PS5 on 2026-12-30** with GTA Mod Pack 3.19 (PPSA38500, 01.003.001, firmware 14.42). Make a manual save first.
 
 1. Save and close GTA VI completely.
 2. Start `GTA Reset.elf` in Payload Manager and wait for "Done" (about 10 to 60 seconds).
