@@ -35,4 +35,5 @@ await tv2.keyboard.press('Enter');await tv2.waitForTimeout(400);assert(await tf(
 await tv2.keyboard.press('ArrowDown');assert(await tf()==='c-x0','Down to the added mod: '+await tf());await tv2.keyboard.press('Enter');await tv2.waitForTimeout(400);assert(!(await S()).added[0].also&&await tf()==='c-x0');
 await tv2.keyboard.press('Enter');await tv2.waitForTimeout(400);assert((await S()).added[0].also);
 await tv2.keyboard.press('ArrowUp');assert(await tf()==='closed');await tv2.keyboard.press('ArrowUp');assert(await tf()==='auto');await tv2.keyboard.press('ArrowDown');await tv2.keyboard.press('Enter');await tv2.waitForTimeout(400);assert(!(await S()).stop_on_close&&await tf()==='closed');
+await p.goto(U+'#mods');await w(500);await p.focus('#m-malice');await w(300);assert((await p.textContent('#src')).includes('Bryce4643'));assert((await p.getAttribute('#src','href')).endsWith('Malice-Menu-and-QoL-Enhancements'),'the laptop keeps the credit link');
 console.log('pages: all ok');P.kill();await b.close()})().catch(e=>{console.log(e.stack.slice(0,700));P&&P.kill();process.exit(1)})

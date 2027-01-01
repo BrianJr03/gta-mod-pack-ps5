@@ -9,10 +9,13 @@ await p.mouse.move(1500,690);await p.goto(U);await w(600);await p.screenshot({pa
 console.log('needs scrolling:',await p.evaluate(()=>document.documentElement.scrollHeight-innerHeight));
 assert(await f()==='go','Start first: '+await f());assert(await p.title()==='Mods · GTA 6 Mod Manager',await p.title());   // 0 presses to Start
 await pad('R L');assert(await f()==='go','Left and Right stay in the bar');await pad('U');assert(await f()==='m-sliders',await f());await pad('U U');assert(await f()==='m-malice',await f());await cross();let s=await S();assert(!s.on.includes('malice')&&!s.on.includes('debug')&&s.phase==='idle');assert(await f()==='m-malice');
-for(let i=0;i<4&&await f()!=='src';++i){await pad('R');console.log('right:',await f())}assert(await f()==='src');assert((await p.textContent('#src')).includes('Bryce4643'));assert((await p.getAttribute('#src','href')).endsWith('Malice-Menu-and-QoL-Enhancements'));
+assert(!await p.$('#src'),'no GitHub link on the TV');assert((await p.textContent('#detail')).includes('Bryce4643'),'the credit stays on the TV');await pad('R R R R');assert(await f()!=='src');
 for(let i=0;i<3&&await f()!=='m-malice';++i)await pad('L');assert(await f()==='m-malice');
 // two groups, one stop per row; Change order shows the arrows, warns once, and L1 or Escape ends it
 assert((await p.$$eval('.list h3',h=>h.map(x=>x.textContent))).join()==='Before GTA VI,After your save loads');assert(!await p.$('.arrow:not(.open)')&&!await p.$('.pin'));
+// #17: Add a mod keeps the same focus ring as any button, its own border doesn't replace it
+const ring=async id=>{await p.focus('#'+id);return p.evaluate(()=>getComputedStyle(document.activeElement).boxShadow)},r0=await ring('order');
+assert(r0.includes('rgb(255, 111, 97)')&&await ring('add')===r0,'the ring on Add a mod: '+await ring('add'));await p.focus('#m-malice');
 await pad('U U U U U');assert(await f()==='m-tuner',await f());await pad('U');assert(await f()==='order',await f());await cross();assert(await f()==='d-no'&&(await p.innerText('.box')).includes('may crash'));
 await cross();assert(!await p.$('.veil')&&!await p.$('#up-vimod')&&await f()==='order',await f());
 await cross();await pad('L');assert(await f()==='d-yes');await cross();assert(await f()==='order'&&await p.textContent('#order')==='Done'&&await p.$('#up-vimod')&&await p.$('.pin'),await f());

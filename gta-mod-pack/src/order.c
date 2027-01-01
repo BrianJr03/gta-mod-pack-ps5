@@ -6,9 +6,11 @@
 #include "order.h"
 #include "added.h"
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #define NAME 512
 
@@ -116,6 +118,8 @@ int read_payloads(const char *json, Listed *out, int cap)
 				if (!strcmp(key, "name")) snprintf(l->name, sizeof(l->name), "%.63s", text);
 				if (!strcmp(key, "author")) snprintf(l->author, sizeof(l->author), "%.63s", text);
 				if (!strcmp(key, "version")) snprintf(l->version, sizeof(l->version), "%.31s", text);
+				/* '?' may stand for a letter that json_string() could not keep: then the path is not known. */
+				if (!strcmp(key, "path") && *text == '/' && !strchr(text, '?') && strlen(text) < sizeof(l->path)) snprintf(l->path, sizeof(l->path), "%.383s", text);
 			}
 			continue;
 		}
@@ -147,6 +151,11 @@ int find_listed(const Listed *all, int n, const char *slot, const char *file)
 	for (int i = 0; i < n; ++i)
 		if (stem(file) == stem(all[i].file) && !strncasecmp(file, all[i].file, stem(file)) && (best < 0 || newer(all[i].file, all[best].file))) best = i;
 	return best;
+}
+int file_gone(const char *path)
+{
+	struct stat st;
+	return path && *path == '/' && stat(path, &st) && (errno == ENOENT || errno == ENOTDIR);
 }
 int is_ours(const char *file)
 {
@@ -341,6 +350,13 @@ static void run_extra(int mod)
 	int at = find_listed(g_extra.list, g_extra.listed, x->slot, x->file);
 	if (at < 0) {
 		missing(mod, x->name, "is not in Payload Manager's list");
+		return;
+	}
+	if (file_gone(g_extra.list[at].path)) {
+		char line[640];
+		snprintf(line, sizeof(line), "%s: its file is gone from %s, so it is left out", x->name, g_extra.list[at].path);
+		note(line);
+		missing(mod, x->name, "its file is gone");
 		return;
 	}
 	mod_is(mod, S_STARTING);

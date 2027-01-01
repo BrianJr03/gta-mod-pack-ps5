@@ -1,7 +1,8 @@
 /* The real panel.c, order.c, reset.c and page on a computer, with a made-up console.  /tmp/fake/game: the game is open;
  * /tmp/fake/malice-fails: Malice doesn't load.  HAND_LEONIDA: Leonida runs, started by hand, and is not in the list.
  * QSSR: VI.QSSR.elf is in the list; QSSR_RUNS: it runs since before (pid 88); QSSR_HARD: it can't be stopped.
- * /tmp/fake/reopen: the game opens again at the next stopped program.  BOOT: when the PS5 started.  A second of waiting takes SLOW milliseconds. */
+ * /tmp/fake/reopen: the game opens again at the next stopped program.  BOOT: when the PS5 started.  A second of waiting takes SLOW milliseconds.
+ * FPS: the file of an added mod, made at the start; delete it to make that mod missing.  TUNER: ViceTuner and VI.QSSR are in Payload Manager's list too. */
 #include "../src/added.h"
 #include "../src/order.h"
 #include "../src/panel.h"
@@ -18,6 +19,7 @@
 #ifndef SLOW
 #define SLOW 25
 #endif
+#define FPS "/tmp/fake/pl/fps.elf"
 time_t g_began;
 static volatile int mine, vimod, rep, sliders, debug, leonida, tuner, starts, qssr;
 static int file(const char *p) { struct stat s; return !stat(p, &s); }
@@ -41,7 +43,10 @@ const char *web(int port, int post, const char *path)
 	if (!strcmp(path, "/get_config")) return "{\"AUTOLOAD_ENABLED\":false}";
 	if (!strcmp(path, "/list_payloads") && getenv("HAND_LEONIDA")) return "{\"items\":[{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"}]}";
 	if (!strcmp(path, "/list_payloads") && getenv("QSSR")) return "{\"items\":[{\"slot\":\"local/VI.QSSR\",\"filename\":\"VI.QSSR.elf\"},{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"}]}";
-	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
+	if (!strcmp(path, "/list_payloads") && getenv("TUNER")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"vicetuner\",\"filename\":\"ViceTuner_v2.4.4.elf\"},{\"slot\":\"local/qssr\",\"filename\":\"vi-qssr.elf\",\"name\":\"VI.QSSR\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"}]}";
+	if (!strcmp(path, "/list_payloads")) return "{\"items\":[{\"slot\":\"leonida\",\"filename\":\"leonida.elf\"},{\"slot\":\"debug\",\"filename\":\"ps5debug.elf\"},{\"slot\":\"local/my-mod\",\"filename\":\"My Mod_v1.2.elf\"},{\"slot\":\"repo/fps@1\",\"path\":\"" FPS "\",\"name\":\"FPS <Counter>\",\"author\":\"Somebody\",\"filename\":\"fps.elf\"},{\"slot\":\"local/pack\",\"filename\":\"GTA Mod Pack.elf\"},{\"slot\":\"repo/gta6-mod-manager@1\",\"name\":\"GTA 6 Mod Manager\",\"filename\":\"GTA6 MM.elf\"}]}";
+	if (tuner && leonida) return "{\"processes\":[{\"name\":\"ViceTuner_v2.4.4.elf\"},{\"name\":\"leonida.elf\"}]}";
+	if (tuner) return "{\"processes\":[{\"name\":\"ViceTuner_v2.4.4.elf\"}]}";
 	return leonida ? "{\"processes\":[{\"name\":\"leonida.elf\"}]}" : "{}";
 }
 void open_page(void) { puts("page"); fflush(stdout); }
@@ -66,4 +71,4 @@ int stop_proc(int p)
 	return 0;
 }
 int start_file(const char *p) { (void)p; return -1; }
-int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); vimod = getenv("LEFT") != NULL; leonida = getenv("HAND_LEONIDA") != NULL; qssr = getenv("QSSR_RUNS") != NULL; if (update_begin()) return 0; return panel_run(); }
+int main(void) { g_began = time(NULL); mkdir(LOG_DIR, 0777); mkdir("/tmp/fake/pl", 0777); FILE *f = fopen(FPS, "a"); if (f) fclose(f); vimod = getenv("LEFT") != NULL; leonida = getenv("HAND_LEONIDA") != NULL; qssr = getenv("QSSR_RUNS") != NULL; if (update_begin()) return 0; return panel_run(); }

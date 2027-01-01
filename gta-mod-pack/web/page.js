@@ -11,12 +11,14 @@ const M=[
 {id:'tuner',n:'ViceTuner',by:'HSgod',d:'Unlocks the frame rate, frame generation and VRR.',o:'Its web page',web:'6160',t:'HSgod/ViceTuner'},
 {id:'debug',n:'ps5debug-NG',by:'OSR and Pharaoh2k',d:'Does nothing in the game. It is only there for Malice Menu, so it follows that switch.',o:'Nothing to open'}];
 const TABS=[['mods','Mods'],['status','Status'],['updates','Updates'],['settings','Settings']];
+const LAYOUTS=[['start','Start first'],['launcher','Launcher']],THEMES=[['teal','Night teal'],['neon','Neon'],['blue','Deep blue'],['ember','Ember']];
 /* The list of versions, newest first: {"versions":[{"version":"3.21","date":"2026-12-30","size":1,"sha256":"...","url":"...","notes":["..."]}]} */
 // Released packs only take the repo's old name, so versions.json keeps it; both are fine here.
 const LIST='https://raw.githubusercontent.com/BrianJr03/gta6-mod-manager-ps5/main/versions.json',FROM=/^https:\/\/raw\.githubusercontent\.com\/BrianJr03\/gta6-mod-(manager|pack)-ps5\//;
 const BUILT_IN=[{n:'Everything',on:null},{n:'Only Replay and Sliders',on:['replay','sliders','shortcuts']}];
-/* The added ones: x0, x1, ... */
-const extra=()=>S.added.map(a=>({id:a.id,n:esc(a.n),x:1,o:place(a.id),file:a.file,web:a.port||''})),mods=()=>M.concat(extra());
+/* The added ones: x0, x1, ...  miss: 1 its file is gone, 2 it left Payload Manager's list.  Either way it is left out at Start. */
+const extra=()=>S.added.map(a=>({id:a.id,n:esc(a.n),x:1,o:place(a.id),file:a.file,web:a.port||'',path:a.path,miss:a.missing?1:S.unlisted.includes(a.id)?2:0})),mods=()=>M.concat(extra());
+const gone=id=>{const m=by(id);return!!(m&&m.miss)};
 const by=id=>mods().find(m=>m.id===id),name=id=>id==='game'?'GTA VI':by(id).n,$=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 /* found: undefined not asked yet, null no answer.  load: a new version on its way.  going: the version that is being started. */
@@ -26,7 +28,9 @@ const fresh=()=>found&&newer(found.version,newer(S.use,S.version)?S.use:S.versio
 const onTv=location.hostname==='127.0.0.1'||location.hostname==='localhost';
 /* The laptop keeps the tab in the address (#status), so a link, a reload and back and forward all find it.  The TV always opens on Mods. */
 const fromHash=()=>{const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'mods'};
-let S=null,last='',lost=false,oops='',tab=onTv?'mods':fromHash(),sel='',dlg=null,from='',tabChosen=!onTv&&!!location.hash,ordering=false,warned=false,drawn=0;
+let S=null,last='',lost=false,oops='',tab=onTv?'mods':fromHash(),sel='',dlg=null,from='',tabChosen=!onTv&&!!location.hash,ordering=false,warned=false,drawn=0,custom=false;
+/* The Launcher's home: the profiles as tiles.  "Customize mods" (custom) shows the list of Start first instead. */
+const home=()=>S.layout==='launcher'&&!custom;
 /* What a choice comes to: the mods that are on, in their order. */
 const key=(on,order)=>order.filter(x=>on.includes(x)).join();
 /* The order that was tested, for the pack's own mods. */
@@ -38,8 +42,12 @@ function tidied(o){
  o.forEach(x=>{if(USUAL.includes(x))last=x==='debug'?last:x;else if(last)(behind[last]=behind[last]||[]).push(x);else first.push(x)});
  return USUAL.reduce((all,x)=>all.concat(x,behind[x]||[]),first);
 }
-const profiles=()=>BUILT_IN.map(p=>({n:p.n,on:p.on||mods().map(m=>m.id),order:tidied(S.order)})).concat(S.profiles.map(p=>(p.own=1,p)));
+/* ViceTuner stops VI.QSSR, so while both are there only one is on (the pack sees to it).  S.qssr: the QSSR ones then. */
+const qOn=()=>S.qssr.find(x=>S.on.includes(x));
+const profiles=()=>BUILT_IN.map(p=>({n:p.n,on:p.on||mods().map(m=>m.id).filter(x=>x!=='tuner'||!S.qssr.length),order:tidied(S.order)})).concat(S.profiles.map(p=>(p.own=1,p)));
 const isNow=p=>key(p.on,p.order)===key(S.on,S.order);
+/* The profile of the mods that are on now, the user's own first; -1 for none. */
+const nowAt=P=>{const own=P.findIndex(p=>p.own&&isNow(p));return own<0?P.findIndex(isNow):own};
 const choice=()=>S.on.join()+'\n'+S.order.join();
 function place(id){
  const i=S.order.indexOf(id),g=S.order.indexOf('game');
@@ -55,10 +63,17 @@ function status(){
  return{idle:'Nothing is running',starting:'Starting the mods',stopping:'Stopping the mods',left:'Stop the mods first',running:bad?`${count('runs')} running, ${bad} did not load`:`${count('runs')} running`}[S.phase];
 }
 /* A switch on a row: the mods, and the settings.  Every home layout builds its rows with it. */
-const sw=(id,a,on,label,note,more)=>`<button class="mod${on?'':' off'}" id="${id}" role="switch" aria-checked="${on}" data-a="${a}"${more||''}><span><b>${label}</b>${note?`<small>${note}</small>`:''}</span><span class="w">${on?'On':'Off'}</span><span class="sw"></span></button>`;
+const sw=(id,a,on,label,note,more,w)=>`<button class="mod${on?'':' off'}" id="${id}" role="switch" aria-checked="${on}" data-a="${a}"${more||''}><span><b>${label}</b>${note?`<small>${note}</small>`:''}</span><span class="w">${w||(on?'On':'Off')}</span><span class="sw"></span></button>`;
+const MISS=['','Its file is gone','Not in Payload Manager’s list'];
+function pairNote(m,on){
+ const q=qOn();
+ if(m.id==='tuner')return!on&&q?`Off, because ${name(q)} is on. ViceTuner stops QSSR.`:'';
+ return!S.qssr.includes(m.id)?'':on?'On, so ViceTuner stays off':S.on.includes('tuner')?'Off, because ViceTuner is on. ViceTuner stops QSSR.':'';
+}
 function modRow(m){
+ if(m.miss)return sw('m-'+m.id,'toggle',false,m.n,MISS[m.miss]+', so it is left out',` data-v="${m.id}" aria-disabled="true"`,`<span class="miss">${icon('failed')}Missing</span>`);
  const on=S.on.includes(m.id),lock=m.id==='debug',gone=on&&S.unlisted.includes(m.id),list='Not in Payload Manager’s list';
- return sw('m-'+m.id,'toggle',on,m.n,gone?list+(m.id==='tuner'?', so it is left out':' yet. Add it there'):lock?(on?'On':'Off')+', because Malice Menu '+(on?'needs it':'is off'):m.o,` data-v="${m.id}"`+(lock?' aria-disabled="true"':''));
+ return sw('m-'+m.id,'toggle',on,m.n,gone?list+(m.id==='tuner'?', so it is left out':' yet. Add it there'):lock?(on?'On':'Off')+', because Malice Menu '+(on?'needs it':'is off'):pairNote(m,on)||m.o,` data-v="${m.id}"`+(lock?' aria-disabled="true"':''));
 }
 /* The mod's own page, while it runs: in a tab of its own on a computer, in this one on the TV. */
 const url=m=>`http://${location.hostname}:${m.web}/`;
@@ -70,35 +85,46 @@ function line(id){
 }
 function detail(){
  const m=by(sel)||M[0];
+ if(m.miss)return`<h2>${m.n}</h2><p class="bad-line miss">${icon('failed')}${MISS[m.miss]}, so it is left out when the mods start.</p>${m.path?`<p>It was at ${esc(m.path)}</p>`:''}
+ <p>Put the .elf back in Payload Manager, and it is found again the next time the mods start. Or remove it from this list.${onTv?' You can also do this on a computer: open port 9895 of this PS5’s address there.':''}</p>
+ <div class="row"><button class="btn" id="remove" data-a="ask" data-v="remove">Remove</button></div><p class="soft">You added it from Payload Manager’s list: ${esc(m.file)}.</p>`;
  if(m.x){
   return`<h2>${m.n}</h2><p>${m.o}. Use Change order to move it to where it works best.</p>
  ${onTv?(m.web?`<p>Its web page is on port ${m.web}.</p>`:''):`<label class="port" for="port">Port of its web page, if it has one <input id="port" inputmode="numeric" maxlength="5" autocomplete="off" value="${m.web}"></label>`}
  <div class="row"><button class="btn" id="remove" data-a="ask" data-v="remove">Remove</button></div><p class="soft">You added it from Payload Manager’s list: ${esc(m.file)}. It is started as it is, and the manager can’t tell if it works in the game.</p>`;
  }
  const page=m.web?`<dt>Web page</dt><dd>${S.mods[m.id]==='runs'?`<a id="web" href="${url(m)}" ${onTv?'':`target="gta-${m.id}"`}>port ${m.web}</a>`:`port ${m.web}, while it runs`}</dd>`:'';
- return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl><div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`;
+ return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl>${onTv?'':`<div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`}`;
 }
 /* "Stop the mods when GTA VI closes", with a switch for each added mod: on as Reset has it, VI.QSSR off. */
 const closing=()=>`<h2>When GTA VI closes</h2>${sw('closed','closed',S.stop_on_close,'Stop the mods when GTA VI closes','A few seconds after the game is gone, the same as Reset. Then the mods are ready to start again.')}${S.stop_on_close?S.added.map(a=>sw('c-'+a.id,'also',a.also,`Stop ${esc(a.n)}`,a.also?(a.stays?'It is sent again with the next Start':'Stopped with the others'):'It keeps running for the next run of the game',` data-v="${a.id}"`)).join(''):''}`;
-const btn=(id,a,v,text,more)=>`<button class="btn" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
+const btn=(id,a,v,text,more,c)=>`<button class="btn${c?' '+c:''}" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
 function profileRow(){
- const P=profiles(),own=P.findIndex(p=>p.own&&isNow(p)),at=own<0?P.findIndex(isNow):own;
- return`<div class="row" role="group" aria-label="Profiles">${P.map((p,i)=>btn('p-'+i,'profile',i,esc(p.n),` aria-pressed="${i===at}"`)).join('')}${own<0&&(at<0||S.added.some(a=>S.on.includes(a.id)))?btn('save','ask','save','Save as a profile'):''}${own>=0?btn('del','ask','drop','Delete this profile'):''}</div>`;
+ const P=profiles(),at=nowAt(P),own=at>=0&&P[at].own;
+ return`<div class="row" role="group" aria-label="Profiles">${P.map((p,i)=>btn('p-'+i,'profile',i,esc(p.n),` aria-pressed="${i===at}"`)).join('')}${!own&&(at<0||S.added.some(a=>S.on.includes(a.id)))?btn('save','ask','save','Save as a profile'):''}${own?btn('del','ask','drop','Delete this profile'):''}</div>`;
+}
+/* Launcher: the profiles as tiles, the way into the list, and the last run.  On a computer the list sits beside them. */
+function launcher(){
+ const P=profiles(),at=nowAt(P),up=fresh(),r=P.find(p=>key(p.on,p.order)===key(S.ran,S.ran_order)),n=k=>k+' mod'+(k===1?'':'s');
+ const tile=(p,i)=>btn('p-'+i,'profile',i,`${esc(p.n)}<small>${i===at?icon('runs')+'Selected · ':''}${n(p.on.filter(x=>!gone(x)).length)}</small><small class="ms">${p.order.filter(x=>p.on.includes(x)&&by(x)&&!gone(x)).map(x=>`<span>${name(x)}</span>`).join('')}</small>`,` aria-pressed="${i===at}"`,'tile');
+ const tiles=`<div><h3>Profiles</h3><div class="tiles${P.length<5?' few':''}" role="group" aria-label="Profiles">${P.map(tile).join('')}${S.profiles.length<8?btn('save','ask','save','+ New profile<small class="ms">Keeps the mods that are on now</small>','','tile new'):''}</div></div>
+ <div class="foot">${btn('custom','custom','','<b>Customize mods</b><small>Switch them one by one, or change the order</small>','','wide')}<div class="strip">${S.ran.length?`<h3>Last run</h3><p><b>${r?esc(r.n):n(S.ran.length)}</b>${S.phase==='idle'?'':' · '+status()}</p>`:'<p class="soft">Nothing has run yet since GTA 6 Mod Manager started.</p>'}</div></div>`;
+ return onTv?`<div class="stack">${tiles}</div>`:`<div class="two"><div class="stack">${tiles}<aside class="card"><h2>Updates</h2><p>${up?`Version ${esc(up.version)} is ready.`:`You have version ${S.version}.`}</p><div class="row">${btn('upd','tab','updates','Open Updates')}</div></aside></div>${groups()}</div>`;
 }
 /* The mods in two groups, around the moment GTA VI opens.  The profiles sit beside them, above the details, so the list fits the TV. */
 function groups(){
  const g=S.order.indexOf('game'),part=(a,b)=>S.order.slice(a,b).map(line).join('')||'<p class="soft">None</p>';
- return`<div class="list"><div class="row"><h3>Before GTA VI</h3><span class="row tools">${btn('order','order','',ordering?'Done':'Change order')+btn('add','ask','add','Add a mod')}</span></div>${part(0,g)}<h3>After your save loads</h3>${part(g+1)}</div>`;
+ return`<div class="list"><div class="row"><h3>Before GTA VI</h3><span class="row tools">${btn('order','order','',ordering?'Done':'Change order')+btn('add','ask','add','Add a mod')+(custom?btn('custom','custom','','Back to profiles'):'')}</span></div>${part(0,g)}<h3>After your save loads</h3>${part(g+1)}</div>`;
 }
 const V={
 mods(){
  const waiting=S.phase!=='idle'&&S.phase!=='left'&&key(S.ran,S.ran_order)!==key(S.on,S.order);
- return(waiting?'<p class="say">Your changes apply the next time the mods start.</p>':'')+(usualNow()?'':`<div class="say row"><span>The pack’s mods are not in their standard order, so some may not load.</span>${btn('usual','usual','','Standard order')}</div>`)+`<div class="two home">${groups()+profileRow()}<aside id="detail">${detail()}</aside></div>`;
+ return(waiting?'<p class="say">Your changes apply the next time the mods start.</p>':'')+(qOn()&&S.tuner_runs?`<p class="say">ViceTuner is still running, so ${name(qOn())} can’t work yet. Stopping the mods doesn’t end ViceTuner: Restart the PS5, then start the mods.</p>`:'')+(usualNow()?'':`<div class="say row"><span>The pack’s mods are not in their standard order, so some may not load.</span>${btn('usual','usual','','Standard order')}</div>`)+(home()?launcher():`<div class="two home">${groups()+profileRow()}<aside id="detail">${detail()}</aside></div>`);
 },
 status(){
  const rows=S.ran_order.filter(x=>S.mods[x]&&S.mods[x]!=='off');
  const T={runs:'Running',failed:'Did not load',starting:'Starting',next:'Next',stays:'Off, but still running until the PS5 restarts'};
- return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span>${m?pageLink(m,'go','s'):''}</div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}
+ return`<div class="two"><div class="list">${rows.length?rows.map(x=>{const k=S.mods[x],m=by(x);return`<div class="step ${k}">${icon(k)}<b>${m?m.n:'GTA VI'}</b><span>${m?m.x&&k==='runs'?'Started':m.x&&k==='failed'?m.miss?'File missing':'Did not start':T[k]:k==='runs'?'Save loaded':k==='starting'?'Waiting for you':'Next'}</span>${m?pageLink(m,'go','s'):''}</div>`}).join(''):S.phase==='idle'?'<h2>Nothing is running</h2><p>Choose your mods and press Start. Each one shows up here as it loads.</p>':'<h2>'+status()+'</h2>'}
  <p class="soft">A mod still runs but this page says that nothing is running? Use Reset in Settings.</p></div>
  <aside style="position:static"><h3 style="margin:0">Log</h3><pre>${esc(S.log)}</pre></aside></div>`;
 },
@@ -107,8 +133,8 @@ settings(){
  <p class="soft">Each time, the PS5 shows a note on how to turn it off again.</p>${closing()}<h2>Pages of the mods</h2>
  <p>GTA Replay, GTA Sliders and ViceTuner have web pages. While such a mod runs, “Open page” is shown next to it. For a mod that you added, choose it on the Mods page on a computer and type its port.</p>
  ${onTv?'<p class="soft">On a computer, this page can also open them by itself. To switch that on, open port 9895 of this PS5 there and go to Settings.</p>':sw('pages','pages',autoOpen,'Open them by themselves on this computer')+`
- <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}</div>
- <aside><h2>Troubleshooting</h2><p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class="row">${btn('reset','ask','reset','Reset',S.phase==='stopping'?' disabled':'')}</div><h2>VIModLoader</h2><p>Its page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></aside></div>`;
+ <p class="soft">Each one opens in a new tab as soon as its mod runs. Keep this page open, and allow pop-ups for it in your browser. This is remembered in this browser only.</p>`}<p>VIModLoader’s page can only be opened on the PS5 itself, so there is no link to it on a computer.</p></div>
+ <aside><h2>Look</h2><h3>Home layout</h3><div class="row" role="group" aria-label="Home layout">${LAYOUTS.map(([k,n])=>btn('l-'+k,'look',k,n,` aria-pressed="${S.layout===k}"`)).join('')}</div><h3>Theme</h3><div class="row" role="group" aria-label="Theme">${THEMES.map(([k,n])=>btn('th-'+k,'theme',k,`<i class="chip theme-${k}"></i>${n}`,` aria-pressed="${S.theme===k}"`,'th')).join('')}</div><p class="soft">The TV and your computer show the same.</p><h2>Troubleshooting</h2><p class="soft">Use Reset when a mod still runs but this page says that nothing is running. It does the same as GTA Reset.elf.</p><div class="row">${btn('reset','ask','reset','Reset',S.phase==='stopping'?' disabled':'')}</div></aside></div>`;
 },
 updates(){
  const up=fresh(),n=load,wait=S.use!==S.version,idle=S.phase==='idle',B=S.before&&S.before!==S.version?S.before:'',older=B&&newer(S.use,B);
@@ -144,10 +170,13 @@ function draw(focus){
  if(lost||!S){$('tabs').innerHTML=$('bar').innerHTML='';
   $('main').innerHTML=lost?`<h2>GTA 6 Mod Manager has stopped</h2><p>Start it again in Payload Manager. This page then comes back by itself.</p><p style="color:var(--soft)">What went wrong: ${esc(why)}</p><div class="row"><button class="btn main big" id="retry" data-a="retry">Try again</button></div>`:'<p>Loading</p>';
   if(lost)$('retry').focus({preventScroll:true});return}
+ if(S.layout!=='launcher')custom=false;
+ const th='theme-'+S.theme,R=document.documentElement;
+ if(R.className!==th){R.className=th;const c=document.querySelector('meta[name=theme-color]');if(c)c.content=getComputedStyle(R).getPropertyValue('--surface').trim()} /* the laptop's tab bar follows the theme */
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button role="tab" id="t-${k}" aria-selected="${tab===k}" data-a="tab" data-v="${k}">${n}${k==='updates'&&fresh()?' (1)':''}</button>`).join('');
  $('main').innerHTML=(oops?`<p class="bad-line" role="alert">${esc(oops)}</p>`:S.says?`<p class="say" role="status" style="white-space:pre-line">${esc(S.says)}</p>`:'')+blockedNote()+V[tab]();
- const n=S.on.length;
- $('bar').innerHTML=(S.phase==='stopping'?'<button class="btn main big" id="go" disabled>Stopping the mods</button>':S.phase==='idle'?`<button class="btn main big" id="go" data-a="start" ${n?'':'disabled'}>${n?`Start ${n} mod${n>1?'s':''}`:'No mods are on'}</button>`:`<button class="btn main big" id="go" data-a="ask" data-v="stop">Stop the mods</button>`)+
+ const n=S.on.filter(x=>!gone(x)).length,P=profiles(),cur=S.layout==='launcher'?P[nowAt(P)]:null;
+ $('bar').innerHTML=(S.phase==='stopping'?'<button class="btn main big" id="go" disabled>Stopping the mods</button>':S.phase==='idle'?`<button class="btn main big" id="go" data-a="start" ${n?'':'disabled'}>${!n?'No mods are on':cur?`Start ${esc(cur.n)}`:`Start ${n} mod${n>1?'s':''}`}</button>`:`<button class="btn main big" id="go" data-a="ask" data-v="stop">Stop the mods</button>`)+
  `<div class="hint"><span><b>D-pad</b> move</span><span><b>Cross</b> choose</span><span><b>L1</b> back</span></div>`;
  if(!dlg)($(keep)||(pad||!drawn?$('go'):null))?.focus({preventScroll:true}); /* Start has the focus when the page opens */
  drawn=1;settle();
@@ -241,8 +270,8 @@ function send(path,body,then){
  * When it closes another way (Done, Escape, a tab), the entry is taken back, so the next L1 still does something. */
 let guarded=history.state===1,skip=false;
 const guard=()=>{if(!guarded){guarded=true;history.pushState(1,'')}};
-const settle=()=>{if(dlg||ordering||onTv&&tab!=='mods')guard();else if(guarded){guarded=false;skip=true;history.back()}};
-function go(k,focus){tab=k;tabChosen=true;oops='';ordering=false;if(!onTv&&fromHash()!==k){if(guarded)location.replace('#'+k);else location.hash=k;guarded=false}draw(focus)}
+const settle=()=>{if(dlg||ordering||custom||onTv&&tab!=='mods')guard();else if(guarded){guarded=false;skip=true;history.back()}};
+function go(k,focus){tab=k;tabChosen=true;oops='';ordering=false;custom=false;if(!onTv&&fromHash()!==k){if(guarded)location.replace('#'+k);else location.hash=k;guarded=false}draw(focus)}
 function close(){dlg=null;box();draw(from)}
 /* The chosen one goes past its neighbour.  ps5debug-NG always goes with Malice, and Malice can't come before the game. */
 const units=()=>S.order.filter(x=>x!=='debug'),whole=o=>{const all=[];o.forEach(x=>{if(x==='malice')all.push('debug');all.push(x)});return all};
@@ -272,10 +301,14 @@ function offer(){
 }
 const A={
 tab(v){go(v,'t-'+v)},
-toggle(v){sel=v;if(v==='debug')return draw('m-debug');
- S.on=S.on.includes(v)?S.on.filter(x=>x!==v):S.on.concat(v);
+toggle(v){sel=v;if(v==='debug'||gone(v))return draw('m-'+v);
+ const off=!S.qssr.length?[]:v==='tuner'?S.qssr:S.qssr.includes(v)?['tuner']:[]; /* the other one of the two */
+ S.on=S.on.includes(v)?S.on.filter(x=>x!==v):S.on.concat(v).filter(x=>!off.includes(x));
  S.on=mods().map(m=>m.id).filter(x=>x==='debug'?S.on.includes('malice'):S.on.includes(x));draw('m-'+v);send('/on',choice())},
-profile(v){const p=profiles()[v];S.on=p.on.slice();S.order=p.order.slice();draw('p-'+v);send('/on',choice())},
+profile(v){const p=profiles()[v];S.on=p.on.slice();S.order=p.order.slice();draw(home()?'go':'p-'+v);send('/on',choice())},
+custom(){custom=!custom;ordering=false;draw('custom')},
+look(v){S.layout=v;custom=false;draw('l-'+v);send('/look',v+' '+S.theme)},
+theme(v){S.theme=v;draw('th-'+v);send('/look',S.layout+' '+v)},
 /* The warning comes once per visit, then Change order only shows the arrows.  L1 and Escape end it, like Done. */
 order(){if(ordering||warned){ordering=!ordering;draw('order')}else A.ask('reorder')},
 reorder(){warned=ordering=true;from='order';close()},
@@ -312,6 +345,7 @@ also(v){const a=S.added.find(a=>a.id===v);if(!a)return;a.also=!a.also;draw('c-'+
 /* L1 on the PS5, or a browser's back button: closes what is open, then goes to Mods, and only then leaves. */
 addEventListener('popstate',()=>{guarded=false;if(skip)return skip=false;
  if(dlg)close();else if(ordering){ordering=false;draw('order')}
+ else if(custom)A.custom();
  else{const k=onTv?'mods':fromHash();if(k!==tab)go(k,'t-'+k)}});
 function act(b){if(b&&!b.disabled){if(b.dataset.a){if(b.id)b.focus();A[b.dataset.a](b.dataset.v)}}}
 /* The D-pad comes as arrow keys, and Cross as a click where the pointer is.  After the D-pad, Cross means the marked one. */
@@ -346,7 +380,7 @@ addEventListener('keydown',e=>{document.body.classList.remove('calm');
  if(lost){if(/^Arrow/.test(e.key)){e.preventDefault();keyAt=Date.now();setPad(true);$('retry')?.focus()}return}
  if(!S)return;
  const typing=e.target.tagName==='INPUT',k=e.key;
- if(k==='Escape'){if(dlg)close();else if(ordering)A.order();else if(tab!=='mods')go('mods','t-mods');return}
+ if(k==='Escape'){if(dlg)close();else if(ordering)A.order();else if(custom)A.custom();else if(tab!=='mods')go('mods','t-mods');return}
  if(typing&&k==='Enter'){e.preventDefault();if(e.target.id==='port')e.target.blur();else A.save();return}
  const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
  if(!dir||(typing&&dir[0]))return;
@@ -357,9 +391,10 @@ function move(dir){
  const root=dlg?$('dialog'):document,here=document.activeElement;
  if(!here||here===document.body||!root.contains(here))return $(dlg?'d-no':'go')?.focus(); /* from nothing: Start, the home of the focus */
  if(dir[0]<0&&here.closest('#detail'))return $('m-'+sel).focus();
+ if(dir[0]&&here.id==='go'&&tab==='mods'&&home()){const t=document.querySelectorAll('.tile');return t[Math.max(0,Math.min(t.length-1,nowAt(profiles())+dir[0]))].focus()} /* from Start to the next tile */
  const row=here.closest('.line');
  if(dir[0]&&row&&!dlg){ /* along the row, then to the panel */
-  const all=[].slice.call(row.querySelectorAll('button:not(:disabled),a[href]')),to=all[all.indexOf(here)+dir[0]]||(dir[0]>0?$('detail').querySelector('button,a[href]'):null);
+  const all=[].slice.call(row.querySelectorAll('button:not(:disabled),a[href]')),to=all[all.indexOf(here)+dir[0]]||(dir[0]>0?$('detail')?.querySelector('button,a[href]'):null);
   if(to)to.focus();
   return;
  }

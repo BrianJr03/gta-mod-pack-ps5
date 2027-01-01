@@ -127,6 +127,12 @@ int main(void)
 	fresh(); g_list = list; g_xs = 3; g_x[1] = (Extra){M_GAME + 2, 1, "gone", "none.elf", "Nun"}; g_x[2] = (Extra){M_GAME + 3, 2, "local/a", "x", "A"}; put(M_GAME + 1, -1); put(M_GAME + 3, M_SLIDERS); put(M_GAME + 2, M_SLIDERS); g_runs = 1;
 	stops("Not loaded this time: Nun.", ALL "/loadpayload:local/a saw2 "); assert(g_is[M_GAME + 1] == S_RUNS && g_is[M_GAME + 2] == S_FAILED && g_is[M_GAME + 3] == S_RUNS);
 	g_runs = 0; fresh(); put(M_GAME + 1, -1); put(M_GAME + 3, M_SLIDERS); put(M_GAME + 2, M_SLIDERS); g_list = list; g_bad_path = "local"; assert(go() == PART && strstr(g_said, "time: Bee, Nun, A."));
+	/* an added one whose file is gone: left out, and the rest start.  A path that json_string() can't keep is not known. */
+	static char gone[2048]; snprintf(gone, sizeof(gone), "%.*s,{\"slot\":\"local/g\",\"path\":\"/nonexistent/gta-test/g.elf\",\"filename\":\"g.elf\"},{\"slot\":\"local/q\",\"path\":\"/x/caf\\u00e9.elf\",\"filename\":\"q.elf\"}]}", (int)strlen(LIST) - 2, LIST);
+	n = read_payloads(gone, all, 16); assert(n == 7 && !strcmp(all[5].path, "/nonexistent/gta-test/g.elf") && !all[6].path[0] && !all[0].path[0]);
+	assert(file_gone(all[5].path) && !file_gone("") && !file_gone("/") && !file_gone(NULL) && !file_gone("relative.elf"));
+	fresh(); g_list = gone; g_xs = 1; g_x[0] = (Extra){M_GAME + 1, 0, "local/g", "g.elf", "Gee"}; put(M_GAME + 1, M_SLIDERS);
+	stops("Not loaded this time: Gee.", ALL); assert(g_is[M_GAME + 1] == S_FAILED && strstr(g_said, "its file is gone from /nonexistent/gta-test/g.elf"));
 	/* the pack's own in another order */
 #define ORDER(...) do { static const int o[] = {__VA_ARGS__, -1}; fresh(); g_xs = 0; memcpy(g_order, o, sizeof(o)); } while (0)
 #define L "/loadpayload:repo/leonida%402 "

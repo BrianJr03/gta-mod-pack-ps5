@@ -33,11 +33,15 @@ t page bash tests/page.sh /tmp/fake_ps5
 t test_added node tests/test_added.cjs /tmp/fake_ps5
 t test_pages node tests/test_pages.cjs /tmp/fake_ps5
 t test_stopped node tests/test_stopped.cjs /tmp/fake_ps5
+t test_launcher node tests/test_launcher.cjs /tmp/fake_ps5
+t test_missing node tests/test_missing.cjs /tmp/fake_ps5
+t test_qssr node tests/test_qssr.cjs /tmp/fake_ps5
 t test_update bash tests/test_update.sh
 t test_switch node tests/test_switch.cjs
 t test_sources node tests/test_sources.cjs
 cc -std=gnu17 -g -Wall -Wextra -fsanitize=address,undefined -o /tmp/test_closed tests/test_closed.c src/closed.c && t test_closed /tmp/test_closed
 if [ -f gta-mod-pack.elf ]; then cc -std=gnu17 -g -Wall -Wextra -fsanitize=address,undefined -o /tmp/test_reset tests/test_reset.c src/reset.c && t test_reset /tmp/test_reset .
 else echo "skip  test_reset (needs gta-mod-pack.elf, built with the SDK)"; fi
+t test_es5 node tests/test_es5.cjs
 echo "skip  test_lost (needs a computer build of GTA Reset)"
 exit $fail'
