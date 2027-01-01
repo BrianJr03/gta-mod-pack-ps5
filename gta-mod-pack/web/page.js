@@ -78,8 +78,8 @@ function detail(){
  const page=m.web?`<dt>Web page</dt><dd>${S.mods[m.id]==='runs'?`<a id="web" href="${url(m)}" ${onTv?'':`target="gta-${m.id}"`}>port ${m.web}</a>`:`port ${m.web}, while it runs`}</dd>`:'';
  return`<h2>${m.n}</h2><p>${m.d}</p><dl><dt>Made by</dt><dd>${m.by}</dd>${m.v?`<dt>Version</dt><dd>${m.v}</dd>`:''}<dt>Open with</dt><dd>${m.o}</dd>${page}<dt>Comes from</dt><dd>${m.in?'This pack':'Payload Manager’s list'}</dd></dl><div class="row"><a class="btn" id="src" href="https://github.com/${m.t}">${m.id==='malice'?'Bryce4643’s code':'GitHub'}</a></div>`;
 }
-/* "Stop the mods when GTA VI closes", and the added mods that Stop and Reset leave running (VI.QSSR), each with its own switch. */
-const closing=()=>`<h2>When GTA VI closes</h2>${sw('closed','closed',S.stop_on_close,'Stop the mods when GTA VI closes','A few seconds after the game is gone, the same as Reset. Then the mods are ready to start again.')}${S.stop_on_close?S.added.filter(a=>a.stays).map(a=>sw('c-'+a.id,'also',a.also,`Also stop ${esc(a.n)}`,a.also?'It is sent again with the next Start':'It keeps running for the next run of the game',` data-v="${a.id}"`)).join(''):''}`;
+/* "Stop the mods when GTA VI closes", with a switch for each added mod: on as Reset has it, VI.QSSR off. */
+const closing=()=>`<h2>When GTA VI closes</h2>${sw('closed','closed',S.stop_on_close,'Stop the mods when GTA VI closes','A few seconds after the game is gone, the same as Reset. Then the mods are ready to start again.')}${S.stop_on_close?S.added.map(a=>sw('c-'+a.id,'also',a.also,`Stop ${esc(a.n)}`,a.also?(a.stays?'It is sent again with the next Start':'Stopped with the others'):'It keeps running for the next run of the game',` data-v="${a.id}"`)).join(''):''}`;
 const btn=(id,a,v,text,more)=>`<button class="btn" id="${id}" data-a="${a}"${v===''?'':` data-v="${v}"`}${more||''}>${text}</button>`;
 function profileRow(){
  const P=profiles(),own=P.findIndex(p=>p.own&&isNow(p)),at=own<0?P.findIndex(isNow):own;

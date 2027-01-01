@@ -22,6 +22,8 @@
 #include <unistd.h>
 
 int run_reset(int inside, int every, const char *on); /* reset.h */
+typedef struct { unsigned added; int qssr; } Picked;
+int run_reset_picked(int inside, int every, const char *on, const Picked *pick);
 const char *reset_on(const char *on, const char *list, char *out, size_t cap);
 
 #define NAMES 8
@@ -39,7 +41,7 @@ static struct {
 	Added added[ADDED];                    /* the settings */
 	Choice now, ran;
 	int by_itself, profiles;
-	int stop_on_close, also[ADDED];        /* "Stop the mods when GTA VI closes", and the added ones that it also ends */
+	int stop_on_close, also[ADDED];        /* "Stop the mods when GTA VI closes", and the added ones that it ends */
 	Profile profile[NAMES];
 	int phase, state[ALL], listed[ALL];
 	char says[512];
@@ -168,7 +170,7 @@ static void tidy(Choice *c)
 static void load(void)
 {
 	char line[512];
-	int m;
+	int m, picked = 0;
 	for (m = 0; m < MODS; ++m) g.now.on[m] = 1;
 	read_order("", g.now.order);
 	FILE *f = fopen(SETTINGS, "r");
@@ -191,8 +193,9 @@ static void load(void)
 		else if (!strncmp(line, "order=", 6)) read_order(line + 6, g.now.order);
 		else if (!strncmp(line, "by_itself=", 10)) g.by_itself = line[10] == '1';
 		else if (!strncmp(line, "stop_on_close=", 14)) g.stop_on_close = line[14] == '1';
-		else if (!strncmp(line, "also_stop=", 10)) {
-			for (const char *at = line + 10; (m = next_id(&at)) != -2;)
+		else if (!strncmp(line, "stops_on_close=", 15)) {
+			picked = 1;
+			for (const char *at = line + 15; (m = next_id(&at)) != -2;)
 				if (m >= X0) g.also[m - X0] = 1;
 		} else if (!strncmp(line, "profile=", 8) && g.profiles < NAMES && (bar = strrchr(line, '|')) && bar > line + 8) {
 			*bar = 0;
@@ -202,6 +205,7 @@ static void load(void)
 		} else if (!strncmp(line, "profile_order=", 14) && g.profiles) read_order(line + 14, g.profile[g.profiles - 1].c.order);
 	}
 	if (f) fclose(f);
+	for (int i = 0; i < ADDED && !picked; ++i) g.also[i] = !once_per_session(g.added[i].file, g.added[i].slot); /* as Reset does */
 	tidy(&g.now);
 }
 /* Written whole and then put in place, so that it is never half. */
@@ -218,7 +222,7 @@ static int save(void)
 	fprintf(f, "order=%s\nby_itself=%d\n", write_order(g.now.order, ids, sizeof(ids)), g.by_itself);
 	int also[ALL] = {0};
 	for (int i = 0; i < ADDED; ++i) also[X0 + i] = g.added[i].slot[0] && g.also[i];
-	fprintf(f, "stop_on_close=%d\nalso_stop=%s\n", g.stop_on_close, write_ids(also, ids, sizeof(ids)));
+	fprintf(f, "stop_on_close=%d\nstops_on_close=%s\n", g.stop_on_close, write_ids(also, ids, sizeof(ids)));
 	for (int i = 0; i < g.profiles; ++i) {
 		fprintf(f, "profile=%s|%s\n", g.profile[i].name, write_ids(g.profile[i].c.on, ids, sizeof(ids)));
 		fprintf(f, "profile_order=%s\n", write_order(g.profile[i].c.order, ids, sizeof(ids)));
@@ -271,7 +275,7 @@ static const char *add_mod(const char *slot)
 		memcpy(g.added[i].file, all[at].file, sizeof(g.added->file));
 		name_of(&all[at], g.added[i].name);
 		g.added[i].port = 0;
-		g.also[i] = 0;
+		g.also[i] = !once_per_session(g.added[i].file, g.added[i].slot);
 		g.now.on[X0 + i] = 1;
 		g.listed[X0 + i] = 1;
 		tidy(&g.now);
@@ -385,29 +389,24 @@ static void *stop_mods(void *old)
 {
 	if (old) pthread_join(*(pthread_t *)old, NULL);
 	free(old);
-	char ids[160], on[160], stuck[96], line[256];
+	char ids[160], on[160];
 	int now[ALL], after = g_after_game;
-	unsigned also = 0;
+	Picked pick = {0, 0};
 	g_end = 0;
 	pthread_mutex_lock(&g_lock);
 	memcpy(now, g.now.on, sizeof(now));
-	for (int i = 0; i < ADDED && after; ++i)
-		if (g.added[i].slot[0] && g.also[i] && once_per_session(g.added[i].file, g.added[i].slot)) also |= 1u << i;
+	for (int i = 0; i < ADDED; ++i)
+		if (g.added[i].slot[0] && g.also[i]) {
+			pick.added |= 1u << i;
+			pick.qssr |= once_per_session(g.added[i].file, g.added[i].slot);
+		}
 	pthread_mutex_unlock(&g_lock);
 	write_ids(now, ids, sizeof(ids));
 	/* only those that the next Start can load again: one started by hand may be missing in the list */
 	if (g_every) reset_on(ids, web(MANAGER, 0, "/list_payloads"), on, sizeof(on));
 	else snprintf(on, sizeof(on), "%s", ids);
 	if (port_open(SLIDERS_PAGE)) web(SLIDERS_PAGE, 1, "/stop");
-	int bad = run_reset(1, g_every, on);
-	if (!bad && also) {
-		bad = added_stop(also, 1, stuck, sizeof(stuck)) < 0;
-		if (!bad && stuck[0]) {
-			snprintf(line, sizeof(line), "Not closed: %s. The next Start keeps using it.", stuck);
-			notify(line);
-			LOCKED(size_t at = strlen(g.says); snprintf(g.says + at, sizeof(g.says) - at, "\n%s", line));
-		}
-	}
+	int bad = after ? run_reset_picked(1, g_every, on, &pick) : run_reset(1, g_every, on);
 	if (after && bad && game_open()) {
 		note("GTA VI was opened again while the mods were being stopped");
 		panel_says("GTA VI was opened again before all the mods were stopped. When you close it, the rest stop by themselves.");
@@ -737,7 +736,7 @@ static const char *drop_profile(const char *name)
 	return no;
 }
 
-/* "x0 1": the added mod is also ended when GTA VI closes.  Only for one that Stop and Reset leave running. */
+/* "x0 1": the added mod is ended when GTA VI closes; "x0 0": it is left running then. */
 static const char *also_stop(const char *text)
 {
 	const char *no = "There is no such mod.", *space = strchr(text, ' ');
@@ -747,8 +746,7 @@ static const char *also_stop(const char *text)
 	memcpy(id, text, (size_t)(space - text));
 	pthread_mutex_lock(&g_lock);
 	int m = next_id(&at);
-	if (m >= X0 && !once_per_session(g.added[m - X0].file, g.added[m - X0].slot)) no = "It is stopped with the others already.";
-	else if (m >= X0) {
+	if (m >= X0) {
 		g.also[m - X0] = space[1] == '1';
 		no = save() ? "The settings could not be saved." : NULL;
 	}
